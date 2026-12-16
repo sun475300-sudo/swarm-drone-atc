@@ -6,6 +6,7 @@ assess() 의 일치·결정론·리포 핀 실측 판정·매니페스트 JSON �
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -173,22 +174,31 @@ def test_policy_matrix_covers_window_boundary():
 
 # --- shipped_runtime / read_pinned_major -----------------------------------
 def test_read_pinned_major_from_repo():
-    # 리포 package.json 의 electron 핀이 실제로 읽힌다(현 ^39.8.5).
-    major = read_pinned_major(_repo_root())
-    assert major == 39
+    # Exact versions let Dependabot identify the runtime without a root lockfile.
+    manifest = json.loads((_repo_root() / "package.json").read_text(encoding="utf-8"))
+    spec = manifest["devDependencies"]["electron"]
+    assert re.fullmatch(r"45\.\d+\.\d+", spec)
+    assert read_pinned_major(_repo_root()) == 45
 
 
 def test_shipped_runtime_reflects_repo_pin():
     runtime = shipped_runtime()
     assert runtime is not None
-    assert runtime.pinned_major == 39
+    assert runtime.pinned_major == 45
     assert runtime.latest_stable_major == OBSERVED_LATEST_STABLE_MAJOR
 
 
-def test_shipped_runtime_honest_eol_disclosure():
-    # 정직 공시: 현 핀 39 는 최신 42 대비 EOL → UPGRADE_NOW.
+def test_shipped_runtime_in_support_window():
     runtime = shipped_runtime()
-    assert runtime is not None, "package.json electron 핀을 읽지 못함"
+    assert runtime is not None
+    assert assess(runtime).action == ACTION_WITHIN_SLA
+
+
+def test_previous_repo_pin_is_end_of_life(tmp_path):
+    previous = {"devDependencies": {"electron": "^39.8.5"}}
+    (tmp_path / "package.json").write_text(json.dumps(previous), encoding="utf-8")
+    runtime = shipped_runtime(tmp_path)
+    assert runtime is not None
     result = assess(runtime)
     assert result.tier == TIER_EOL
     assert result.action == ACTION_UPGRADE_NOW
@@ -259,8 +269,8 @@ def test_cli_policy(capsys):
 def test_cli_status_reports_repo_pin(capsys):
     assert main(["--status"]) == 0
     out = capsys.readouterr().out
-    assert "Electron 39" in out
-    assert ACTION_UPGRADE_NOW in out
+    assert "Electron 45" in out
+    assert ACTION_WITHIN_SLA in out
 
 
 def test_cli_demo(capsys):

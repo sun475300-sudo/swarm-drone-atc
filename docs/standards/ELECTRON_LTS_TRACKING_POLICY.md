@@ -46,25 +46,20 @@ Electron 은 상류 공시상 **최신 3개 stable major** 에만 보안 패치�
 경계는 `SUPPORT_WINDOW_MAJORS` 값과 무관하게 명확하다(`ENDING` 을 `EOL`
 *앞에서* 검사).
 
-## 상류 최신 스냅샷 (정직성)
+## 소스 빌드의 기준 버전
 
-리포에는 상류 릴리스 캘린더가 없으므로 최신 major 는 *수동 스냅샷 상수* 로
-둔다. 이를 최신으로 *포장*하지 않고 날짜를 함께 명시한다.
+2026년 12월 16일 [Electron 공식 릴리스](https://releases.electronjs.org/release/v45.7.0)에서 확인한 안정 버전은 45.7.0입니다. [지원 정책](https://www.electronjs.org/docs/latest/tutorial/electron-timelines)에 따라 최신 안정 메이저 세 개를 지원 대상으로 봅니다. 이 날짜와 메이저는 `OBSERVED_LATEST_AS_OF`와 `OBSERVED_LATEST_STABLE_MAJOR`에 따로 기록합니다. 명령을 실행해도 인터넷에서 자동 갱신하지 않습니다.
 
-- `OBSERVED_LATEST_STABLE_MAJOR = 42` (`OBSERVED_LATEST_AS_OF = 2026-06-19`)
-- 근거: 리포 Dependabot PR #277 이 electron `39 → 42` 를 제안 중 = 상류가 42 를
-  내놓았다는 실측 증거.
+- `package.json`에 Electron 버전을 정확하게 적습니다. 루트에 npm 잠금 파일이 없어서 `^39.8.5` 같은 범위만으로는 Dependabot이 설치 버전을 특정할 수 없었습니다. [이전 실행 기록](https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/49783805309)에서 이 오류를 확인할 수 있습니다.
+- `python -m simulation.electron_lts_policy --status`는 기준일에 메이저 45를 `CURRENT`, 이전 39를 `EOL`로 분류합니다. 이 판정은 소스 매니페스트에만 적용되며 과거에 배포한 설치 파일은 별도로 확인합니다.
+- [Windows 실행 검사](../../tests/e2e/smoke_desktop_app.mjs)는 패키지에 포함된 런타임을 읽어 `package.json`과 대조하고 3D 렌더링과 메뉴 이동을 점검합니다. 지원 등급만으로 개별 보안 패치나 다른 의존성의 상태를 판정할 수 없습니다.
 
-상류가 새 major 를 내면 본 상수와 날짜를 함께 갱신한다.
+### 버전 변경 순서
 
-## 정직 공시 (현 상태)
-
-`python -m simulation.electron_lts_policy --status` 판정 **`UPGRADE_NOW (EOL, lag=3)`**:
-
-- 현 핀 `^39.8.5`(major 39) 은 스냅샷 최신 42 대비 3 major 뒤 → 지원 창(3) 밖.
-- 즉 현재 데스크탑 빌드 타깃은 **보안 백포트가 끊긴 EOL 런타임**이다.
-- 적체 Dependabot PR #277(`electron 39 → 42`)을 회귀 게이트(Phase 481) 통과
-  확인 후 머지하면 `CURRENT` 로 복귀한다.
+1. 공식 안정 릴리스와 Node.js 요구 버전을 확인합니다. Electron 45.7.0의 npm 패키지는 Node.js 22.12 이상을 요구합니다.
+2. 루트에서 `npm install --save-dev --save-exact electron@45.7.0`처럼 정확한 버전을 지정합니다. 메이저 변경은 수동 검토하며 [Dependabot 설정](../../.github/dependabot.yml)을 유지합니다.
+3. 메이저 변경 시 관측 기준일, 정책 테스트의 승인 메이저, 양쪽 README를 함께 검토합니다. 과거 39 버전의 지원 종료 회귀 테스트는 유지합니다.
+4. `python -m pytest tests/test_electron_lts_policy.py`와 [데스크톱 빌드](../../.github/workflows/desktop-build.yml) 세 종류를 확인합니다. 새 설치 파일을 배포할 때에는 별도 릴리스 절차가 필요합니다.
 
 ### 교훈 — 32 → 39 표류
 

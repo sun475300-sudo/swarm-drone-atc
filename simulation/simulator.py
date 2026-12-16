@@ -183,22 +183,42 @@ class SwarmSimulator:
         # 드론 관리
         self._drones: dict[str, DroneState] = {}
         self._n_drones = int(self.cfg.get("drones", {}).get("default_count", 30))
+        if self._n_drones < 1:
+            raise ValueError("default_count must be positive")
 
         self._scenario_name = str(self.cfg.get("scenario", {}).get("name", "default"))
 
+        self._started = False
+
     # ── 공개 API ─────────────────────────────────────────────
 
-    def run(self, duration_s: float | None = None) -> SimulationResult:
-        """메인 실행 루프를 수행한다."""
-        dur = duration_s or float(self.cfg.get("simulation", {}).get("duration_minutes", 10)) * 60.0
-
+    def start(self) -> None:
+        """Register the same simulated processes for batch runs and streaming."""
+        if self._started:
+            raise RuntimeError("This simulation has already started")
+        self._started = True
         self._spawn_drones()
+        self.analytics.record_rollups(self._drones)
         self.env.process(self.controller.run())
         self.env.process(self._apf_batch_loop())
         self.env.process(self._analytics_loop())
         if self._failure_rate > 0 or self._comms_loss_rate > 0:
             self.env.process(self._failure_injection_loop())
+
+    def run(self, duration_s: float | None = None) -> SimulationResult:
+        """메인 실행 루프를 수행한다."""
+        dur = (
+            float(self.cfg.get("simulation", {}).get("duration_minutes", 10)) * 60.0
+            if duration_s is None else float(duration_s)
+        )
+        if not np.isfinite(dur) or dur <= 0:
+            raise ValueError("duration_s must be finite and positive")
+
+        self.start()
         self.env.run(until=dur)
+        # SimPy stops before events at the deadline. Include the last partial
+        # interval without advancing the clock or duplicating one-second events.
+        self.analytics.record_rollups(self._drones)
 
         # 컨트롤러/통신 통계 기록
         self.analytics.record_controller_stats(
@@ -530,9 +550,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     override: dict = {}
-    if args.drones:
+    if args.drones is not None:
         override = {"drones": {"default_count": args.drones}}
 
     sim = SwarmSimulator(args.config, scenario_cfg=override or None, seed=args.seed)
     result = sim.run(args.duration)
-    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    print(json.dumps(result.to_report_dict(), indent=2, ensure_ascii=False))

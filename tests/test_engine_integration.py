@@ -76,6 +76,7 @@ class TestSimulationResultSummaryTable:
             total_distance_km=120.5,
             clearances_approved=50,
             clearances_denied=0,
+            advisory_latency_samples=5,
             advisory_latency_p50=0.45,
             advisory_latency_p99=1.82,
             seed=42,
@@ -94,6 +95,8 @@ class TestSimulationResultSummaryTable:
 
         r = SimulationResult(
             collision_count=0,
+            conflicts_total=20,
+            completed_legs=4,
             conflict_resolution_rate_pct=99.8,
             route_efficiency_mean=1.10,
         )
@@ -272,3 +275,159 @@ class TestMainCmdOpsReport:
         assert report["performance"]["samples"] >= 1
         assert manifest["files"]["markdown"] == "ops-smoke.md"
         assert manifest["input_contract_version"] == "phase180.report_inputs.v1"
+
+
+@pytest.mark.parametrize("duration", [0.75, 22.0, 22.75])
+@pytest.mark.parametrize("save_trajectory", [True, False])
+def test_final_totals_include_last_partial_sample(duration, save_trajectory):
+    from simulation.simulator import SwarmSimulator
+
+    cfg = {"drones": {"default_count": 3}, "logging": {"save_trajectory": save_trajectory}}
+    sim = SwarmSimulator(seed=42, scenario_cfg=cfg)
+    result = sim.run(duration_s=duration)
+    drones = sim._drones.values()
+    assert result.total_distance_km == pytest.approx(sum(d.distance_flown_m for d in drones) / 1000)
+    assert result.total_flight_time_s == pytest.approx(sum(d.flight_time_s for d in drones))
+    if not save_trajectory:
+        assert sim.analytics.snapshots == []
+
+
+@pytest.mark.parametrize("duration", [0, -0.5, float("inf"), float("nan")])
+def test_invalid_duration_fails_before_spawning(duration, monkeypatch):
+    from simulation.simulator import SwarmSimulator
+
+    sim = SwarmSimulator(scenario_cfg={"drones": {"default_count": 1}})
+    monkeypatch.setattr(sim, "_spawn_drones", lambda: pytest.fail("invalid duration was accepted"))
+    with pytest.raises(ValueError, match="duration"):
+        sim.run(duration)
+
+
+@pytest.mark.parametrize("mode", ["deny", "lost", "waiting"])
+def test_no_simulated_departure_without_approval(monkeypatch, mode):
+    from simulation.simulator import SwarmSimulator
+    from src.airspace_control.agents.drone_state import FlightPhase
+
+    sim = SwarmSimulator(seed=42, scenario_cfg={"drones": {"default_count": 5}})
+    if mode == "deny":
+        monkeypatch.setattr(sim.controller, "_check_voronoi_conflict", lambda *_: "occupied")
+    elif mode == "lost":
+        sim.comm_bus.packet_loss_rate = 1.0
+    else:
+        monkeypatch.setattr(sim.controller, "_process_clearances", lambda *_: None)
+    result = sim.run(40)
+    assert result.clearances_approved == 0
+    if mode == "deny":
+        assert result.clearances_denied > 0
+    if mode == "waiting":
+        assert 0 < len(sim.controller._pending) <= 5
+    assert all(d.flight_phase == FlightPhase.GROUNDED for d in sim._drones.values())
+    assert result.total_distance_km == result.total_flight_time_s == 0
+    assert result.departures == 0
+
+
+def test_current_clearance_is_required_and_consumed_once():
+    from simulation.simulator import SwarmSimulator
+    from src.airspace_control.agents.drone_state import FlightPhase
+    from src.airspace_control.comms.communication_bus import CommMessage
+    from src.airspace_control.comms.message_types import ClearanceResponse
+
+    sim = SwarmSimulator(seed=42, scenario_cfg={"drones": {"default_count": 1}})
+    sim._spawn_drones()
+    drone = sim._drones["DR000"]
+    sim.env.run(until=40)
+    assert drone.flight_phase == FlightPhase.GROUNDED
+    assert len(sim.controller._pending) == 1
+    req = sim.controller._pending[0]
+    callback = sim.comm_bus._subscribers[drone.drone_id][0]
+
+    def respond(request_time, *, assigned=None, name="DR000", sender="CONTROLLER", reason="", issued=40, approved=True):
+        response = ClearanceResponse(
+            name, approved, [drone.goal.copy()] if assigned is None else assigned,
+            (30, 120), issued, reason=reason, request_timestamp_s=request_time,
+        )
+        callback(CommMessage(sender, "DR000", response, 40, "clearance"))
+
+    respond(None, reason="reroute_conflict_avoidance")
+    respond(req.timestamp_s - 1)
+    respond(req.timestamp_s, name="DR001")
+    respond(req.timestamp_s, issued=None)
+    respond(req.timestamp_s, issued=float("nan"))
+    respond(req.timestamp_s, approved="false")
+    respond(req.timestamp_s, sender="DR001")
+    respond(req.timestamp_s, assigned=[np.array([0, np.nan, 50])])
+    respond(req.timestamp_s, assigned=[])
+    assert drone.flight_phase == FlightPhase.GROUNDED
+    respond(req.timestamp_s)
+    assert drone.flight_phase == FlightPhase.TAKEOFF
+    respond(req.timestamp_s)
+    assert sim.analytics.finalize().departures == 1
+
+
+def test_expired_approval_cannot_release_newer_request():
+    from simulation.simulator import SwarmSimulator
+    from src.airspace_control.agents.drone_state import FlightPhase
+    from src.airspace_control.comms.communication_bus import CommMessage
+    from src.airspace_control.comms.message_types import ClearanceResponse
+
+    sim = SwarmSimulator(seed=42, scenario_cfg={
+        "drones": {"default_count": 1}, "controller": {"clearance_timeout_s": 2.0},
+    })
+    sim._spawn_drones()
+    sim.env.run(until=60)
+    drone = sim._drones["DR000"]
+    assert len(sim.controller._pending) >= 2
+    first = sim.controller._pending[0]
+    response = ClearanceResponse(
+        first.drone_id, True, [drone.goal.copy()], (30, 120), 60, request_timestamp_s=first.timestamp_s,
+    )
+    sim.comm_bus._subscribers["DR000"][0](CommMessage("CONTROLLER", "DR000", response, 60, "clearance"))
+    assert drone.flight_phase == FlightPhase.GROUNDED
+    assert sim.analytics.event_counts["CLEARANCE_TIMEOUT"] >= 1
+
+
+def test_each_actual_departure_follows_matching_controller_approval():
+    from simulation.simulator import SwarmSimulator
+
+    sim = SwarmSimulator(seed=42, scenario_cfg={"drones": {"default_count": 12}})
+    result = sim.run(45)
+    approvals = set()
+    for event in sim.analytics.events:
+        if event["type"] == "CLEARANCE_APPROVED":
+            approvals.add((event["drone_id"], event["request_timestamp_s"]))
+        elif event["type"] == "DEPARTURE":
+            approvals.remove((event["drone_id"], event["request_timestamp_s"]))
+    assert 0 < result.departures <= result.clearances_approved
+    assert result.clearances_approved - len(approvals) == result.departures
+
+
+def test_incremental_and_batch_runs_have_same_counters_and_positions():
+    from simulation.simulator import SwarmSimulator
+    from simulation.ws_bridge import _build_snapshot
+
+    cfg = {"drones": {"default_count": 12}}
+    batch = SwarmSimulator(seed=42, scenario_cfg=cfg)
+    batch.run(55)
+    stream = SwarmSimulator(seed=42, scenario_cfg=cfg)
+    stream.start()
+    for tick in range(1, 551):
+        stream.env.run(until=tick / 10)
+    assert _build_snapshot(stream, {}) == _build_snapshot(batch, {})
+    assert len(stream.analytics.snapshots) > 0
+    with pytest.raises(RuntimeError):
+        stream.start()
+
+
+def test_timed_state_cannot_end_randomly_before_deadline():
+    from types import SimpleNamespace
+
+    from simulation.drone_agent import DroneAgent
+    from src.airspace_control.agents.drone_state import DroneState, FlightPhase
+
+    d = DroneState("D", np.zeros(3), np.zeros(3), goal=np.ones(3), flight_phase=FlightPhase.EVADING)
+    d.evade_end_s = 10.0
+    sim = SimpleNamespace(rng=SimpleNamespace(random=lambda: 0.0))
+    agent = DroneAgent.__new__(DroneAgent)
+    agent._state_machine(d, 0.1, None, np.zeros(3), np.zeros(3), 9.9, sim)
+    assert d.flight_phase == FlightPhase.EVADING
+    agent._state_machine(d, 0.1, None, np.zeros(3), np.zeros(3), 10.0, sim)
+    assert d.flight_phase == FlightPhase.ENROUTE

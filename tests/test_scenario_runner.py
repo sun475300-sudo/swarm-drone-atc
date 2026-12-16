@@ -112,3 +112,42 @@ class TestRunScenario:
         assert len(results) == 2
         # 다른 시드로 실행되므로 결과가 다를 수 있음
         assert all("collision_count" in r for r in results)
+
+
+def test_reports_exclude_empty_samples_and_failed_runs(capsys):
+    from simulation.analytics import SimulationResult
+    from simulation.scenario_runner import _print_aggregate, _print_run
+
+    empty = SimulationResult().to_dict()
+    valid = SimulationResult(
+        route_efficiency_mean=1.2, completed_legs=2, conflicts_total=4,
+        conflict_resolution_rate_pct=90.0,
+    ).to_dict()
+    _print_run(1, 1, empty, 0.1)
+    assert "eff=N/A" in capsys.readouterr().out
+    _print_aggregate([empty, valid, {"collision_count": -1, "error": "stopped"}])
+    summary = capsys.readouterr().out
+    assert "mean=1.200" in summary and "mean=90.000" in summary
+    assert "2/3" in summary
+    assert empty["route_efficiency_mean"] == 1.0
+
+
+def test_stored_and_normalized_reports_mask_neutral_defaults(tmp_path):
+    import csv
+
+    from simulation.analytics import SimulationResult
+    from simulation.report_input_normalizer import normalize_scenario
+    from simulation.result_store import ResultStore
+
+    r = SimulationResult()
+    store = ResultStore(str(tmp_path))
+    path = store.save(r, tag="empty")
+    assert store.load_json(path)["route_efficiency_mean"] is None
+    assert "route_efficiency_mean" not in normalize_scenario(r)
+    path = store.save(r, tag="empty", fmt="csv")
+    with path.open(encoding="utf-8", newline="") as f:
+        assert next(csv.DictReader(f))["route_efficiency_mean"] == ""
+    assert "N/A" in store.compare(["empty"], ["conflict_resolution_rate_pct"])
+    html = store.export_html_report(["empty", "A&B"]).read_text(encoding="utf-8")
+    assert "N/A" in html and "A&amp;B" in html
+    assert store.sensitivity_analysis("seed", "route_efficiency_mean") == ([], [])

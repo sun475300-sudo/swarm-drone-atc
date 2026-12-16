@@ -16,6 +16,7 @@ class TelemetryMessage:
     flight_phase: str
     timestamp_s: float
     is_registered: bool = True
+    profile_name: str = "COMMERCIAL_DELIVERY"
 
 
 @dataclass
@@ -38,6 +39,7 @@ class ClearanceResponse:
     altitude_band: tuple[float, float]
     timestamp_s: float
     reason: str = ""
+    request_timestamp_s: float | None = None  # original departure request, absent on in-flight reroutes
 
 
 @dataclass

@@ -6,7 +6,9 @@ SimulationResult    — 최종 결과 데이터클래스 (Monte Carlo 집계용)
 """
 from __future__ import annotations
 
+import math
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -26,7 +28,7 @@ class SimulationResult:
     # 분리 보장
     conflicts_total:        int   = 0
     advisories_issued:      int   = 0
-    conflict_resolution_rate_pct: float = 100.0  # 충돌 → 어드바이저리 발령률
+    conflict_resolution_rate_pct: float = 100.0  # 감지 및 충돌 기록 중 비충돌 비율
 
     # 효율
     route_efficiency_mean: float = 1.0   # 완료 구간 평균 actual/planned 거리 비율 (1.0=직선, 낮을수록 좋음)
@@ -64,6 +66,10 @@ class SimulationResult:
     duration_s:    float = 0.0
     n_drones:      int   = 0
     config_params: dict  = field(default_factory=dict)
+    event_details_omitted: int = 0
+    advisory_latency_samples: int = 0
+    departures: int = 0
+    clearance_timeouts: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         """현재 상태를 사전으로 변환한다."""
@@ -75,6 +81,10 @@ class SimulationResult:
             d[f_name] = v
         return d
 
+    def to_report_dict(self) -> dict[str, Any]:
+        """Keep the numeric Python API compatible while exporting absent samples as null."""
+        return report_values(self.to_dict())
+
     def summary_table(self) -> str:
         """``summary_table`` 동작을 수행한다."""
         rows = [
@@ -82,11 +92,14 @@ class SimulationResult:
             ("근접 경고",          str(self.near_miss_count)),
             ("충돌 감지 총계",     str(self.conflicts_total)),
             ("어드바이저리 발령",  str(self.advisories_issued)),
-            ("충돌 해결률",        f"{self.conflict_resolution_rate_pct:.1f} %"),
+            ("비충돌 기록 비율",   f"{self.conflict_resolution_rate_pct:.1f} %"
+                                 if self.conflicts_total + self.collision_count else "N/A (기록 0)"),
+            ("미보관 상세 이벤트", str(self.event_details_omitted)),
             ("경로 효율 (평균)",   f"{self.route_efficiency_mean:.3f}" if self.completed_legs else "N/A (완료 0)"),
             ("경로 효율 (최대)",   f"{self.route_efficiency_max:.3f}" if self.completed_legs else "N/A (완료 0)"),
             ("완료 비행 구간",     str(self.completed_legs)),
-            ("허가 승인",          str(self.clearances_approved)),
+            ("이륙 승인/거절/시간 초과", f"{self.clearances_approved}/{self.clearances_denied}/{self.clearance_timeouts}"),
+            ("모의 이륙 시작", str(self.departures)),
             ("총 비행 거리",       f"{self.total_distance_km:.3f} km"),
             ("에너지 효율",        f"{self.energy_efficiency_wh_per_km:.2f} Wh/km"),
             ("고장 주입",          str(self.failures_injected)),
@@ -96,8 +109,8 @@ class SimulationResult:
             ("허가 처리율",        f"{self.clearances_per_sec:.1f} /s"),
             ("통신 전송/배달/손실", f"{self.comm_messages_sent}/{self.comm_messages_delivered}/{self.comm_messages_dropped}"),
             ("통신 손실률",        f"{self.comm_drop_rate:.1%}"),
-            ("어드바이저리 P50",   f"{self.advisory_latency_p50:.2f} s"),
-            ("어드바이저리 P99",   f"{self.advisory_latency_p99:.2f} s"),
+            ("어드바이저리 P50",   f"{self.advisory_latency_p50:.2f} s" if self.advisory_latency_samples else "N/A"),
+            ("어드바이저리 P99",   f"{self.advisory_latency_p99:.2f} s" if self.advisory_latency_samples else "N/A"),
         ]
         lines = [
             "┌──────────────────────────────┬──────────────────┐",
@@ -109,19 +122,57 @@ class SimulationResult:
         lines.append("└──────────────────────────────┴──────────────────┘")
         return "\n".join(lines)
 
-    def check_acceptance(self, thresholds: dict) -> dict[str, bool]:
-        """monte_carlo.yaml acceptance_thresholds 대비 합격 여부"""
-        checks: dict[str, bool] = {}
-        checks["no_collision"]      = self.collision_count == 0
-        checks["conflict_res_rate"] = (
-            self.conflict_resolution_rate_pct
-            >= float(thresholds.get("conflict_resolution_rate_pct", 99.5))
-        )
-        checks["route_efficiency"]  = (
-            self.route_efficiency_mean
-            <= float(thresholds.get("route_efficiency_max", 1.15))
-        )
+    def check_acceptance(self, thresholds: dict) -> dict[str, bool | None]:
+        """Return True, False or None (missing evidence) for each configured check."""
+        checks: dict[str, bool | None] = {
+            "no_collision": self.collision_count == 0,
+            "conflict_res_rate": (
+                self.conflict_resolution_rate_pct >= float(thresholds.get("conflict_resolution_rate_pct", 99.5))
+                if self.conflicts_total + self.collision_count > 0 else None
+            ),
+            "route_efficiency": (
+                0 < self.route_efficiency_mean <= float(thresholds.get("route_efficiency_max", 1.15))
+                if self.completed_legs > 0 else None
+            ),
+        }
+        # Counts are samples, not distinct incidents. Use aggregate flight hours
+        # for exposure rates and elapsed simulation time for controller throughput.
+        hours = self.total_flight_time_s / 3600
+        for key, limit in thresholds.items():
+            if key in ("conflict_resolution_rate_pct", "route_efficiency_max"):
+                continue
+            if key == "collision_rate_per_1000h":
+                checks[key] = self.collision_count * 1000 / hours <= limit if hours > 0 else None
+            elif key == "near_miss_rate_per_100h":
+                checks[key] = self.near_miss_count * 100 / hours <= limit if hours > 0 else None
+            elif key == "controller_throughput_min_per_h":
+                decisions = self.clearances_approved + self.clearances_denied
+                checks[key] = decisions * 3600 / self.duration_s >= limit if self.duration_s > 0 else None
+            elif key in ("advisory_latency_p50_s", "advisory_latency_p99_s"):
+                observed = getattr(self, key.removesuffix("_s"))
+                checks[key] = observed <= limit if self.advisory_latency_samples else None
+            elif key not in checks:
+                # Emergency response and intrusion detection are separate from
+                # advisory latency. No matching measurement means no pass.
+                checks[key] = None
         return checks
+
+
+def report_values(row: dict[str, Any]) -> dict[str, Any]:
+    """Hide legacy neutral defaults in reports without mutating stored rows."""
+    out = dict(row)
+    if row.get("completed_legs") == 0:
+        for key in ("route_efficiency_mean", "route_efficiency_max"):
+            if key in row:
+                out[key] = None
+    if row.get("conflicts_total") == 0 and row.get("collision_count") == 0:
+        if "conflict_resolution_rate_pct" in row:
+            out["conflict_resolution_rate_pct"] = None
+    if row.get("advisory_latency_samples") == 0:
+        for key in ("advisory_latency_p50", "advisory_latency_p99"):
+            if key in row:
+                out[key] = None
+    return out
 
 
 class SimulationAnalytics:
@@ -138,24 +189,19 @@ class SimulationAnalytics:
         self._cfg = cfg
         self._save_traj = bool(cfg.get("logging", {}).get("save_trajectory", True))
 
+        self._save_events = bool(cfg.get("logging", {}).get("save_events", True))
         self._events:      list[dict] = []
         self._snapshots:   list[dict] = []
         self._adv_latencies: list[float] = []
-        self._conflict_times: list[float] = []
+        self._event_counts: Counter[str] = Counter()
 
-        self._collision_count  = 0
-        self._near_miss_count  = 0
-        self._conflicts_total  = 0
-        self._advisories_total = 0
-        self._clearances_ok    = 0
-        self._clearances_no    = 0
-
-        self._dist_actual:  dict[str, float] = {}  # drone_id → actual km
+        self._dist_actual:  dict[str, float] = {}  # drone_id → actual m
         self._dist_planned: dict[str, float] = {}
         self._leg_efficiencies: list[float] = []   # 완료된 구간별 actual/planned 비율
         self._flight_time:  dict[str, float] = {}
         self._battery_initial: dict[str, float] = {}
         self._battery_last: dict[str, float] = {}
+        self._energy_used_wh: Counter[str] = Counter()
 
         self._cbs_attempts  = 0
         self._cbs_successes = 0
@@ -170,30 +216,20 @@ class SimulationAnalytics:
     # ── 이벤트 기록 ──────────────────────────────────────────
 
     def record_event(self, event_type: str, t: float, **kwargs) -> None:
-        """`event` 정보를 기록한다."""
-        if len(self._events) >= self.MAX_EVENTS:
-            return
-        ev = {"type": event_type, "t": t, **kwargs}
-        self._events.append(ev)
+        """Count every event even if its detailed record cannot be kept."""
+        self._event_counts[event_type] += 1
+        if self._save_events and len(self._events) < self.MAX_EVENTS:
+            self._events.append({**kwargs, "type": event_type, "t": t})
 
-        # 즉시 집계
-        if event_type == "COLLISION":
-            self._collision_count += 1
-        elif event_type == "NEAR_MISS":
-            self._near_miss_count += 1
-        elif event_type == "CONFLICT":
-            self._conflicts_total += 1
-            self._conflict_times.append(t)
-        elif event_type == "ADVISORY_ISSUED":
-            self._advisories_total += 1
-        elif event_type == "CLEARANCE_APPROVED":
-            self._clearances_ok += 1
-        elif event_type == "CLEARANCE_DENIED":
-            self._clearances_no += 1
+    @property
+    def event_counts(self) -> dict[str, int]:
+        """Return independent totals including records omitted from the detail log."""
+        return dict(self._event_counts)
 
     def record_advisory_latency(self, latency_s: float) -> None:
         """`advisory latency` 정보를 기록한다."""
-        self._adv_latencies.append(latency_s)
+        if math.isfinite(latency_s) and latency_s >= 0:
+            self._adv_latencies.append(latency_s)
 
     # ── 스냅샷 ──────────────────────────────────────────────
 
@@ -203,7 +239,7 @@ class SimulationAnalytics:
         t: float,
     ) -> None:
         """`snapshot` 정보를 기록한다."""
-        self._record_rollups(drones)
+        self.record_rollups(drones)
         if not self._save_traj:
             return
         # 메모리 최적화: 5초 간격 샘플링 (1Hz 전체 → 0.2Hz)
@@ -211,9 +247,9 @@ class SimulationAnalytics:
             # 거리/시간만 갱신 (경로 효율 계산용)
             return
         self._last_snapshot_t = t
-        if len(self._snapshots) >= self.MAX_SNAPSHOTS:
-            return  # 메모리 제한 도달
         for did, d in drones.items():
+            if len(self._snapshots) >= self.MAX_SNAPSHOTS:
+                break
             self._snapshots.append({
                 "t":       t,
                 "id":      did,
@@ -224,9 +260,8 @@ class SimulationAnalytics:
                 "bat":     float(d.battery_pct),
                 "phase":   d.flight_phase.name,
             })
-            # 거리 누적
 
-    def _record_rollups(self, drones: dict[str, DroneState]) -> None:
+    def record_rollups(self, drones: dict[str, DroneState]) -> None:
         """Track compact per-drone aggregates independent of trajectory logging."""
         for did, d in drones.items():
             self._dist_actual[did] = float(d.distance_flown_m)
@@ -234,6 +269,11 @@ class SimulationAnalytics:
             battery_pct = float(d.battery_pct)
             self._battery_initial.setdefault(did, battery_pct)
             self._battery_last[did] = battery_pct
+
+    def record_energy_use(self, drone_id: str, watt_hours: float) -> None:
+        """Accumulate model draw independently of refills or injected battery changes."""
+        if math.isfinite(watt_hours) and watt_hours >= 0:
+            self._energy_used_wh[drone_id] += watt_hours
 
     def record_planned_distance(self, drone_id: str, dist_m: float) -> None:
         """`planned distance` 정보를 기록한다."""
@@ -246,16 +286,16 @@ class SimulationAnalytics:
         actual<planned로 편향됨), 목표 도달 시점에만 호출한다.
         planned_m이 너무 작으면(이착륙 잡음) 무시한다.
         """
-        if planned_m > 10.0 and actual_m > 0.0:
+        if math.isfinite(planned_m) and math.isfinite(actual_m) and planned_m > 10.0 and actual_m > 0.0:
             self._leg_efficiencies.append(actual_m / planned_m)
 
     def live_counts(self) -> dict[str, int]:
         """실행 중인 시뮬레이션의 누적 이벤트 수를 독립된 스냅샷으로 반환한다."""
         return {
-            "collisions": self._collision_count,
-            "near_misses": self._near_miss_count,
-            "conflicts": self._conflicts_total,
-            "advisories": self._advisories_total,
+            "collisions": self._event_counts["COLLISION"],
+            "near_misses": self._event_counts["NEAR_MISS"],
+            "conflicts": self._event_counts["CONFLICT"],
+            "advisories": self._event_counts["ADVISORY_ISSUED"],
         }
 
     def record_controller_stats(
@@ -299,10 +339,10 @@ class SimulationAnalytics:
         eff_mean = float(np.mean(self._leg_efficiencies)) if completed_legs else 1.0
         eff_max  = float(np.max(self._leg_efficiencies))  if completed_legs else 1.0
 
-        # 충돌 해결률: 전체 위험 상황 중 충돌 미발생 비율
-        # total_events = 충돌예측 + 실제충돌 (예측 없이 발생한 충돌 포함)
-        total_events = self._conflicts_total + self._collision_count
-        res_rate = 100.0 * (1.0 - self._collision_count / total_events) if total_events > 0 else 100.0
+        # Legacy field name. This is a ratio of event records, not proof of resolution.
+        counts = self._event_counts
+        total_events = counts["CONFLICT"] + counts["COLLISION"]
+        res_rate = 100.0 * (1.0 - counts["COLLISION"] / total_events) if total_events > 0 else 100.0
 
         # 어드바이저리 지연
         lats = self._adv_latencies
@@ -312,30 +352,24 @@ class SimulationAnalytics:
         total_flight_s  = sum(self._flight_time.values())
         total_dist_km   = sum(self._dist_actual.values()) / 1000.0
 
-        # Estimate energy from each drone's net battery drop, not from every
-        # trajectory sample. Summing cumulative sample percentages inflates
-        # short high-density runs by orders of magnitude.
-        avg_wh = 50.0
-        battery_used_pct = [
-            max(0.0, self._battery_initial.get(did, last) - last)
-            for did, last in self._battery_last.items()
-        ]
-        energy_wh = sum(p * avg_wh / 100.0 for p in battery_used_pct)
+        # Each agent reports the actual per-tick draw from its own simulated
+        # profile. Keep the net-charge estimate for snapshot-only data sources.
+        capacity = float(self._cfg.get("drones", {}).get("battery_capacity_wh", 50.0))
+        energy_wh = sum(self._energy_used_wh.values()) + sum(
+            max(0.0, self._battery_initial[did] - last) * capacity / 100.0
+            for did, last in self._battery_last.items() if did not in self._energy_used_wh
+        )
         energy_eff = energy_wh / total_dist_km if total_dist_km >= 0.01 else 0.0
-
-        # 고장/통신두절 주입 카운트
-        fail_injected = sum(1 for ev in self._events if ev["type"] == "FAILURE_INJECTED")
-        comms_injected = sum(1 for ev in self._events if ev["type"] == "COMMS_LOSS_INJECTED")
 
         # 통신 드롭률
         comm_total = self._comm_sent or 0
         comm_drop_rate = self._comm_dropped / max(comm_total, 1)
 
         return SimulationResult(
-            collision_count=self._collision_count,
-            near_miss_count=self._near_miss_count,
-            conflicts_total=self._conflicts_total,
-            advisories_issued=self._advisories_total,
+            collision_count=counts["COLLISION"],
+            near_miss_count=counts["NEAR_MISS"],
+            conflicts_total=counts["CONFLICT"],
+            advisories_issued=counts["ADVISORY_ISSUED"],
             conflict_resolution_rate_pct=res_rate,
             route_efficiency_mean=eff_mean,
             route_efficiency_max=eff_max,
@@ -343,10 +377,14 @@ class SimulationAnalytics:
             total_flight_time_s=total_flight_s,
             total_distance_km=total_dist_km,
             energy_efficiency_wh_per_km=energy_eff,
-            failures_injected=fail_injected,
-            comms_losses_injected=comms_injected,
-            clearances_approved=self._clearances_ok,
-            clearances_denied=self._clearances_no,
+            failures_injected=counts["FAILURE_INJECTED"],
+            comms_losses_injected=counts["COMMS_LOSS_INJECTED"],
+            event_details_omitted=sum(counts.values()) - len(self._events),
+            advisory_latency_samples=len(lats),
+            departures=counts["DEPARTURE"],
+            clearance_timeouts=counts["CLEARANCE_TIMEOUT"],
+            clearances_approved=counts["CLEARANCE_APPROVED"],
+            clearances_denied=counts["CLEARANCE_DENIED"],
             clearances_per_sec=self._ctrl_cps,
             cbs_attempts=self._cbs_attempts,
             cbs_successes=self._cbs_successes,

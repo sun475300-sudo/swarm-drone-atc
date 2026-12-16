@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import itertools
 import logging
+import math
 import time
 from pathlib import Path
 
@@ -34,6 +35,17 @@ def _run_single(args: tuple) -> dict:
         "drones": {"default_count": drone_count},
     }
 
+    # The simulator uses a centred square in km. Previously different
+    # area labels were all applied to the same default 10 km square.
+    area = float(config_combo.get("area_size_km2", 100.0))
+    if not math.isfinite(area) or area <= 0:
+        raise ValueError("area_size_km2 must be finite and positive")
+    half_side_km = math.sqrt(area) / 2
+    scenario_cfg["airspace"] = {
+        "area_km2": area,
+        "bounds_km": {axis: [-half_side_km, half_side_km] for axis in ("x", "y")},
+    }
+
     # 기상 오버라이드
     wind = config_combo.get("wind_speed_ms", 0)
     wind_dir = config_combo.get("wind_direction_deg", 0)
@@ -59,20 +71,30 @@ def _run_single(args: tuple) -> dict:
     # SLA 임계값 검증
     thresholds = _load_mc_config().get("acceptance_thresholds", {})
     sla_checks = result.check_acceptance(thresholds) if thresholds else {}
-    sla_pass = all(sla_checks.values()) if sla_checks else True
+    if False in sla_checks.values():
+        status = "failed"
+    elif not sla_checks or None in sla_checks.values():
+        status = "incomplete"
+    else:
+        status = "passed"
+    measured = result.to_report_dict()
 
     return {
         **config_combo,
         "seed": seed,
         "collision_count": result.collision_count,
         "near_miss_count": result.near_miss_count,
-        "conflict_resolution_rate": result.conflict_resolution_rate_pct,
-        "route_efficiency": result.route_efficiency_mean,
+        "conflicts_total": result.conflicts_total,
+        "completed_legs": result.completed_legs,
+        "conflict_resolution_rate": measured["conflict_resolution_rate_pct"],
+        "route_efficiency": measured["route_efficiency_mean"],
         "total_flight_time_s": result.total_flight_time_s,
         "total_distance_km": result.total_distance_km,
         "energy_efficiency_wh_per_km": result.energy_efficiency_wh_per_km,
         "failures_injected": result.failures_injected,
-        "sla_pass": sla_pass,
+        "comms_losses_injected": result.comms_losses_injected,
+        "sla_pass": status == "passed",
+        "sla_status": status,
         "sla_details": sla_checks,
     }
 
@@ -96,7 +118,8 @@ def run_monte_carlo(mode: str = "quick") -> list[dict]:
     param_names = ["drone_density", "area_size_km2", "failure_rate_pct",
                    "comms_loss_rate", "wind_speed_ms", "wind_direction_deg",
                    "duration_s"]
-    param_values = [sweep_cfg.get(p, [0]) for p in param_names]
+    defaults = {"drone_density": 100, "area_size_km2": 100, "duration_s": 600}
+    param_values = [sweep_cfg.get(p, [defaults.get(p, 0)]) for p in param_names]
     n_per_config = sweep_cfg.get("n_per_config", 30)
 
     combos = list(itertools.product(*param_values))
@@ -140,9 +163,17 @@ def summarize_results(results: list[dict]) -> str:
     """Monte Carlo 결과 테이블 요약"""
     import pandas as pd
 
+    if not results:
+        return "No runs"
     df = pd.DataFrame(results)
+    for col in ("route_efficiency", "conflict_resolution_rate"):
+        if col in df:
+            df[col] = pd.to_numeric(df[col], errors="raise")
+    if "sla_status" in df:
+        for status in ("passed", "failed", "incomplete"):
+            df[status] = (df["sla_status"] == status).astype(int)
     group_cols = ["drone_density", "area_size_km2", "failure_rate_pct",
-                  "comms_loss_rate", "wind_speed_ms"]
+                  "comms_loss_rate", "wind_speed_ms", "wind_direction_deg", "duration_s"]
     existing_cols = [c for c in group_cols if c in df.columns]
 
     if not existing_cols:
@@ -152,8 +183,12 @@ def summarize_results(results: list[dict]) -> str:
     for col, aggs in [
         ("collision_count", ["mean", "std", "max"]),
         ("near_miss_count", ["mean", "max"]),
-        ("conflict_resolution_rate", ["mean"]),
-        ("route_efficiency", ["mean"]),
+        ("conflict_resolution_rate", ["mean", "count"]),
+        ("route_efficiency", ["mean", "count"]),
+        ("completed_legs", ["sum"]),
+        ("passed", ["sum"]),
+        ("failed", ["sum"]),
+        ("incomplete", ["sum"]),
         ("total_flight_time_s", ["mean"]),
         ("total_distance_km", ["mean"]),
     ]:
@@ -165,4 +200,4 @@ def summarize_results(results: list[dict]) -> str:
 
     summary = df.groupby(existing_cols).agg(agg_cols).round(4)
 
-    return summary.to_string()
+    return summary.to_string(na_rep="N/A")

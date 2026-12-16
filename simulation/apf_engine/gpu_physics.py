@@ -50,6 +50,7 @@ from .apf import (
     APF_PARAMS,
     APF_PARAMS_HIGH_DENSITY,
     APF_PARAMS_WINDY,
+    stable_id_hash,
 )
 
 # ─────────────────────────────────────────────────────────────
@@ -274,7 +275,7 @@ class GPUPhysicsEngine:
                 else str(d.flight_phase)
             )
             phase_np[i] = _PHASE_NAME_TO_INT.get(phase_name, PHASE_GROUNDED)
-            hash_np[i] = hash(d.drone_id)
+            hash_np[i] = stable_id_hash(d.drone_id)
 
         # GPU 업로드 (비동기 CUDA 스트림)
         ctx = (

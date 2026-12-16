@@ -12,8 +12,15 @@ SC2 봇의 Boids 로직을 수학적으로 형식화한 구현
 from __future__ import annotations
 
 from dataclasses import dataclass
+from zlib import crc32
 
 import numpy as np
+
+
+def stable_id_hash(drone_id: str) -> int:
+    """Use the same identifier parity on every Python process and tensor backend."""
+    return crc32(drone_id.encode("utf-8"))
+
 
 # SC2 14,200회 검증에서 최적화된 파라미터 (공역 단위: 미터)
 APF_PARAMS = {
@@ -210,7 +217,7 @@ def compute_total_force(
         else:
             perp = np.array([1.0, 0.0, 0.0])
         # 드론 ID 해시 기반 방향 결정 (일관된 탈출 방향)
-        sign = 1.0 if hash(own.drone_id) % 2 == 0 else -1.0
+        sign = 1.0 if stable_id_hash(own.drone_id) % 2 == 0 else -1.0
         F_total += sign * perp * params["k_att"] * 2.0
 
     # 6. 최대 합력 클리핑

@@ -16,9 +16,10 @@ from __future__ import annotations
 import csv
 import json
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
-from simulation.analytics import SimulationResult
+from simulation.analytics import SimulationResult, report_values
 
 
 class ResultStore:
@@ -50,7 +51,7 @@ class ResultStore:
         """
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         name = f"{tag}_{ts}" if tag else ts
-        data = result.to_dict()
+        data = result.to_report_dict()
         data["_saved_at"] = ts
         data["_tag"] = tag
 
@@ -72,7 +73,7 @@ class ResultStore:
     def load_json(self, path: str | Path) -> dict:
         """JSON 결과 파일 로드"""
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return report_values(json.load(f))
 
     def load_all(self) -> list[dict]:
         """base_dir 내 모든 JSON 결과 로드"""
@@ -131,7 +132,9 @@ class ResultStore:
         for m in metrics:
             row = f"{m:<30}"
             for tag in tags:
-                val = results_by_tag.get(tag, {}).get(m, "N/A")
+                val = results_by_tag.get(tag, {}).get(m)
+                if val is None:
+                    val = "N/A"
                 if isinstance(val, float):
                     row += f"{val:>{col_width}.4f}"
                 else:
@@ -189,9 +192,9 @@ class ResultStore:
         colors = ["#58a6ff", "#f78166", "#3fb950", "#d2a8ff", "#ff7b72"]
 
         for i, metric in enumerate(metrics):
-            vals = [results_by_tag[t].get(metric, 0) for t in tag_list]
+            vals = [results_by_tag[t].get(metric) for t in tag_list]
             bars = axes[i].bar(
-                tag_list, vals,
+                tag_list, [v if v is not None else 0 for v in vals],
                 color=[colors[j % len(colors)] for j in range(len(tag_list))],
             )
             axes[i].set_title(metric.replace("_", " ").title(), fontsize=9)
@@ -200,7 +203,7 @@ class ResultStore:
             for bar, v in zip(bars, vals, strict=False):
                 axes[i].text(
                     bar.get_x() + bar.get_width() / 2, bar.get_height(),
-                    f"{v:.2f}" if isinstance(v, float) else str(v),
+                    "N/A" if v is None else (f"{v:.2f}" if isinstance(v, float) else str(v)),
                     ha="center", va="bottom", fontsize=7,
                 )
 
@@ -270,16 +273,18 @@ class ResultStore:
                 results_by_tag[tag] = found[-1]
 
         # HTML 테이블 생성
-        header_cells = "".join(f"<th>{t}</th>" for t in tags)
+        header_cells = "".join(f"<th>{escape(t)}</th>" for t in tags)
         rows = ""
         for m in metrics:
             cells = ""
             for tag in tags:
-                val = results_by_tag.get(tag, {}).get(m, "N/A")
+                val = results_by_tag.get(tag, {}).get(m)
+                if val is None:
+                    val = "N/A"
                 if isinstance(val, float):
                     cells += f"<td>{val:.4f}</td>"
                 else:
-                    cells += f"<td>{val}</td>"
+                    cells += f"<td>{escape(str(val))}</td>"
             rows += f"<tr><td><b>{m}</b></td>{cells}</tr>\n"
 
         html = f"""<!DOCTYPE html>
@@ -298,7 +303,7 @@ tr:hover {{ background: #161b22; }}
 </style>
 </head><body>
 <h1>SDACS Simulation Comparison Report</h1>
-<p>Tags: {', '.join(tags)}</p>
+<p>Tags: {escape(', '.join(tags))}</p>
 <table>
 <tr><th>Metric</th>{header_cells}</tr>
 {rows}

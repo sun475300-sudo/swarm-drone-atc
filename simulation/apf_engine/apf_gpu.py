@@ -36,6 +36,7 @@ from .apf import (
     APF_PARAMS_HIGH_DENSITY,
     APF_PARAMS_WINDY,
     APFState,
+    stable_id_hash,
 )
 
 
@@ -353,7 +354,7 @@ def gpu_batch_compute_forces(
 
             # 드론 ID 해시 기반 방향
             signs = torch.tensor(
-                [1.0 if hash(ids[i]) % 2 == 0 else -1.0 for i in range(n) if stuck[i]],
+                [1.0 if stable_id_hash(ids[i]) % 2 == 0 else -1.0 for i in range(n) if stuck[i]],
                 dtype=dtype, device=device
             )
             F_total[stuck] += signs.unsqueeze(1) * perp * k_att[stuck].unsqueeze(1) * 2.0

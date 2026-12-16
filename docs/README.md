@@ -1,82 +1,38 @@
-# SDACS 공식 웹사이트
+# SDACS 웹사이트와 문서
 
-> Swarm Drone Airspace Control System — 공식 랜딩 사이트
-> APF + WebGPU 기반 군집드론 공역통제 자동화 시스템
+[소개 사이트](https://sun475300-sudo.github.io/swarm-drone-atc/) · [프로젝트 README](../README.md) · [English](../README.en.md) · [전체 파일 순서](repository/README.md)
 
-이 폴더는 **그대로 GitHub Pages에 배포할 수 있는 정적 웹사이트**입니다.
-별도 빌드 단계가 필요 없습니다 — `index.html`만 서빙하면 됩니다.
+## 처음 방문했다면
 
-## 미리보기 (로컬)
+| 순서 | 목적 | 열어 볼 문서 |
+|---:|---|---|
+| 01 | 프로젝트와 일정 체험 | [소개 페이지](https://sun475300-sudo.github.io/swarm-drone-atc/) · [하늘의 신호등](https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html) |
+| 02 | 3D 모의 비행 | [빠른 시작](QUICK_START.md) · [브라우저 시뮬레이터](https://sun475300-sudo.github.io/swarm-drone-atc/simulator.html) |
+| 03 | 코드와 연동 범위 | [아키텍처](architecture.md) · [브라우저 API](SDACS_API.md) · [스냅샷 규격](schemas/telemetry.schema.json) |
+| 04 | 실증 준비 | [검증 자료](validation/README.md) · [실행 점검 결과](validation/run-report.md) · [현장 관찰 절차](validation/field-trial.md) |
+| 05 | 발표·연구 자료 | [보고서](report/) · [발표](presentation/) · [논문](paper/) · [산학 협업](track_f/) |
+| 06 | 추가 문서 찾기 | [주제별 색인](INDEX.md) · [이전 경로 찾기](repository/moved.md) · [과거 기록](archive/) |
 
-```bash
-cd sdacs-official-site
-python -m http.server 8000
-# 브라우저에서 http://localhost:8000
+## 편집과 미리보기
+
+명령은 저장소 루트에서 실행합니다. [소개 원본](index.html)을 직접 수정할 수 있습니다. 일정 체험과 3D 화면은 원본을 편집한 다음 아래 명령으로 새 사본을 만듭니다.
+
+```sh
+python -m examples.sky_signal --html docs/sky-signal.html
+python scripts/build_simulator.py
+python scripts/build_simulator.py --check
+python scripts/prepare_pages.py
+python scripts/serve.py --no-browser --port 8123
 ```
 
-## GitHub Pages 배포 (2가지 방법)
+- [소개](http://127.0.0.1:8123/docs/index.html) → [일정표](http://127.0.0.1:8123/docs/sky-signal.html) → [3D 데모](http://127.0.0.1:8123/docs/simulator.html) 순서로 엽니다. 서버가 다른 포트를 출력하면 실제 포트를 사용합니다.
+- 체험의 원본은 [Python 예제](../examples/sky_signal.py)와 [화면 템플릿](../examples/sky_signal.html.in)입니다. 생성한 HTML은 파일로도 열 수 있습니다.
+- 3D 화면의 원본은 [루트 HTML](../swarm_3d_simulator.html)입니다. 브라우저에서 모듈을 불러오려면 HTTP 서버가 필요합니다.
+- 3D 화면의 오프라인 캐시는 [서비스 워커 원본](../sdacs-sw.js)과 [매니페스트](../manifest.webmanifest)를 사용합니다. 빌드 과정에서 두 파일도 동기화합니다.
+- 일정 체험에는 `?plan=0`, `?plan=1`, `?plan=2`로 세 가지 일정을 지정할 수 있습니다. 소개와 일정 페이지의 언어는 `?lang=ko` 또는 `?lang=en`으로 바꿉니다.
+- [Pages 워크플로](../.github/workflows/deploy-pages.yml)는 `main`의 관련 파일이 갱신되면 3D 사본과 Three.js, [이전 주소](../scripts/prepare_pages.py)를 준비해 이 폴더를 배포합니다. [배포 절차](../deployment/README.md)를 참조하세요.
 
-### ① GitHub Actions로 자동 배포 (권장)
-
-1. 이 폴더 내용을 저장소의 `docs/` 디렉토리로 이동/복사합니다.
-2. 루트에 `.github/workflows/deploy.yml`을 함께 커밋합니다 (이 폴더에 포함됨).
-3. GitHub → **Settings** → **Pages** → **Source: GitHub Actions** 로 설정.
-4. `main`에 푸시하거나 Actions 탭에서 수동 실행.
-5. 약 1~2분 후 아래 URL로 접속 가능:
-
-```
-https://sun475300-sudo.github.io/swarm-drone-atc/
-```
-
-### ② 브랜치 기반 배포
-
-- Settings → Pages → Source: `Deploy from a branch` → `main` / `/docs`
-- `.nojekyll` 파일이 포함돼 있어 Jekyll 전처리가 비활성화됩니다.
-
-## 파일 구성
-
-```
-sdacs-official-site/
-├── index.html              # 메인 랜딩 (한/영 토글, 다크모드, 모바일 대응)
-├── simulator.html          # Three.js WebGPU 3D 시뮬레이터
-├── scenarios.html          # Chart.js 시나리오 비교 대시보드
-├── test-report.html        # pytest 커버리지 리포트
-├── 404.html                # 커스텀 404 페이지
-├── government_presentation.md        # 정부기관 소개 발표 자료
-├── government_presentation_script.md # 정부기관 발표 스크립트
-├── favicon.svg             # SVG 파비콘 (SDACS 로고)
-├── manifest.webmanifest    # PWA 매니페스트
-├── robots.txt              # 검색 크롤러 설정
-├── sitemap.xml             # 사이트맵
-├── .nojekyll               # Jekyll 비활성화
-├── CNAME                   # (선택) 커스텀 도메인
-├── images/                 # 15개 figure (PNG+SVG)
-├── report/                 # v6 · v7 · v3 docx
-├── presentation/           # pptx
-├── docs/                   # 아키텍처·매뉴얼·벤치마크·스크립트 md
-└── .github/workflows/      # Pages 자동 배포
-    └── deploy.yml
-```
-
-## 기능 체크리스트
-
-- ✅ 모바일 퍼스트 반응형 (≥320px)
-- ✅ 한국어/English 실시간 토글
-- ✅ 라이트/다크 테마 자동 + 수동 토글
-- ✅ Open Graph · Twitter Card · Schema.org JSON-LD
-- ✅ 스크롤 fade-in 애니메이션 (prefers-reduced-motion 존중)
-- ✅ 라이트박스 이미지 갤러리 (ESC/클릭 닫기)
-- ✅ 스크롤 복귀 버튼, skip-to-content 링크
-- ✅ WCAG 대비비·키보드 포커스 유지
-- ✅ SEO 메타 + 사이트맵 + robots
-- ✅ 외부 의존성 최소화 (구글 폰트만)
-
-## 커스터마이징
-
-- 색상 팔레트: `index.html` 상단 `:root` CSS 변수
-- 소셜/링크: `<footer>`의 `a[href]`
-- 히어로 문구: `.hero` 섹션 `<h1>` 및 `.subtitle`
-- 통계 수치: `.hero-stats .hero-stat .n` · `.metric-value`
+이 폴더는 공개됩니다. 실제 업체 일정표나 관찰 일지, 내부 로그를 넣지 마세요.
 
 ## 라이선스
 

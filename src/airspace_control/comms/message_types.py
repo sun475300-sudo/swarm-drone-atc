@@ -8,7 +8,7 @@ import numpy as np
 
 @dataclass
 class TelemetryMessage:
-    """드론 → 시스템 텔레메트리 (50ms 주기)"""
+    """드론 → 시스템 상태 보고. 기본 모의 비행에서는 5틱마다 전송한다."""
     drone_id: str
     position: np.ndarray       # [x, y, z]
     velocity: np.ndarray       # [vx, vy, vz]

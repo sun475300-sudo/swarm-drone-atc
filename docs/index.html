@@ -3,49 +3,36 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>SDACS — 군집드론 공역통제 자동화 시스템 | Swarm Drone Airspace Control System</title>
-<meta name="description" content="SDACS: APF + WebGPU 기반 군집드론 공역통제 자동화 시스템. 충돌 해결률 97.8%, 90초 선제 예측, 38,400회 Monte Carlo 검증. Mokpo National University Capstone Design 2026." />
-<meta name="keywords" content="SDACS, 군집드론, 공역통제, 충돌회피, APF, CBS, WebGPU, Voronoi, Swarm Drone, Airspace Control, UTM, Capstone, 목포대학교" />
+<title>SDACS · 드론을 위한 하늘의 신호등</title>
+<meta name="description" content="드론 두 팀의 일정을 바꾸고 중복과 마감 초과를 비교해 보세요. 국립목포대학교 캡스톤에서 시작한 SDACS 공역 시뮬레이션 프로젝트입니다." />
 <meta name="author" content="Jang Sunwoo (장선우)" />
-<meta name="theme-color" content="#0055AA" />
+<meta name="theme-color" content="#092343" />
 <meta name="color-scheme" content="light dark" />
-
-<!-- Open Graph / Twitter -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="SDACS" />
-<meta property="og:title" content="SDACS — Swarm Drone Airspace Control System" />
-<meta property="og:description" content="군집드론 공역통제 자동화 시스템 · APF + WebGPU · 충돌 해결률 97.8% · 38,400회 Monte Carlo 검증" />
-<meta property="og:image" content="images/hero_banner_converted.png" />
+<meta property="og:title" content="SDACS · 드론을 위한 하늘의 신호등" />
+<meta property="og:description" content="누가 먼저 지나가고 누가 기다릴까요? 두 팀의 시간표와 3D 모의 비행으로 확인하세요." />
+<meta property="og:image" content="https://sun475300-sudo.github.io/swarm-drone-atc/images/auto/sim_swarm_3d.png" />
 <meta property="og:locale" content="ko_KR" />
 <meta property="og:locale:alternate" content="en_US" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="SDACS — Swarm Drone Airspace Control System" />
-<meta name="twitter:description" content="APF + WebGPU 기반 군집드론 공역통제 자동화 시스템" />
-<meta name="twitter:image" content="images/hero_banner_converted.png" />
-
-<link rel="canonical" href="./" />
+<meta name="twitter:title" content="SDACS · Traffic lights for drones" />
+<meta name="twitter:description" content="Try a two-team schedule and explore a 3D airspace simulation." />
+<meta name="twitter:image" content="https://sun475300-sudo.github.io/swarm-drone-atc/images/auto/sim_swarm_3d.png" />
+<link rel="canonical" href="https://sun475300-sudo.github.io/swarm-drone-atc/" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-
-<!-- Structured data -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "SDACS",
-  "alternateName": "Swarm Drone Airspace Control System",
-  "description": "APF + WebGPU 기반 군집드론 공역통제 자동화 시스템",
-  "applicationCategory": "ResearchApplication",
-  "operatingSystem": "Cross-platform (Python, Web)",
-  "author": {"@type":"Person","name":"Jang Sunwoo","affiliation":"Mokpo National University"},
-  "license": "https://opensource.org/licenses/MIT",
-  "codeRepository": "https://github.com/sun475300-sudo/swarm-drone-atc"
+  "@type": "SoftwareSourceCode",
+  "name": "SDACS — Swarm Drone Airspace Control System",
+  "description": "Educational drone scheduling and airspace simulation.",
+  "codeRepository": "https://github.com/sun475300-sudo/swarm-drone-atc",
+  "programmingLanguage": ["Python", "JavaScript"],
+  "license": "https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/LICENSE"
 }
 </script>
-
 <style>
   :root {
     --primary: #0055AA;
@@ -160,77 +147,6 @@
     nav.top.open ul.nav-links li:last-child a { border-bottom: none; }
   }
 
-  /* Hero */
-  .hero {
-    background: var(--grad-hero);
-    color: #fff; padding: 100px 0 120px;
-    text-align: center; position: relative; overflow: hidden;
-  }
-  .hero::before {
-    content: ''; position: absolute; inset: 0;
-    background-image:
-      radial-gradient(circle at 15% 30%, rgba(255,255,255,.10) 0%, transparent 40%),
-      radial-gradient(circle at 85% 70%, rgba(255,111,0,.15) 0%, transparent 45%);
-    pointer-events: none;
-  }
-  .hero .stars {
-    position: absolute; inset: 0; pointer-events: none;
-    background-image:
-      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,.6), transparent),
-      radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,.5), transparent),
-      radial-gradient(1.5px 1.5px at 50% 50%, rgba(255,255,255,.4), transparent),
-      radial-gradient(1px 1px at 30% 70%, rgba(255,255,255,.4), transparent),
-      radial-gradient(1px 1px at 70% 20%, rgba(255,255,255,.5), transparent);
-    background-size: 600px 600px; opacity: .6;
-    animation: drift 60s linear infinite;
-  }
-  @keyframes drift { from { background-position: 0 0; } to { background-position: -600px 600px; } }
-  .hero .container { position: relative; z-index: 1; }
-  .hero .badge {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 14px 6px 8px;
-    background: rgba(255,255,255,.12);
-    border: 1px solid rgba(255,255,255,.22);
-    border-radius: 999px; font-size: 12px; font-weight: 600;
-    letter-spacing: .4px; margin-bottom: 22px; color: #fff;
-  }
-  .badge-dot {
-    width: 8px; height: 8px; border-radius: 999px; background: var(--accent);
-    box-shadow: 0 0 0 4px rgba(255,111,0,.25);
-    animation: pulse 2s infinite;
-  }
-  @keyframes pulse {
-    0%,100% { box-shadow: 0 0 0 0 rgba(255,111,0,.45); }
-    50%     { box-shadow: 0 0 0 8px rgba(255,111,0,0); }
-  }
-  .hero h1 {
-    font-size: clamp(32px, 5.5vw, 60px);
-    font-weight: 900; line-height: 1.12; letter-spacing: -1.2px; margin-bottom: 18px;
-  }
-  .hero h1 .accent {
-    background: linear-gradient(90deg,#FFD28A,#FF6F00);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .hero .subtitle {
-    font-size: clamp(15px, 2vw, 19px);
-    color: rgba(255,255,255,.86); max-width: 740px; margin: 0 auto 36px;
-  }
-  .hero .cta-group { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 44px; }
-  .hero .hero-stats {
-    display: grid; grid-template-columns: repeat(4,1fr); gap: 18px;
-    max-width: 820px; margin: 0 auto;
-  }
-  .hero-stat {
-    background: rgba(255,255,255,.07);
-    border: 1px solid rgba(255,255,255,.14);
-    border-radius: 14px; padding: 18px 12px; backdrop-filter: blur(4px);
-  }
-  .hero-stat .n { font-size: clamp(20px,3vw,30px); font-weight: 800; color:#fff; letter-spacing: -.5px; }
-  .hero-stat .l { font-size: 12px; color: rgba(255,255,255,.75); margin-top: 4px; }
-  @media (max-width: 640px){
-    .hero .hero-stats { grid-template-columns: repeat(2,1fr); }
-  }
-
   /* Resource Hub */
   .resource-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px;
@@ -291,137 +207,60 @@
   }
   .section-header p { color: var(--text-muted); font-size: 16px; }
 
-  /* Problem section */
-  .problem-grid {
-    display: grid; grid-template-columns: repeat(3,1fr); gap: 20px;
-  }
-  .problem-card {
-    background: var(--card-bg); border: 1px solid var(--border);
-    border-radius: var(--radius-lg); padding: 28px 24px;
-    box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
-    transition: transform .2s, box-shadow .2s;
-  }
-  .problem-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
-  .problem-card .big-num {
-    font-size: 46px; font-weight: 900; color: var(--accent);
-    line-height: 1; letter-spacing: -2px; margin-bottom: 8px;
-  }
-  .problem-card h4 { font-size: 16px; font-weight: 700; color: var(--text-strong); margin-bottom: 8px; }
-  .problem-card p { font-size: 14px; color: var(--text-muted); }
-
-  /* About */
-  .about-content {
-    background: var(--card-bg); padding: 44px 44px;
-    border-radius: var(--radius-xl); box-shadow: var(--shadow);
-    max-width: 920px; margin: 0 auto; border: 1px solid var(--border);
-  }
-  .about-content p { margin-bottom: 16px; font-size: 15.5px; color: var(--text); }
-  .about-content strong { color: var(--primary-light); font-weight: 700; }
-  .highlight-quote {
-    border-left: 4px solid var(--primary);
-    padding: 14px 18px; background: color-mix(in srgb, var(--primary) 6%, var(--bg-elev));
-    margin: 20px 0; font-style: italic;
-    color: var(--primary-dark); font-weight: 600;
-  }
-  [data-theme="dark"] .highlight-quote { color: #a8c5f0; }
-
-  /* Metrics */
-  .metrics-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; }
-  .metric-card {
-    background: var(--card-bg); border: 1px solid var(--border);
-    padding: 30px 22px; border-radius: var(--radius-lg);
-    text-align: center; box-shadow: var(--shadow-sm);
-    transition: transform .2s, box-shadow .2s;
-  }
-  .metric-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
-  .metric-icon {
-    width: 56px; height: 56px; margin: 0 auto 14px;
-    background: linear-gradient(135deg,#e0ebf8 0%,#cfdcef 100%);
-    border-radius: 14px; display: grid; place-items: center; font-size: 26px;
-  }
-  [data-theme="dark"] .metric-icon { background: linear-gradient(135deg,#1e3a5f 0%,#0f2339 100%); }
-  .metric-value { font-size: 32px; font-weight: 800; color: var(--primary-light); letter-spacing: -.5px; margin-bottom: 6px; }
-  .metric-label { font-weight: 700; color: var(--text-strong); font-size: 14px; margin-bottom: 4px; }
-  .metric-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-
-  /* Features */
-  .features-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
-  .feature-card {
-    background: var(--card-bg); border: 1px solid var(--border);
-    border-radius: var(--radius-lg); padding: 28px;
-    box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s, border-color .2s;
-  }
-  .feature-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--primary-light); }
-  .feature-card .icon {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: var(--grad-hero); color:#fff; display: grid; place-items: center;
-    font-size: 20px; margin-bottom: 16px;
-  }
-  .feature-card h3 { font-size: 18px; font-weight: 700; color: var(--text-strong); margin-bottom: 8px; }
-  .feature-card p { font-size: 14px; color: var(--text-muted); }
-
-  /* Architecture */
-  .architecture { background: var(--bg-elev); }
-  .arch-visual { max-width: 960px; margin: 0 auto 40px; text-align: center; }
-  .arch-visual img { border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); }
-  .arch-layers { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-top: 40px; }
-  .arch-layer {
-    background: linear-gradient(180deg, var(--card-bg) 0%, color-mix(in srgb, var(--primary) 3%, var(--card-bg)) 100%);
-    padding: 22px 20px; border-radius: var(--radius); border: 1px solid var(--border);
-    border-top: 4px solid var(--primary);
-  }
-  .arch-layer:nth-child(1) { border-top-color: #3b82d9; }
-  .arch-layer:nth-child(2) { border-top-color: #0055AA; }
-  .arch-layer:nth-child(3) { border-top-color: #003d7a; }
-  .arch-layer:nth-child(4) { border-top-color: #FF6F00; }
-  .arch-layer .layer-num { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px; display: block; }
-  .arch-layer h4 { font-size: 15px; font-weight: 700; color: var(--primary-light); margin-bottom: 6px; }
-  .arch-layer p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-
-  /* Tech Stack */
-  .tech-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
-  .tech-chip {
-    background: var(--card-bg); border: 1px solid var(--border);
-    border-radius: 10px; padding: 14px 16px;
-    display: flex; align-items: center; gap: 12px;
-    font-size: 14px; font-weight: 600; color: var(--text-strong);
-    transition: transform .15s, border-color .2s, background .2s;
-  }
-  .tech-chip:hover { transform: translateY(-2px); border-color: var(--primary); }
-  .tech-chip .t-ic { font-size: 20px; }
-  .tech-chip small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
-
-  /* GPU benchmark table */
-  .bench-wrap { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-sm); }
-  table.bench { width: 100%; border-collapse: collapse; font-size: 14px; }
-  table.bench th, table.bench td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); }
-  table.bench th:first-child, table.bench td:first-child { text-align: left; }
-  table.bench th { background: color-mix(in srgb, var(--primary) 5%, var(--card-bg)); color: var(--text-strong); font-weight: 700; letter-spacing: .3px; }
-  table.bench td.speed { color: var(--success); font-weight: 700; }
-  table.bench caption { text-align: left; font-weight: 700; color: var(--text-strong); padding-bottom: 12px; font-size: 15px; }
-
-  /* Timeline */
-  .timeline {
-    position: relative; max-width: 820px; margin: 0 auto;
-    padding-left: 36px;
-  }
-  .timeline::before {
-    content: ''; position: absolute; left: 14px; top: 4px; bottom: 4px;
-    width: 2px; background: linear-gradient(180deg, var(--primary) 0%, var(--accent) 100%);
-  }
-  .tl-item { position: relative; padding: 12px 0 22px 24px; }
-  .tl-item::before {
-    content: ''; position: absolute; left: -30px; top: 18px;
-    width: 16px; height: 16px; border-radius: 50%;
-    background: var(--card-bg); border: 3px solid var(--primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
-  }
-  .tl-item.done::before { background: var(--primary); }
-  .tl-item.now::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); animation: pulse 2s infinite; }
-  .tl-date { font-size: 12px; font-weight: 700; color: var(--primary); letter-spacing: 1px; text-transform: uppercase; }
-  .tl-title { font-size: 16px; font-weight: 700; color: var(--text-strong); margin-top: 4px; }
-  .tl-desc { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
-
+  /* Sky traffic */
+  :root { --text-muted:#51627a; --primary-light:#145eac; --grad-hero:linear-gradient(125deg,#0b2345,#0c4260); }
+  [data-theme="dark"] { --text-muted:#abbdd2; --primary:#8ad9ec; --primary-light:#98dff4; --primary-dark:#c4ecff; }
+  a:focus-visible,button:focus-visible,[tabindex]:focus-visible { outline:3px solid #e19731;outline-offset:4px; }
+  .hero { color:white; padding:64px 0 68px; background:radial-gradient(ellipse at 78% 46%,#114866 0,transparent 54%),linear-gradient(132deg,#091e39,#092947 64%,#092134); }
+  .hero-layout { display:grid;grid-template-columns:1.06fr 1fr;gap:36px;align-items:center; }
+  .hero h1 { font-size:clamp(50px,5.15vw,76px);font-weight:850;line-height:1.16;letter-spacing:-.06em;margin:18px 0 20px; }
+  .hero h1 em { font-style:normal;color:#75f1d3; }
+  [data-lang="en"] .hero h1 { font-size:clamp(46px,4.8vw,72px);line-height:1.08; }
+  .hero .intro { font-size:clamp(16px,1.36vw,19px);line-height:1.75;color:#d5e6f9;max-width:505px; }
+  .hero .tagline,.kicker { font:700 12px ui-monospace,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase; }
+  .hero .tagline { display:flex;align-items:center;gap:10px;color:#b8e9eb; }
+  .hero .tagline:before { content:"";display:block;width:28px;height:2px;background:#67ddc7; }
+  .hero .cta-group,.actions { display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:28px; }
+  .hero .note { font-size:13px;color:#b7cce5;margin-top:18px; }
+  .hero .btn-primary { background:#75f1d3;color:#052a37; }
+  .hero .btn-primary:hover { background:#a9ffe9;color:#052a37; }
+  .signal-map { display:block; width:100%; height:auto; max-width:550px; margin:auto; }
+  .signal-map text { font:700 15px ui-monospace,monospace;letter-spacing:1.1px; }
+  .signal-map .fine { font-size:11px;letter-spacing:2px; }
+  .kicker { display:block;margin-bottom:12px;color:var(--primary); }
+  .lead { max-width:780px;margin-bottom:34px; }
+  .lead h2,.split h2 { font-size:clamp(26px,3vw,38px);line-height:1.32;letter-spacing:-.04em;color:var(--text-strong);margin-bottom:14px; }
+  .lead p,.split p { font-size:16px;color:var(--text-muted);line-height:1.8; }
+  .bands { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px; }
+  .band { padding:26px 24px;border:1px solid var(--border);border-radius:16px;background:var(--card-bg);color:var(--text); }
+  .band h3 { font-size:20px;color:var(--text-strong);letter-spacing:-.025em;margin-bottom:9px; }
+  .band p { color:var(--text-muted);font-size:15px; }
+  .plan { display:flex;flex-direction:column;align-items:flex-start;gap:12px;border-top:4px solid var(--lamp);transition:transform .18s,box-shadow .18s; }
+  .plan:hover { transform:translateY(-3px);box-shadow:var(--shadow); }
+  .plan .lamp { display:flex;align-items:center;gap:9px;font-size:14px;font-weight:700;color:var(--text); }
+  .lamp:before { content:"";width:13px;height:13px;background:var(--lamp);border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--lamp) 14%,transparent); }
+  .plan h3 { font-size:24px;margin-bottom:0;line-height:1.35; }
+  .plan .slot { display:block;font:500 14px/1.8 ui-monospace,Consolas,monospace;color:var(--text); }
+  .plan .open { margin-top:auto;color:var(--primary-light);font-size:14px;font-weight:700;padding-top:6px; }
+  .paper { background:var(--bg-elev); }
+  .paper .band { background:var(--bg);border:0; }
+  .split { display:grid;grid-template-columns:1fr 1.15fr;gap:60px;align-items:center; }
+  .split .btn,.actions .btn { background:var(--primary);color:var(--bg-elev); }
+  .split a:not(.btn),.actions a:not(.btn) { text-decoration:underline;text-underline-offset:4px;font-weight:600; }
+  .split .fine { margin-top:18px;font-size:14px; }
+  .stats { border-collapse:separate;border-spacing:0;width:100%;text-align:right;background:var(--card-bg);border:1px solid var(--border);border-radius:15px;overflow:hidden;font-size:15px;font-variant-numeric:tabular-nums; }
+  .stats caption { text-align:left;margin-bottom:12px;font-weight:700;font-size:14px; }
+  .stats th,.stats td { text-align:right;padding:16px;border-bottom:1px solid var(--border); }
+  .stats th:first-child { text-align:left; }
+  .stats thead th { background:#103254;color:white; }
+  .stats tbody th { font-weight:500; }
+  .stats tbody tr:last-child > * { border:0; }
+  .steps { padding-left:22px; }
+  .steps li { color:var(--text-muted);margin-bottom:10px;font-size:15px; }
+  .steps strong { color:var(--text-strong); }
+  .steps li::marker { color:var(--primary);font-weight:bold; }
+  .stack-note { padding:22px 26px;border-left:4px solid var(--primary-light);background:var(--card-bg);margin-top:24px;line-height:1.8; }
+  .stack-note a { text-decoration:underline;text-underline-offset:3px; }
   /* Reports */
   .reports { background: var(--bg-elev); }
   .report-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 24px; max-width: 960px; margin: 0 auto; }
@@ -538,38 +377,63 @@
   }
   .to-top.show { opacity: 1; pointer-events: auto; transform: translateY(-2px); }
 
-  /* Fade-in on scroll */
-  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
-  .reveal.in { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .reveal { opacity: 1; transform: none; transition: none; }
-    .hero .stars { animation: none; }
-    .badge-dot, .tl-item.now::before { animation: none; }
+  .hero figcaption { font:500 13px/1.6 ui-monospace,Consolas,monospace;color:#bbd7e8;text-align:center; }
+  .scope { font-size:14px;color:var(--text-muted);margin-top:22px; }
+  .cta-strip .btn-primary { color:#0b385c; }
+  .report-card,.resource-card,footer,.gallery-item { overflow-wrap:anywhere; }
+  .gallery-item:focus-visible { outline-offset:3px; }
+  .lightbox.active { margin:auto;width:100%;max-width:100%;height:100%;max-height:100%;border:0; }
+  .lightbox::backdrop { background:#061629; }
+  nav.top.open .nav-links { max-height:calc(100dvh - 64px);overflow-y:auto; }
+  .btn { white-space:normal; }
+  @media (max-width:980px) {
+    .hero-layout { gap:18px; }
+    .hero .cta-group { gap:10px; }
+    .hero .btn { padding:12px 16px; }
+    .bands { gap:14px; }
+    .band { padding:21px 18px; }
+    .plan h3 { font-size:21px; }
+    .split { gap:32px; }
   }
-
-  /* Responsive */
-  @media (max-width: 980px) {
-    .metrics-grid, .features-grid, .tech-grid, .arch-layers, .problem-grid { grid-template-columns: repeat(2,1fr); }
+  @media (max-width:800px) {
+    .hero { padding:48px 0 32px; }
+    .hero-layout,.split { grid-template-columns:1fr; }
+    .hero-layout { gap:12px; }
+    .hero h1 { font-size:clamp(42px,8vw,56px); }
+    .hero .intro { max-width:620px; }
+    .signal-map { max-width:390px; }
+    section { padding:58px 0; }
+    .bands,.report-grid { grid-template-columns:1fr;gap:16px; }
+    #features .bands,.gallery-grid,.footer-content { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .footer-content { gap:28px; }
+    .section-header { margin-bottom:28px; }
+    .lead { margin-bottom:24px; }
   }
-  @media (max-width: 768px) {
-    .hero { padding: 72px 0 84px; }
-    section { padding: 64px 0; }
-    .about-content { padding: 30px 22px; }
-    .report-grid { grid-template-columns: 1fr; gap: 18px; }
-    .gallery-grid { grid-template-columns: repeat(2,1fr); }
-    .footer-content { grid-template-columns: 1fr 1fr; gap: 28px; }
+  @media (max-width:520px) {
+    .container { padding:0 18px; }
+    .hero { padding:38px 0 28px; }
+    .hero .cta-group { margin-top:22px; }
+    .hero .btn { font-size:14px;padding:12px 13px; }
+    .hero h1 { margin:16px 0;font-size:clamp(37px,11.5vw,49px); }
+    [data-lang="en"] .hero h1 { font-size:clamp(38px,11.5vw,49px); }
+    .hero .note { font-size:12px; }
+    .hero .tagline { font-size:10.5px;letter-spacing:.1em; }
+    .btn { justify-content:center; }
+    .footer-content,#features .bands,.gallery-grid { grid-template-columns:1fr; }
+    .stats th,.stats td { padding:13px 9px;font-size:13px; }
+    .report-card { padding:21px 18px; }
+    .stats th:first-child { width:48%; }
+    .logo { gap:7px; }
   }
-  @media (max-width: 520px) {
-    .container { padding: 0 16px; }
-    .metrics-grid, .features-grid, .tech-grid, .arch-layers, .problem-grid, .gallery-grid { grid-template-columns: 1fr; }
-    .hero .cta-group { flex-direction: column; align-items: stretch; }
-    .btn { justify-content: center; }
-    .footer-content { grid-template-columns: 1fr; }
+  @media (max-width:365px) {
+    .hero .btn { width:100%; }
+    .nav-tools { gap:5px; }
   }
-
-  /* i18n: toggle which nodes are visible */
-  [data-lang="en"] [data-i18n="ko"],
-  [data-lang="ko"] [data-i18n="en"] { display: none; }
+  @media (prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    *,*::before,*::after { transition:none !important; }
+  }
+  [data-lang="en"] [data-i18n="ko"],[data-lang="ko"] [data-i18n="en"] { display:none !important; }
 </style>
 </head>
 <body data-lang="ko">
@@ -582,21 +446,19 @@
       <span>SDACS</span>
     </a>
     <ul class="nav-links" id="navLinks">
-      <li><a href="#problem" data-i18n="ko">문제</a><a href="#problem" data-i18n="en">Problem</a></li>
-      <li><a href="#about" data-i18n="ko">소개</a><a href="#about" data-i18n="en">About</a></li>
-      <li><a href="#results" data-i18n="ko">성과</a><a href="#results" data-i18n="en">Results</a></li>
-      <li><a href="#features" data-i18n="ko">기능</a><a href="#features" data-i18n="en">Features</a></li>
-      <li><a href="#architecture" data-i18n="ko">아키텍처</a><a href="#architecture" data-i18n="en">Architecture</a></li>
-      <li><a href="#reports" data-i18n="ko">보고서</a><a href="#reports" data-i18n="en">Reports</a></li>
-      <li><a href="#gallery" data-i18n="ko">갤러리</a><a href="#gallery" data-i18n="en">Gallery</a></li>
-      <li><a href="#resources" data-i18n="ko">리소스</a><a href="#resources" data-i18n="en">Resources</a></li>
+      <li><a href="#problem"><span data-i18n="ko">일정 체험</span><span data-i18n="en">Schedule</span></a></li>
+      <li><a href="#features"><span data-i18n="ko">활용 분야</span><span data-i18n="en">Use cases</span></a></li>
+      <li><a href="#results"><span data-i18n="ko">시험 결과</span><span data-i18n="en">Results</span></a></li>
+      <li><a href="#validation"><span data-i18n="ko">실증 절차</span><span data-i18n="en">Validation</span></a></li>
+      <li><a href="#reports"><span data-i18n="ko">보고서</span><span data-i18n="en">Reports</span></a></li>
+      <li><a href="#resources"><span data-i18n="ko">자료실</span><span data-i18n="en">Resources</span></a></li>
     </ul>
     <div class="nav-tools">
       <button class="icon-btn lang-toggle" id="langBtn" aria-label="Toggle language">EN</button>
       <button class="icon-btn" id="themeBtn" aria-label="Toggle theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path id="themeIcon" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Toggle menu">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-controls="navLinks" aria-expanded="false" aria-label="Toggle menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
       </button>
     </div>
@@ -605,351 +467,225 @@
 
 <main id="main">
 
-<section class="hero">
-  <div class="stars" aria-hidden="true"></div>
-  <div class="container">
-    <span class="badge"><span class="badge-dot"></span>
-      <span data-i18n="ko">Capstone Design 2026 · 목포대학교 드론기계공학과</span>
-      <span data-i18n="en">Capstone Design 2026 · Mokpo National University</span>
-    </span>
-    <h1>
-      <span data-i18n="ko">SDACS<br/>군집드론 <span class="accent">공역통제</span> 자동화 시스템</span>
-      <span data-i18n="en">SDACS<br/>Autonomous <span class="accent">Airspace Control</span> for Swarm Drones</span>
-    </h1>
-    <p class="subtitle">
-      <span data-i18n="ko">APF + WebGPU 기반 실시간 충돌 회피. 100대 동시 관제, 90초 선제 예측, 38,400회 Monte Carlo 검증.</span>
-      <span data-i18n="en">Real-time collision avoidance powered by APF + WebGPU. 100 drones in parallel, 90-second look-ahead, validated across 38,400 Monte Carlo runs.</span>
-    </p>
-    <div class="cta-group">
-      <a class="btn btn-primary" href="report/SDACS_Final_Report_v6.docx" download>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span data-i18n="ko">보고서 다운로드</span><span data-i18n="en">Download Report</span>
-      </a>
-      <a class="btn btn-accent" href="simulator.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span data-i18n="ko">메인 3D 시뮬레이터 열기</span><span data-i18n="en">Launch Main 3D Simulator</span>
-      </a>
-      <a class="btn btn-secondary" href="maritime_detection_simulator.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18h18l-2 3H5z"/><path d="M12 3v11"/><path d="M5 14l7-3 7 3"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></svg>
-        <span data-i18n="ko">해양 소형선 감지 시뮬레이터</span><span data-i18n="en">Maritime Small-Vessel Detection</span>
-      </a>
-      <a class="btn btn-secondary" href="https://github.com/sun475300-sudo/swarm-drone-atc" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4 18.3 4.3 18.3 4.3c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>
-        <span data-i18n="ko">GitHub 저장소</span><span data-i18n="en">GitHub Repo</span>
-      </a>
+<section class="hero" id="about">
+  <div class="container hero-layout">
+    <div>
+      <div class="tagline">SDACS &nbsp; / &nbsp; Airspace simulation</div>
+      <h1><span data-i18n="ko">드론을 위한<br><em>하늘의 신호등</em></span><span data-i18n="en">Traffic lights<br><em>for drones</em></span></h1>
+      <p class="intro"><span data-i18n="ko">드론이 많아질수록 같은 하늘을 나눠 쓰는 일이 중요해집니다. 도로의 신호등처럼 누가 먼저 지나가고 누가 기다릴지, 두 팀의 시간표로 살펴보세요.</span><span data-i18n="en">As more drones share the sky, who goes first and who waits? Try scheduling two teams in the same area and see how a change of order affects both.</span></p>
+      <div class="cta-group">
+        <a class="btn btn-primary" data-signal href="sky-signal.html"><span data-i18n="ko">시간표 바꿔 보기</span><span data-i18n="en">Try the schedule</span> <span aria-hidden="true">→</span></a>
+        <a class="btn btn-secondary" href="simulator.html"><span aria-hidden="true">▷</span> <span data-i18n="ko">3D 모의 비행</span><span data-i18n="en">Explore in 3D</span></a>
+      </div>
+      <p class="note"><span data-i18n="ko">국립목포대학교 캡스톤 프로젝트 · 연구·교육용 시뮬레이션</span><span data-i18n="en">Mokpo National University · Capstone project for research and education</span></p>
     </div>
-    <div class="hero-stats">
-      <div class="hero-stat"><div class="n">97.8%</div><div class="l" data-i18n="ko">충돌 해결률</div><div class="l" data-i18n="en">Conflict resolution</div></div>
-      <div class="hero-stat"><div class="n">&lt; 1.2s</div><div class="l" data-i18n="ko">평균 응답시간</div><div class="l" data-i18n="en">Avg. response time</div></div>
-      <div class="hero-stat"><div class="n">12.22×</div><div class="l" data-i18n="ko">GPU 가속비</div><div class="l" data-i18n="en">GPU speedup</div></div>
-      <div class="hero-stat"><div class="n">38,400</div><div class="l" data-i18n="ko">MC 시뮬 실행수</div><div class="l" data-i18n="en">MC runs</div></div>
-    </div>
+    <figure>
+      <svg class="signal-map" viewBox="0 0 540 418" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="mesh" width="33" height="33" x="6" y="11" patternUnits="userSpaceOnUse">
+            <path fill="none" stroke="#86c9e9" opacity=".15" d="M0 33V0H33"/>
+          </pattern>
+          <radialGradient id="fade"><stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+          <mask id="edges"><ellipse cx="270" cy="209" rx="304" ry="244" fill="url(#fade)"/></mask>
+          <radialGradient id="glow"><stop stop-color="#6dffce" stop-opacity=".55"/><stop offset="1" stop-color="#6dffce" stop-opacity="0"/></radialGradient>
+          <g id="copter" fill="#0e3453" stroke="currentColor" stroke-width="2.7">
+            <path d="M-19-19L19 19M-19 19L19-19" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="-21" cy="-21" r="13"/><circle cx="21" cy="-21" r="13"/>
+            <circle cx="-21" cy="21" r="13"/><circle cx="21" cy="21" r="13"/>
+            <path d="M-28-21h14m28 0h14M-28 21h14m28 0h14" stroke-linecap="round"/>
+            <rect x="-10" y="-16" width="20" height="32" rx="8" fill="currentColor"/>
+            <path d="M-4-7L0-11L4-7" fill="none" stroke="#0e3453"/>
+          </g>
+        </defs>
+        <rect x="0" width="540" height="418" fill="url(#mesh)" mask="url(#edges)"/>
+        <g stroke="#79bad3" stroke-width="1.2" fill="none" opacity=".4">
+          <circle cx="270" cy="209" r="153" stroke-dasharray="2 6"/><circle cx="270" cy="209" r="108"/>
+          <circle cx="270" cy="209" r="182" opacity=".38"/>
+          <path d="M270 15v22m0 344v22M76 209h22m344 0h22"/>
+          <path d="M22 62V34h28m440 0h28v28M22 356v28h28m440 0h28v-28" stroke-width="2"/>
+        </g>
+        <g fill="none" stroke-width="3" stroke-dasharray="7 8" stroke-linecap="round">
+          <path d="M35 334H78Q152 334 207 264L330 141Q391 80 463 80H510" stroke="#74f6d5"/>
+          <path d="M32 92h50q59 0 112 53l143 137q48 47 115 47h57" stroke="#ffc974"/>
+        </g>
+        <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M355 105l14 3-4 14m99-51 10 9-10 9" stroke="#74f6d5"/>
+          <path d="M356 282l4 14-14 3m118 21 10 9-10 9" stroke="#ffc974"/>
+        </g>
+        <g style="color:#ffcf79"><use href="#copter" transform="translate(104 93) rotate(101)"/></g>
+        <g style="color:#83f7d7"><use href="#copter" transform="translate(132 315) rotate(65)"/></g>
+        <text x="76" y="162" fill="#ffe1a7">A · 09:20</text>
+        <text x="70" y="254" fill="#92ffe2">B · 09:00</text>
+        <text class="fine" x="387" y="56" fill="#a4efdc">09:15</text>
+        <text class="fine" x="387" y="361" fill="#ffe1a7">09:40</text>
+        <g transform="translate(270 209)">
+          <circle r="88" fill="#06324d" stroke="#86dacc" stroke-opacity=".55" stroke-dasharray="6 5"/>
+          <rect x="-36" y="-82" width="72" height="164" rx="33" fill="#06172d" stroke="#badcee" stroke-width="2.5"/>
+          <circle cy="-49" r="18" fill="#9a4757" stroke="#ffc1c9" stroke-width="2"/>
+          <circle r="18" fill="#a36b27" stroke="#ffdb86" stroke-width="2"/>
+          <circle cy="49" r="47" fill="url(#glow)"/><circle cy="49" r="19" fill="#67f3bc" stroke="#bfffe1" stroke-width="2"/>
+          <path d="M-8 49l6 6L9 43" fill="none" stroke="#06443e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <figcaption><span data-i18n="ko">예시 · B팀 촬영 후 A팀 점검</span><span data-i18n="en">Example · Team B films before Team A inspects</span></figcaption>
+    </figure>
   </div>
 </section>
 
-<!-- Problem -->
 <section id="problem">
   <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label" data-i18n="ko">문제 정의</span>
-      <span class="section-label" data-i18n="en">The Problem</span>
-      <h2 data-i18n="ko">도심 하늘의 사각지대</h2>
-      <h2 data-i18n="en">Blind Spots in Low-Altitude Urban Skies</h2>
-      <p data-i18n="ko">드론은 폭발적으로 늘었는데, 관제는 아직 사람이 합니다.</p>
-      <p data-i18n="en">Drones scaled up fast. Airspace control didn't.</p>
+    <div class="lead">
+      <span class="kicker">01 / Schedule</span>
+      <h2 data-i18n="ko">촬영을 9시 30분까지 끝내려면?</h2><h2 data-i18n="en">Can filming finish by 09:30?</h2>
+      <p data-i18n="ko">한 구역에서 A팀은 20분 동안 점검하고 B팀은 15분 동안 촬영합니다. A팀 예약을 먼저 등록한 뒤 B팀의 요청을 비교합니다. 아래 일정 중 하나를 열고 시작 시각을 바꿔 보세요.</p><p data-i18n="en">Team A needs 20 minutes for inspection. Team B needs 15 minutes for filming in the same area. A books first in each example. Open any plan to try a different start time.</p>
     </div>
-    <div class="problem-grid">
-      <div class="problem-card reveal">
-        <div class="big-num">90만+</div>
-        <h4 data-i18n="ko">국내 등록 드론</h4>
-        <h4 data-i18n="en">Registered drones (KR)</h4>
-        <p data-i18n="ko">지상 120m 이하 저고도 공역을 공유하는 민간·공공 드론 수</p>
-        <p data-i18n="en">Civil & public drones sharing the airspace below 120m AGL</p>
-      </div>
-      <div class="problem-card reveal">
-        <div class="big-num">67%</div>
-        <h4 data-i18n="ko">레이더 사각지대</h4>
-        <h4 data-i18n="en">Radar blind coverage</h4>
-        <p data-i18n="ko">도심 저고도는 건물 차폐·멀티패스로 지상 레이더가 닿지 않습니다.</p>
-        <p data-i18n="en">Buildings and multipath block ground radar at low altitude.</p>
-      </div>
-      <div class="problem-card reveal">
-        <div class="big-num">5분</div>
-        <h4 data-i18n="ko">수동 관제 반응시간</h4>
-        <h4 data-i18n="en">Manual ATC response</h4>
-        <p data-i18n="ko">충돌 위험 감지 → 회피 지시까지 걸리는 평균 시간</p>
-        <p data-i18n="en">Avg. time from hazard detection to deconfliction command</p>
-      </div>
+    <div class="bands">
+      <a class="band plan" data-signal href="sky-signal.html?plan=0" style="--lamp:#dc4357">
+        <span class="lamp"><span data-i18n="ko">빨강 · 원안</span><span data-i18n="en">Red · Original</span></span>
+        <h3><span data-i18n="ko">10분 중복</span><span data-i18n="en">10 min overlap</span></h3>
+        <div><span class="slot">A &nbsp;09:00 – 09:20</span><span class="slot">B &nbsp;09:10 – 09:25</span></div>
+        <p><span data-i18n="ko">A팀이 먼저 신청해 B팀의 촬영 예약이 거절됩니다.</span><span data-i18n="en">A booked first, so the filming request from B is rejected.</span></p>
+        <span class="open"><span data-i18n="ko">이 일정 열기</span><span data-i18n="en">Open this plan</span> →</span>
+      </a>
+      <a class="band plan" data-signal href="sky-signal.html?plan=1" style="--lamp:#d28a16">
+        <span class="lamp"><span data-i18n="ko">노랑 · 촬영 연기</span><span data-i18n="en">Amber · Delay filming</span></span>
+        <h3><span data-i18n="ko">10분 지각</span><span data-i18n="en">10 min late</span></h3>
+        <div><span class="slot">A &nbsp;09:00 – 09:20</span><span class="slot">B &nbsp;09:25 – 09:40</span></div>
+        <p><span data-i18n="ko">두 예약이 모두 들어가지만 촬영은 09:40에 끝납니다.</span><span data-i18n="en">Both bookings fit, but filming finishes at 09:40.</span></p>
+        <span class="open"><span data-i18n="ko">이 일정 열기</span><span data-i18n="en">Open this plan</span> →</span>
+      </a>
+      <a class="band plan" data-signal href="sky-signal.html?plan=2" style="--lamp:#008571">
+        <span class="lamp"><span data-i18n="ko">초록 · 촬영 먼저</span><span data-i18n="en">Green · Film first</span></span>
+        <h3><span data-i18n="ko">중복도 지각도 0분</span><span data-i18n="en">On time, no overlap</span></h3>
+        <div><span class="slot">A &nbsp;09:20 – 09:40</span><span class="slot">B &nbsp;09:00 – 09:15</span></div>
+        <p><span data-i18n="ko">촬영을 09:15에 끝내고 5분 뒤에 점검을 시작합니다.</span><span data-i18n="en">Filming ends at 09:15. Inspection starts five minutes later.</span></p>
+        <span class="open"><span data-i18n="ko">이 일정 열기</span><span data-i18n="en">Open this plan</span> →</span>
+      </a>
     </div>
+    <p class="scope"><span data-i18n="ko">색은 예약 중복과 촬영 마감만 나타냅니다. 초록이어도 실제 비행 승인이나 안전을 보장하지 않습니다.</span><span data-i18n="en">The colours describe only overlap and the filming deadline. Green grants no flight permission or safety clearance.</span></p>
   </div>
 </section>
 
-<!-- About -->
-<section id="about" style="background: var(--bg-elev);">
+<section id="features" class="paper">
   <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">About</span>
-      <h2 data-i18n="ko">프로젝트 소개</h2>
-      <h2 data-i18n="en">What is SDACS?</h2>
-      <p data-i18n="ko">하늘의 신호등 — 드론이 스스로 만드는 이동형 가상 레이더 돔</p>
-      <p data-i18n="en">Traffic lights in the sky — drones become the radar.</p>
+    <div class="lead">
+      <span class="kicker">02 / Use cases</span>
+      <h2 data-i18n="ko">현장마다 다른 질문을 시험합니다</h2><h2 data-i18n="en">What could your team test?</h2>
+      <p data-i18n="ko">아래는 각 업종이 도입 전에 모의 환경에서 검토할 수 있는 예시입니다.</p><p data-i18n="en">These are proposed simulation exercises for teams evaluating the project.</p>
     </div>
-    <div class="about-content reveal">
-      <div class="highlight-quote" data-i18n="ko">"레이더를 땅에 설치하는 대신, 드론 자체가 레이더가 되면 어떨까?"</div>
-      <div class="highlight-quote" data-i18n="en">"What if the drones themselves became the radar?"</div>
-      <p data-i18n="ko"><strong>SDACS</strong>는 이 단순한 발상에서 출발했습니다. 20대의 관제 드론이 공중에 올라가 그물망처럼 연결된 감시 체계 <strong>(이동형 가상 레이더 돔)</strong>를 스스로 만들어, 도심 하늘을 자동으로 감시하고 충돌을 미리 막는 시스템입니다.</p>
-      <p data-i18n="en"><strong>SDACS</strong> starts from that idea. Twenty control drones take off and self-organize into a networked surveillance mesh — a <strong>mobile virtual radar dome</strong> — that monitors the urban sky and prevents collisions before they happen.</p>
-      <p data-i18n="ko">지금 이 순간에도 전국에서 <strong>90만 대 이상</strong>의 드론이 같은 낮은 하늘(지상 120m 이하)을 공유하고 있습니다. 도심 저고도의 <strong>67%</strong>는 기존 레이더의 사각지대이고, 수동 관제의 평균 반응시간은 5분입니다. SDACS는 이 문제를 <strong>분산형 APF 충돌 회피</strong>와 <strong>CPA 기반 90초 선제 예측</strong>으로 해결합니다.</p>
-      <p data-i18n="en">Today, <strong>900,000+</strong> drones share the low-altitude layer below 120m AGL. <strong>67%</strong> of that low-altitude urban airspace is a ground-radar blind spot, and manual ATC typically needs ~5 minutes to react. SDACS solves this with <strong>distributed APF-based avoidance</strong> and <strong>CPA-based 90-second look-ahead</strong>.</p>
-      <p data-i18n="ko">SimPy 이산 이벤트 엔진 위에서 <strong>2,668개의 자동화 테스트</strong>와 <strong>38,400회 Monte Carlo 검증</strong>을 거쳤으며, 7대 광역시 도시환경 63개 시나리오에서 충돌 해결률 97.8% 이상, 응답 지연 1초 미만을 달성했습니다.</p>
-      <p data-i18n="en">Built on a SimPy discrete-event engine, SDACS is backed by <strong>2,668 automated tests</strong> and <strong>38,400 Monte Carlo runs</strong>. Across 63 scenarios spanning seven Korean metropolitan areas, it achieves &gt;97.8% conflict resolution with sub-1-second response latency.</p>
+    <div class="bands">
+      <article class="band">
+        <h3><span data-i18n="ko">시설 점검</span><span data-i18n="en">Infrastructure</span></h3>
+        <p><span data-i18n="ko">같은 교량을 쓰는 점검팀과 촬영팀의 일정을 맞추고 재방문이 필요한지 검토합니다.</span><span data-i18n="en">Compare inspection and filming slots at one bridge before scheduling a return visit.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">건설·측량</span><span data-i18n="en">Construction & surveying</span></h3>
+        <p><span data-i18n="ko">여러 협력사의 측량 요청을 구역별로 나눠 어느 시간대에 신청이 몰리는지 찾습니다.</span><span data-i18n="en">Group contractor requests by work zone to see which survey windows are busiest.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">배송·물류</span><span data-i18n="en">Logistics</span></h3>
+        <p><span data-i18n="ko">물류 거점의 출발 간격을 바꿔 경고 건수와 완료한 모의 비행 구간을 함께 비교합니다.</span><span data-i18n="en">Vary dispatch intervals and compare warnings with completed legs in a simulation.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">관제 소프트웨어</span><span data-i18n="en">Software development</span></h3>
+        <p><span data-i18n="ko">Python에서 전송한 모의 좌표와 웹에 표시된 기체 번호·고도·갱신 상태를 대조합니다.</span><span data-i18n="en">Check IDs, altitude and data freshness in the browser against Python simulation snapshots.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">교육·훈련</span><span data-i18n="en">Education</span></h3>
+        <p><span data-i18n="ko">수강생이 각자 순서를 정하고 예약 거절과 작업 마감 초과의 차이를 설명해 봅니다.</span><span data-i18n="en">Ask learners to explain why a booking can be accepted and still miss a deadline.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">공공 실증·연구</span><span data-i18n="en">Public trials & research</span></h3>
+        <p><span data-i18n="ko">익명화한 일정에서 사람과 프로그램이 다르게 판단한 사례를 찾아 다음 시험 조건을 정합니다.</span><span data-i18n="en">Review disagreements on anonymized schedules and use them to design the next test.</span></p>
+      </article>
     </div>
   </div>
 </section>
 
-<!-- Results -->
 <section id="results">
-  <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">Key Results</span>
-      <h2 data-i18n="ko">주요 성과</h2>
-      <h2 data-i18n="en">Headline Metrics</h2>
-      <p data-i18n="ko">실측 기반 KPI — Monte Carlo 38,400회 검증 완료</p>
-      <p data-i18n="en">Field-tested KPIs — validated across 38,400 Monte Carlo runs</p>
+  <div class="container split">
+    <div>
+      <span class="kicker">03 / Evidence</span>
+      <h2 data-i18n="ko">충돌 0건만 보면 놓치는 것</h2><h2 data-i18n="en">What zero collisions can hide</h2>
+      <p data-i18n="ko">50대 시험에서 모의 충돌은 없었지만 근접 경고가 4건 발생했습니다. 두 시험 모두 완료한 비행 구간은 0개입니다. 이 기록만으로 안전한 운용 대수나 처리량을 정할 수 없습니다.</p><p data-i18n="en">The 50-drone run recorded four near misses and no simulated collisions. Neither run finished a flight leg. These results alone cannot establish safe fleet size or throughput.</p>
+      <p class="fine"><a href="https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/49646083263/job/152911003779"><span data-i18n="ko">자동 시험 기록</span><span data-i18n="en">View the CI run</span> ↗</a> · <a href="https://github.com/sun475300-sudo/swarm-drone-atc/commit/94985570">94985570</a></p>
     </div>
-    <div class="metrics-grid">
-      <div class="metric-card reveal">
-        <div class="metric-icon">🎯</div>
-        <div class="metric-value">97.8%</div>
-        <div class="metric-label" data-i18n="ko">충돌 해결률</div><div class="metric-label" data-i18n="en">Conflict resolution</div>
-        <div class="metric-desc" data-i18n="ko">100대 동시 비행 기준<br/>1 − collisions/(conflicts + collisions)</div>
-        <div class="metric-desc" data-i18n="en">At 100 concurrent drones<br/>1 − collisions/(conflicts + collisions)</div>
-      </div>
-      <div class="metric-card reveal">
-        <div class="metric-icon">⚡</div>
-        <div class="metric-value">&lt; 1.2s</div>
-        <div class="metric-label" data-i18n="ko">응답 시간</div><div class="metric-label" data-i18n="en">Response latency</div>
-        <div class="metric-desc" data-i18n="ko">6종 Resolution Advisory<br/>CLIMB · DESCEND · TURN · EVADE · HOLD</div>
-        <div class="metric-desc" data-i18n="en">6 resolution advisories<br/>CLIMB · DESCEND · TURN · EVADE · HOLD</div>
-      </div>
-      <div class="metric-card reveal">
-        <div class="metric-icon">🚀</div>
-        <div class="metric-value">12.22×</div>
-        <div class="metric-label" data-i18n="ko">GPU 가속비</div><div class="metric-label" data-i18n="en">GPU speedup</div>
-        <div class="metric-desc" data-i18n="ko">500대 기준 CPU 대비<br/>RTX 5070 Ti · PyTorch CUDA</div>
-        <div class="metric-desc" data-i18n="en">vs. CPU at 500 drones<br/>RTX 5070 Ti · PyTorch CUDA</div>
-      </div>
-      <div class="metric-card reveal">
-        <div class="metric-icon">🧪</div>
-        <div class="metric-value">2,668</div>
-        <div class="metric-label" data-i18n="ko">자동화 테스트</div><div class="metric-label" data-i18n="en">Automated tests</div>
-        <div class="metric-desc" data-i18n="ko">pytest — 엔진·관제·에이전트 계층 커버리지</div>
-        <div class="metric-desc" data-i18n="en">pytest — engine, ATC, agent coverage</div>
-      </div>
+    <div>
+      <table class="stats">
+        <caption><span data-i18n="ko">Python 모의 시간 60초 · 시드 42 · 조건별 1회</span><span data-i18n="en">Python · 60 simulated seconds · seed 42 · one run per size</span></caption>
+        <thead><tr><th scope="col"><span data-i18n="ko">관찰 항목</span><span data-i18n="en">Metric</span></th><th scope="col"><span data-i18n="ko">20대</span><span data-i18n="en">20 drones</span></th><th scope="col"><span data-i18n="ko">50대</span><span data-i18n="en">50 drones</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span data-i18n="ko">잠재 충돌 감지</span><span data-i18n="en">Conflict records</span></th><td>49</td><td>229</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">근접 경고</span><span data-i18n="en">Near misses</span></th><td>0</td><td>4</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">모의 충돌</span><span data-i18n="en">Collisions</span></th><td>0</td><td>0</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">완료 구간</span><span data-i18n="en">Completed legs</span></th><td>0</td><td>0</td></tr>
+        </tbody>
+      </table>
+      <p class="fine"><span data-i18n="ko">하나의 상황이 여러 차례 기록될 수 있습니다.</span><span data-i18n="en">One encounter may generate several records.</span></p>
     </div>
   </div>
 </section>
 
-<!-- Features -->
-<section id="features" style="background: var(--bg-elev);">
+<section class="paper" id="architecture">
   <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">Features</span>
-      <h2 data-i18n="ko">핵심 기능</h2>
-      <h2 data-i18n="en">Core Features</h2>
-      <p data-i18n="ko">SDACS를 구성하는 여섯 개의 기둥</p>
-      <p data-i18n="en">Six pillars that make SDACS work.</p>
+    <div class="lead">
+      <span class="kicker">04 / Simulation</span>
+      <h2 data-i18n="ko">어디서 계산한 결과인가요?</h2><h2 data-i18n="en">Where do the numbers come from?</h2>
+      <p data-i18n="ko">시간표에서 정한 순서와 3D 비행 시나리오는 서로 독립된 실험입니다.</p><p data-i18n="en">The schedule comparison and the 3D flight scenarios are independent experiments.</p>
     </div>
-    <div class="features-grid">
-      <div class="feature-card reveal">
-        <div class="icon">🧭</div>
-        <h3 data-i18n="ko">분산형 APF 회피</h3><h3 data-i18n="en">Distributed APF Avoidance</h3>
-        <p data-i18n="ko">인공 포텐셜 필드로 드론마다 인력(목적지) + 척력(타 기체·지형)을 10Hz로 계산해 개별 회피</p>
-        <p data-i18n="en">Per-drone attractive/repulsive fields computed at 10Hz for fully decentralized avoidance.</p>
-      </div>
-      <div class="feature-card reveal">
-        <div class="icon">⏱️</div>
-        <h3 data-i18n="ko">CPA 90초 선제 예측</h3><h3 data-i18n="en">90s CPA Look-Ahead</h3>
-        <p data-i18n="ko">Closest Point of Approach 기반 90초 앞 충돌 위험을 미리 찾고, RA 6종 중 적합한 것을 발행</p>
-        <p data-i18n="en">Closest Point of Approach predicts conflicts 90s ahead and triggers one of six advisories.</p>
-      </div>
-      <div class="feature-card reveal">
-        <div class="icon">🗺️</div>
-        <h3 data-i18n="ko">Voronoi 공역 분할</h3><h3 data-i18n="en">Voronoi Partitioning</h3>
-        <p data-i18n="ko">AirspaceController가 동적 Voronoi 분할로 책임 공역을 배정 — 충돌 영역 감소</p>
-        <p data-i18n="en">Dynamic Voronoi cells assign responsibility zones and shrink conflict surfaces.</p>
-      </div>
-      <div class="feature-card reveal">
-        <div class="icon">🌬️</div>
-        <h3 data-i18n="ko">바람 적응 제어</h3><h3 data-i18n="en">Weather-Adaptive Control</h3>
-        <p data-i18n="ko">WindModel(난류 + 평균풍)을 APF 척력에 주입해 강풍·돌풍 상황에서도 안정적인 경로</p>
-        <p data-i18n="en">Gust + mean-wind model is injected into the APF repulsion, keeping trajectories stable.</p>
-      </div>
-      <div class="feature-card reveal">
-        <div class="icon">🧠</div>
-        <h3 data-i18n="ko">ML 충돌 예측 (옵션)</h3><h3 data-i18n="en">ML Collision Prediction</h3>
-        <p data-i18n="ko">PyTorch FP16 추론 + PPO 강화학습 회피 정책(ONNX 내보내기) — 고밀도 시나리오 보강</p>
-        <p data-i18n="en">FP16 PyTorch inference + PPO RL policy (ONNX exportable) boost high-density scenarios.</p>
-      </div>
-      <div class="feature-card reveal">
-        <div class="icon">🖥️</div>
-        <h3 data-i18n="ko">WebGPU 3D 시각화</h3><h3 data-i18n="en">WebGPU 3D Visualization</h3>
-        <p data-i18n="ko">브라우저만 있으면 돌아가는 Three.js + WGSL 시뮬레이터 — 설치 없이 즉시 검증</p>
-        <p data-i18n="en">Three.js + WGSL simulator runs in any browser — no install, instant validation.</p>
-      </div>
+    <div class="bands" id="stack">
+      <article class="band">
+        <h3><span data-i18n="ko">예약표 · 90가지 조합</span><span data-i18n="en">Schedule · 90 combinations</span></h3>
+        <p><span data-i18n="ko">Python 예약 모듈로 5분 간격의 시작 시각을 미리 계산합니다. 웹에서는 선택한 시각에 해당하는 결과를 열어 봅니다.</span><span data-i18n="en">Python evaluates the start times at five-minute intervals. The page looks up the result for your selection.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">브라우저 · DEMO</span><span data-i18n="en">Browser · DEMO</span></h3>
+        <p><span data-i18n="ko">3D 시나리오를 시작하거나 일시정지해 기체별 상태와 경고 기록을 확인합니다. 브라우저가 직접 모의 비행을 계산합니다.</span><span data-i18n="en">The browser runs its own simulation. Start and pause a 3D scenario to review individual aircraft and event logs.</span></p>
+      </article>
+      <article class="band">
+        <h3><span data-i18n="ko">로컬 Python · SIM LIVE</span><span data-i18n="en">Local Python · SIM LIVE</span></h3>
+        <p><span data-i18n="ko">로컬 브리지를 실행하면 웹 화면이 모의 상태를 읽기 전용으로 받습니다. 5초 동안 새 데이터가 없으면 마지막 값을 유지하고 STALE로 표시합니다.</span><span data-i18n="en">A local WebSocket bridge sends read-only simulation snapshots. After five seconds without a fresh snapshot, the view keeps the last data and shows STALE.</span></p>
+      </article>
+    </div>
+    <div class="actions">
+      <a href="simulator.html" class="btn"><span data-i18n="ko">3D 데모 시작하기</span><span data-i18n="en">Open 3D demo</span> →</a>
+      <a href="https://github.com/sun475300-sudo/swarm-drone-atc/tree/main/docs/repository"><span data-i18n="ko">전체 파일 순서</span><span data-i18n="en">Browse the file catalogue</span> ↗</a>
     </div>
   </div>
 </section>
 
-<!-- Architecture -->
-<section id="architecture" class="architecture">
-  <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">Architecture</span>
-      <h2 data-i18n="ko">3-Layer + UI 아키텍처</h2>
-      <h2 data-i18n="en">3-Layer + UI Architecture</h2>
-      <p data-i18n="ko">드론 에이전트 · 공역 관제 · 시뮬레이션 엔진 · 사용자 인터페이스</p>
-      <p data-i18n="en">Drone agent · airspace control · simulation engine · user interface</p>
-    </div>
-    <div class="arch-visual reveal">
-      <img src="images/architecture_converted.png" alt="SDACS 4-layer system architecture diagram" loading="lazy" />
-    </div>
-    <div class="arch-layers">
-      <div class="arch-layer reveal">
-        <span class="layer-num">Layer 1</span>
-        <h4 data-i18n="ko">드론 에이전트</h4><h4 data-i18n="en">Drone Agent</h4>
-        <p data-i18n="ko">10Hz SimPy 프로세스. 위치·속도·배터리 갱신, FSM 전이 (Idle → Takeoff → Cruise → Avoid → Landing)</p>
-        <p data-i18n="en">10Hz SimPy process. State updates + FSM (Idle → Takeoff → Cruise → Avoid → Landing).</p>
-      </div>
-      <div class="arch-layer reveal">
-        <span class="layer-num">Layer 2</span>
-        <h4 data-i18n="ko">공역 관제</h4><h4 data-i18n="en">Airspace Control</h4>
-        <p data-i18n="ko">1Hz AirspaceController. CPA 기반 90초 예측, Voronoi 분할, 6종 Resolution Advisory 자동 발행</p>
-        <p data-i18n="en">1Hz controller. CPA look-ahead, Voronoi partitioning, auto-issues 6 advisories.</p>
-      </div>
-      <div class="arch-layer reveal">
-        <span class="layer-num">Layer 3</span>
-        <h4 data-i18n="ko">시뮬레이션 엔진</h4><h4 data-i18n="en">Simulation Engine</h4>
-        <p data-i18n="ko">SwarmSimulator + WindModel + Monte Carlo. 384 config × 100 seeds = 38,400 run 검증</p>
-        <p data-i18n="en">SwarmSimulator + WindModel + MC. 384 configs × 100 seeds = 38,400 runs.</p>
-      </div>
-      <div class="arch-layer reveal">
-        <span class="layer-num">Layer 4</span>
-        <h4 data-i18n="ko">사용자 인터페이스</h4><h4 data-i18n="en">User Interface</h4>
-        <p data-i18n="ko">CLI (main.py) + Dash 3D 시각화 + Three.js WebGPU 웹 시뮬레이터</p>
-        <p data-i18n="en">CLI (main.py) + Dash 3D dashboard + Three.js WebGPU web simulator.</p>
+<section id="validation">
+  <div id="timeline" class="container split">
+    <div>
+      <span class="kicker">05 / Validation</span>
+      <h2 data-i18n="ko">실증은 일정표 대조부터</h2><h2 data-i18n="en">Start validation with a schedule</h2>
+      <p><span data-i18n="ko">처음에는 실제 기체가 필요 없습니다. 같은 사례에 대한 사람과 프로그램의 판단을 대조한 뒤 다음 시험으로 넘어갈지 결정합니다.</span><span data-i18n="en">Start without aircraft. Compare independent human assessments with the program’s output before planning a trial.</span></p>
+      <div class="actions">
+        <a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/validation/field-trial.md" class="btn"><span data-i18n="ko">실증 절차 보기</span><span data-i18n="en">Read the trial plan</span> ↗</a>
+        <a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/validation/run-report.md"><span data-i18n="ko">실행 점검과 수정 내역</span><span data-i18n="en">Test and fix report</span> ↗</a>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- Tech Stack -->
-<section id="stack">
-  <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">Tech Stack</span>
-      <h2 data-i18n="ko">기술 스택</h2>
-      <h2 data-i18n="en">Technology Stack</h2>
-      <p data-i18n="ko">검증된 오픈소스만 — Python·PyTorch·WebGPU 중심</p>
-      <p data-i18n="en">Only battle-tested open source — centered on Python, PyTorch, and WebGPU.</p>
-    </div>
-    <div class="tech-grid">
-      <div class="tech-chip reveal"><span class="t-ic">🐍</span><div>Python 3.11<small>SimPy · NumPy · SciPy</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🔥</span><div>PyTorch + CUDA<small>APF · CBS · Voronoi GPU</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🧬</span><div>FastAPI + WebSocket<small>REST + realtime bridge</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">📊</span><div>Dash + Plotly<small>3D 대시보드 · KPI</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🌐</span><div>Three.js + WebGPU<small>WGSL compute shader</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🐳</span><div>Docker + NVIDIA<small>재현 가능한 GPU 빌드</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🧪</span><div>pytest<small>2,668 automated tests</small></div></div>
-      <div class="tech-chip reveal"><span class="t-ic">🚀</span><div>GitHub Actions<small>CI · Pages deploy</small></div></div>
-    </div>
-
-    <div style="margin-top: 56px;" class="reveal">
-      <div class="bench-wrap">
-        <table class="bench">
-          <caption data-i18n="ko">GPU 가속 벤치마크 — RTX 5070 Ti (16GB), seed=42, 5회 평균</caption>
-          <caption data-i18n="en">GPU Benchmark — RTX 5070 Ti (16GB), seed=42, avg of 5 runs</caption>
-          <thead><tr>
-            <th data-i18n="ko">드론 수</th><th data-i18n="en">Drones</th>
-            <th>CPU (ms)</th><th>GPU (ms)</th>
-            <th data-i18n="ko">가속비</th><th data-i18n="en">Speedup</th>
-          </tr></thead>
-          <tbody>
-            <tr><td>50</td><td>11.19</td><td>13.04</td><td class="speed">0.86×</td></tr>
-            <tr><td>100</td><td>42.74</td><td>18.06</td><td class="speed">2.37×</td></tr>
-            <tr><td>200</td><td>188.68</td><td>28.13</td><td class="speed">6.71×</td></tr>
-            <tr><td>500</td><td>1192.47</td><td>97.57</td><td class="speed">12.22×</td></tr>
-            <tr><td>1000</td><td>N/A</td><td>193.95</td><td class="speed">—</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Timeline -->
-<section id="timeline" style="background: var(--bg-elev);">
-  <div class="container">
-    <div class="section-header reveal">
-      <span class="section-label">Timeline</span>
-      <h2 data-i18n="ko">프로젝트 일정</h2>
-      <h2 data-i18n="en">Project Timeline</h2>
-      <p data-i18n="ko">캡스톤 디자인 2026 · 프로포절부터 최종 발표까지</p>
-      <p data-i18n="en">Capstone Design 2026 · from proposal to final defense</p>
-    </div>
-    <div class="timeline">
-      <div class="tl-item done reveal">
-        <div class="tl-date">2025.09</div>
-        <div class="tl-title" data-i18n="ko">주제 선정 · 프로포절</div><div class="tl-title" data-i18n="en">Topic Selection & Proposal</div>
-        <div class="tl-desc" data-i18n="ko">문제 공간 정의, 기존 UTM 기술 조사, APF + WebGPU 방향 확정</div>
-        <div class="tl-desc" data-i18n="en">Problem scoping, UTM literature review, APF + WebGPU direction locked.</div>
-      </div>
-      <div class="tl-item done reveal">
-        <div class="tl-date">2025.11</div>
-        <div class="tl-title" data-i18n="ko">시뮬레이션 엔진 v1</div><div class="tl-title" data-i18n="en">Simulator v1</div>
-        <div class="tl-desc" data-i18n="ko">SimPy 기반 SwarmSimulator + Rule-based ATC 베이스라인</div>
-        <div class="tl-desc" data-i18n="en">SimPy-based SwarmSimulator with a rule-based ATC baseline.</div>
-      </div>
-      <div class="tl-item done reveal">
-        <div class="tl-date">2026.01</div>
-        <div class="tl-title" data-i18n="ko">중간발표 · APF/CBS 통합</div><div class="tl-title" data-i18n="en">Midterm · APF/CBS</div>
-        <div class="tl-desc" data-i18n="ko">APF 분산 회피 + CBS 충돌탐지 통합, 100대 시나리오 첫 실측</div>
-        <div class="tl-desc" data-i18n="en">APF avoidance + CBS detection integrated, first 100-drone benchmark.</div>
-      </div>
-      <div class="tl-item done reveal">
-        <div class="tl-date">2026.03</div>
-        <div class="tl-title" data-i18n="ko">Monte Carlo 38,400회</div><div class="tl-title" data-i18n="en">38,400 Monte Carlo Runs</div>
-        <div class="tl-desc" data-i18n="ko">7대 광역시 · 63 시나리오 · 384 config × 100 seeds 완료</div>
-        <div class="tl-desc" data-i18n="en">7 metros · 63 scenarios · 384 configs × 100 seeds.</div>
-      </div>
-      <div class="tl-item now reveal">
-        <div class="tl-date">2026.04</div>
-        <div class="tl-title" data-i18n="ko">현재 — 보고서/웹사이트/최종발표 준비</div><div class="tl-title" data-i18n="en">Now — Report, Site, Final Defense</div>
-        <div class="tl-desc" data-i18n="ko">v6 기술보고서 · v7 일반인용 보고서 · 공식 웹사이트 배포</div>
-        <div class="tl-desc" data-i18n="en">v6 technical report · v7 easy-read report · official site launch.</div>
-      </div>
-      <div class="tl-item reveal">
-        <div class="tl-date">2026.06</div>
-        <div class="tl-title" data-i18n="ko">최종 제출 · 논문 투고</div><div class="tl-title" data-i18n="en">Submission & Paper</div>
-        <div class="tl-desc" data-i18n="ko">캡스톤 최종 심사, KSAS/IEEE 논문 투고 준비</div>
-        <div class="tl-desc" data-i18n="en">Final capstone defense, paper preparation (KSAS/IEEE).</div>
-      </div>
-    </div>
+    <ol class="steps">
+      <li><span data-i18n="ko"><strong>일정 10건을 준비합니다.</strong> 구역과 시간대만 남기고 사람과 업체를 식별할 정보는 지웁니다.</span><span data-i18n="en"><strong>Prepare 10 requests.</strong> Remove personal and company identifiers from the schedule.</span></li>
+      <li><span data-i18n="ko"><strong>45쌍을 독립적으로 비교합니다.</strong> 누락한 중복과 잘못 울린 경고를 따로 기록합니다.</span><span data-i18n="en"><strong>Review all 45 pairs independently.</strong> Count missed overlaps and false alerts separately.</span></li>
+      <li><span data-i18n="ko"><strong>모의 화면을 대조합니다.</strong> 잘못된 데이터와 연결 중단에 화면이 어떻게 반응하는지 확인합니다.</span><span data-i18n="en"><strong>Check the simulation display.</strong> Observe what happens when a snapshot is invalid or a connection stops.</span></li>
+      <li><span data-i18n="ko"><strong>현장 시험은 별도로 준비합니다.</strong> 적용 규정과 승인, 책임자, 중단 기준을 확인한 뒤 관찰 범위를 정합니다.</span><span data-i18n="en"><strong>Plan field observation separately.</strong> Check approvals, responsibilities and stop criteria with the site team.</span></li>
+    </ol>
   </div>
 </section>
 
 <!-- Reports -->
 <section id="reports" class="reports">
   <div class="container">
-    <div class="section-header reveal">
+    <div class="section-header">
       <span class="section-label">Reports</span>
       <h2 data-i18n="ko">보고서 다운로드</h2>
       <h2 data-i18n="en">Download Reports</h2>
-      <p data-i18n="ko">동일한 내용 · 15개 시각 자료 — 독자층에 따라 선택하세요</p>
-      <p data-i18n="en">Same content, 15 figures — pick the edition that matches your audience.</p>
+      <p data-i18n="ko">이전 버전의 설계와 실험을 담은 보고서입니다. 현재 실행 결과는 <a href="#validation">검증 자료</a>에서 확인하세요.</p>
+      <p data-i18n="en">These reports describe earlier versions. See <a href="#validation">validation</a> for current checks.</p>
     </div>
     <div class="report-grid">
-      <div class="report-card reveal">
+      <div class="report-card">
         <span class="tag">v6 — Technical</span>
         <h3 data-i18n="ko">기술 상세 보고서</h3><h3 data-i18n="en">Technical Report</h3>
         <p class="audience" data-i18n="ko">개발자 · 심사위원 · 공학 전문가</p>
@@ -963,7 +699,7 @@
         </ul>
         <a href="report/SDACS_Final_Report_v6.docx" class="download-btn" download>v6.docx</a>
       </div>
-      <div class="report-card easy reveal">
+      <div class="report-card easy">
         <span class="tag">v7 — Easy</span>
         <h3 data-i18n="ko">일반인용 보고서</h3><h3 data-i18n="en">Easy-Read Report</h3>
         <p class="audience" data-i18n="ko">비전공자 · 일반 청중 · 발표 대상</p>
@@ -979,7 +715,7 @@
       </div>
     </div>
     <div class="report-grid" style="margin-top:24px;">
-      <div class="report-card easy reveal">
+      <div class="report-card easy">
         <span class="tag">Patent Filing Package</span>
         <h3 data-i18n="ko">특허 출원 패키지</h3><h3 data-i18n="en">Patent Filing Package</h3>
         <p class="audience" data-i18n="ko">변리사 · 심사관 · 투자자</p>
@@ -1007,8 +743,8 @@
       <a href="presentation/SDACS_Capstone_Presentation.pptx" download>Capstone Deck (pptx)</a> ·
       <a href="government_presentation.md">정부기관 발표자료</a> ·
       <a href="government_presentation_script.md">정부기관 발표 스크립트</a> ·
-      <a href="docs/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="docs/user-manual.html" data-i18n="en">User Manual</a> ·
-      <a href="docs/gpu-benchmark.html">GPU Benchmark</a>
+      <a href="guides/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="guides/user-manual.html" data-i18n="en">User Manual</a> ·
+      <a href="guides/gpu-benchmark.html">GPU Benchmark</a>
     </div>
   </div>
 </section>
@@ -1016,7 +752,7 @@
 <!-- Gallery -->
 <section id="gallery">
   <div class="container">
-    <div class="section-header reveal">
+    <div class="section-header">
       <span class="section-label">Gallery</span>
       <h2 data-i18n="ko">이미지 갤러리</h2>
       <h2 data-i18n="en">Figure Gallery</h2>
@@ -1046,7 +782,7 @@
 <!-- Resource Hub -->
 <section id="resources" style="background: var(--bg-elev);">
   <div class="container">
-    <div class="section-header reveal">
+    <div class="section-header">
       <span class="section-label">Resources</span>
       <h2 data-i18n="ko">리소스 허브</h2>
       <h2 data-i18n="en">Resource Hub</h2>
@@ -1054,15 +790,21 @@
       <p data-i18n="en">Every project page in one place — simulators, docs, reports, and presentations.</p>
     </div>
 
-    <div class="resource-category reveal">
+    <div class="resource-category">
       <h3 data-i18n="ko">시뮬레이터</h3><h3 data-i18n="en">Simulators</h3>
       <div class="resource-grid">
+        <a class="resource-card" data-signal href="sky-signal.html">
+          <div class="rc-icon" aria-hidden="true">🚦</div>
+          <h4 data-i18n="ko">하늘의 신호등</h4><h4 data-i18n="en">Traffic lights for drones</h4>
+          <p data-i18n="ko">두 팀의 시작 시각을 바꾸고 시간 중복과 마감을 확인하세요.</p>
+          <p data-i18n="en">Change two start times and check both overlap and lateness.</p>
+        </a>
         <a class="resource-card" href="simulator.html">
           <div class="rc-icon">🚀</div>
           <span class="rc-tag">LATEST</span>
           <h4 data-i18n="ko">메인 3D 시뮬레이터</h4><h4 data-i18n="en">Main 3D Simulator</h4>
-          <p data-i18n="ko">Three.js r175 + PBR + 후처리. 4개 카메라 모드, 5개 시나리오, 실시간 KPI.</p>
-          <p data-i18n="en">Three.js r175 + PBR + post-processing. 4 camera modes, 5 scenarios, real-time KPI.</p>
+          <p data-i18n="ko">모의 비행을 실행하고 경고 기록과 기체 상태를 나란히 확인하세요.</p>
+          <p data-i18n="en">Run a scenario and compare event logs with individual aircraft states.</p>
         </a>
         <a class="resource-card" href="maritime_detection_simulator.html">
           <div class="rc-icon">🚢</div>
@@ -1080,22 +822,22 @@
       </div>
     </div>
 
-    <div class="resource-category reveal">
+    <div class="resource-category">
       <h3 data-i18n="ko">문서</h3><h3 data-i18n="en">Documentation</h3>
       <div class="resource-grid">
-        <a class="resource-card" href="docs/user-manual.html">
+        <a class="resource-card" href="guides/user-manual.html">
           <div class="rc-icon">📖</div>
           <h4 data-i18n="ko">사용자 매뉴얼</h4><h4 data-i18n="en">User Manual</h4>
           <p data-i18n="ko">설치, CLI, 시나리오, GPU, Docker, REST API, FAQ.</p>
           <p data-i18n="en">Installation, CLI, scenarios, GPU, Docker, REST API, FAQ.</p>
         </a>
-        <a class="resource-card" href="docs/architecture.html">
+        <a class="resource-card" href="guides/architecture.html">
           <div class="rc-icon">🏗️</div>
           <h4 data-i18n="ko">시스템 아키텍처</h4><h4 data-i18n="en">System Architecture</h4>
           <p data-i18n="ko">4-Layer 아키텍처, 데이터 흐름, GPU 가속 모듈 설명.</p>
           <p data-i18n="en">4-Layer architecture, data flow, GPU acceleration modules.</p>
         </a>
-        <a class="resource-card" href="docs/gpu-benchmark.html">
+        <a class="resource-card" href="guides/gpu-benchmark.html">
           <div class="rc-icon">⚡</div>
           <h4>GPU Benchmark</h4>
           <p data-i18n="ko">RTX 5070 Ti — APF 엔진 CPU vs GPU 성능 비교 리포트.</p>
@@ -1110,34 +852,34 @@
       </div>
     </div>
 
-    <div class="resource-category reveal">
+    <div class="resource-category">
       <h3 data-i18n="ko">테스트 & 분석</h3><h3 data-i18n="en">Testing & Analysis</h3>
       <div class="resource-grid">
         <a class="resource-card" href="scenario_comparison.html">
           <div class="rc-icon">📊</div>
           <h4 data-i18n="ko">시나리오 비교 대시보드</h4><h4 data-i18n="en">Scenario Dashboard</h4>
-          <p data-i18n="ko">7개 시나리오 충돌/해결률/경고 Chart.js 시각화.</p>
-          <p data-i18n="en">Chart.js visualizations for 7 scenario collision/resolution/warning metrics.</p>
+          <p data-i18n="ko">기존 시나리오의 경고와 충돌 기록을 비교합니다.</p>
+          <p data-i18n="en">Compare warnings and collision records from earlier scenarios.</p>
         </a>
         <a class="resource-card" href="test_report.html">
           <div class="rc-icon">🧪</div>
           <h4 data-i18n="ko">pytest 테스트 리포트</h4><h4 data-i18n="en">pytest Test Report</h4>
-          <p data-i18n="ko">2,823+ 테스트 케이스 자동화 검증 결과.</p>
-          <p data-i18n="en">Automated verification results from 2,823+ test cases.</p>
+          <p data-i18n="ko">이전 버전에서 저장한 자동 시험 결과입니다.</p>
+          <p data-i18n="en">Archived results from an earlier test run.</p>
         </a>
       </div>
     </div>
 
-    <div class="resource-category reveal">
+    <div class="resource-category">
       <h3 data-i18n="ko">발표 자료</h3><h3 data-i18n="en">Presentations</h3>
       <div class="resource-grid">
-        <a class="resource-card" href="docs/presentation-script.html">
+        <a class="resource-card" href="guides/presentation-script.html">
           <div class="rc-icon">🎤</div>
           <h4 data-i18n="ko">최종 발표 스크립트</h4><h4 data-i18n="en">Final Presentation Script</h4>
           <p data-i18n="ko">Capstone 최종 발표 진행 스크립트.</p>
           <p data-i18n="en">Capstone final defense presentation script.</p>
         </a>
-        <a class="resource-card" href="docs/midterm-presentation-script.html">
+        <a class="resource-card" href="guides/midterm-presentation-script.html">
           <div class="rc-icon">🎓</div>
           <h4 data-i18n="ko">중간 발표 스크립트</h4><h4 data-i18n="en">Midterm Presentation Script</h4>
           <p data-i18n="ko">Capstone 중간 발표 진행 스크립트.</p>
@@ -1165,8 +907,8 @@
   <div class="container">
     <h2 data-i18n="ko">직접 3D로 확인해 보세요</h2>
     <h2 data-i18n="en">See it flying — open the 3D simulator</h2>
-    <p data-i18n="ko">브라우저에서 100대 군집드론이 스스로 충돌을 회피하는 장면을 바로 재생할 수 있습니다.</p>
-    <p data-i18n="en">Watch 100 drones deconflict themselves in your browser. No install required.</p>
+    <p data-i18n="ko">3D 시나리오를 골라 시작한 뒤 일시정지하고 경고가 기록된 시점의 기체 상태를 살펴보세요.</p>
+    <p data-i18n="en">Run a scenario, then pause to compare aircraft status with the event log.</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
       <a class="btn btn-primary" href="simulator.html">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -1191,11 +933,11 @@
 </main>
 
 <!-- Lightbox -->
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
+  <dialog class="lightbox" id="lightbox" aria-label="Image viewer">
   <button class="lightbox-close" aria-label="Close">&times;</button>
-  <img src="" alt="" id="lightbox-img" />
+  <img alt="" id="lightbox-img" />
   <div class="lightbox-caption" id="lightbox-caption"></div>
-</div>
+  </dialog>
 
 <footer>
   <div class="container">
@@ -1204,8 +946,8 @@
         <div class="logo" style="color:#fff;margin-bottom:12px"><span class="logo-mark">SD</span><span>SDACS</span></div>
         <p>
           Swarm Drone Airspace Control System<br/>
-          <span data-i18n="ko">군집드론 공역통제 자동화 시스템</span>
-          <span data-i18n="en">Autonomous airspace control for swarm drones</span>
+          <span data-i18n="ko">드론 공역과 작업 일정 시뮬레이션</span>
+          <span data-i18n="en">Drone scheduling and airspace simulation</span>
           <br/><br/>
           Mokpo National University<br/>
           Dept. of Drone Mechanical Engineering<br/>
@@ -1229,11 +971,11 @@
       <div>
         <h4 data-i18n="ko">문서</h4><h4 data-i18n="en">Docs</h4>
         <ul>
-          <li><a href="docs/architecture.html">Architecture</a></li>
-          <li><a href="docs/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="docs/user-manual.html" data-i18n="en">User Manual</a></li>
-          <li><a href="docs/gpu-benchmark.html">GPU Benchmark</a></li>
-          <li><a href="docs/presentation-script.html" data-i18n="ko">최종 발표 스크립트</a><a href="docs/presentation-script.html" data-i18n="en">Final Script</a></li>
-          <li><a href="docs/midterm-presentation-script.html" data-i18n="ko">중간 발표 스크립트</a><a href="docs/midterm-presentation-script.html" data-i18n="en">Midterm Script</a></li>
+          <li><a href="guides/architecture.html">Architecture</a></li>
+          <li><a href="guides/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="guides/user-manual.html" data-i18n="en">User Manual</a></li>
+          <li><a href="guides/gpu-benchmark.html">GPU Benchmark</a></li>
+          <li><a href="guides/presentation-script.html" data-i18n="ko">최종 발표 스크립트</a><a href="guides/presentation-script.html" data-i18n="en">Final Script</a></li>
+          <li><a href="guides/midterm-presentation-script.html" data-i18n="ko">중간 발표 스크립트</a><a href="guides/midterm-presentation-script.html" data-i18n="en">Midterm Script</a></li>
           <li><a href="offline_demo_backup.html" data-i18n="ko">오프라인 데모</a><a href="offline_demo_backup.html" data-i18n="en">Offline Demo</a></li>
           <li><a href="patent/SDACS_System_Diagrams.html" data-i18n="ko">특허 다이어그램</a><a href="patent/SDACS_System_Diagrams.html" data-i18n="en">Patent Diagrams</a></li>
         </ul>
@@ -1267,74 +1009,84 @@
 </button>
 
 <script>
-(function(){
-  // Theme toggle
-  const themeBtn = document.getElementById('themeBtn');
+(() => {
+  const get = id => document.getElementById(id);
   const root = document.documentElement;
-  const saved = localStorage.getItem('sdacs-theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  root.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
-  themeBtn.addEventListener('click', () => {
-    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    localStorage.setItem('sdacs-theme', next);
+  const language = get('langBtn');
+  const menu = get('menuBtn');
+  const nav = get('nav');
+  const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage disabled */ } };
+  const params = new URLSearchParams(location.search);
+  const remembered = read('sdacs-theme');
+  root.dataset.theme = ['dark', 'light'].includes(remembered)
+    ? remembered : matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  get('themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    save('sdacs-theme', root.dataset.theme);
   });
 
-  // Language toggle
-  const langBtn = document.getElementById('langBtn');
-  const body = document.body;
-  const savedLang = localStorage.getItem('sdacs-lang') || (navigator.language.startsWith('ko') ? 'ko' : 'ko');
-  body.setAttribute('data-lang', savedLang);
-  document.documentElement.setAttribute('lang', savedLang);
-  langBtn.textContent = savedLang === 'ko' ? 'EN' : 'KO';
-  langBtn.addEventListener('click', () => {
-    const next = body.getAttribute('data-lang') === 'ko' ? 'en' : 'ko';
-    body.setAttribute('data-lang', next);
-    document.documentElement.setAttribute('lang', next);
-    langBtn.textContent = next === 'ko' ? 'EN' : 'KO';
-    localStorage.setItem('sdacs-lang', next);
+  function setLanguage(lang) {
+    document.body.dataset.lang = root.lang = lang;
+    language.textContent = lang === 'ko' ? 'EN' : 'KO';
+    document.title = lang === 'ko' ? 'SDACS · 드론을 위한 하늘의 신호등' : 'SDACS · Traffic lights for drones';
+    document.querySelector('.skip-link').textContent = lang === 'ko' ? '본문 바로가기' : 'Skip to content';
+    for (const a of document.querySelectorAll('[data-signal]')) {
+      const target = new URL(a.href);
+      target.searchParams.set('lang', lang);
+      a.href = target.href;
+    }
+  }
+  const preferred = [params.get('lang'), read('sdacs-lang')].find(item => ['ko','en'].includes(item));
+  setLanguage(preferred || (navigator.language.toLowerCase().startsWith('ko') ? 'ko' : 'en'));
+  language.addEventListener('click', () => {
+    setLanguage(root.lang === 'ko' ? 'en' : 'ko');
+    save('sdacs-lang', root.lang);
+    if (params.has('lang') && location.protocol !== 'file:') {
+      params.set('lang', root.lang);
+      history.replaceState(null, '', '?' + params + location.hash);
+    }
   });
 
-  // Mobile menu
-  const menuBtn = document.getElementById('menuBtn');
-  const nav = document.getElementById('nav');
-  const navLinks = document.getElementById('navLinks');
-  menuBtn.addEventListener('click', () => nav.classList.toggle('open'));
-  navLinks.addEventListener('click', e => {
-    if (e.target.tagName === 'A') nav.classList.remove('open');
+  function toggleMenu(open) {
+    nav.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  }
+  menu.addEventListener('click', () => toggleMenu(!nav.classList.contains('open')));
+  get('navLinks').addEventListener('click', () => toggleMenu(false));
+  document.addEventListener('click', e => { if (!nav.contains(e.target)) toggleMenu(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) {
+      toggleMenu(false);
+      menu.focus();
+    }
   });
 
-  // Lightbox
-  const lightbox = document.getElementById('lightbox');
-  const lightboxImg = document.getElementById('lightbox-img');
-  const lightboxCaption = document.getElementById('lightbox-caption');
-  const closeBtn = document.querySelector('.lightbox-close');
+  const dialog = get('lightbox');
+  const zoom = get('lightbox-img');
   document.querySelectorAll('.gallery-item').forEach(item => {
+    const img = item.querySelector('img');
+    item.setAttribute('role', 'button');
+    item.tabIndex = 0;
+    item.setAttribute('aria-label', img.alt);
+    item.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); }
+    });
     item.addEventListener('click', () => {
-      const img = item.querySelector('img');
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt;
-      lightboxCaption.textContent = item.dataset.caption || img.alt;
-      lightbox.classList.add('active');
+      item.focus();
+      zoom.src = img.src;
+      zoom.alt = img.alt;
+      get('lightbox-caption').textContent = root.lang === 'en' ? img.alt : item.dataset.caption || img.alt;
+      dialog.classList.add('active');
+      dialog.showModal();
     });
   });
-  const closeLightbox = () => lightbox.classList.remove('active');
-  closeBtn.addEventListener('click', closeLightbox);
-  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
-
-  // Reveal on scroll
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
-  }, { threshold: 0.08 });
-  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-
-  // Back to top
-  const toTop = document.getElementById('toTop');
-  window.addEventListener('scroll', () => {
-    toTop.classList.toggle('show', window.scrollY > 500);
-  });
-  toTop.addEventListener('click', () => window.scrollTo({top:0, behavior:'smooth'}));
+  document.querySelector('.lightbox-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => dialog.classList.remove('active'));
+  const topButton = get('toTop');
+  window.addEventListener('scroll', () => topButton.classList.toggle('show', window.scrollY > 500), {passive:true});
+  topButton.addEventListener('click', () => window.scrollTo({top:0}));
 })();
 </script>
 </body>

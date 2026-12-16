@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getSnapshot } from "../api.js";
+import { getSnapshot, snapshotLabel } from "../api.js";
 
 const REFRESH_MS = 2000;
 
@@ -9,19 +9,24 @@ export default function SnapshotPanel() {
 
   useEffect(() => {
     let active = true;
+    let timer;
     async function poll() {
       try {
         const data = await getSnapshot();
-        if (active) setSnap(data);
+        if (active) {
+          setSnap(data);
+          setError(null);
+        }
       } catch (e) {
         if (active) setError(e.message);
+      } finally {
+        if (active) timer = setTimeout(poll, REFRESH_MS);
       }
     }
     poll();
-    const timer = setInterval(poll, REFRESH_MS);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, []);
 
@@ -31,8 +36,9 @@ export default function SnapshotPanel() {
   return (
     <section className="card">
       <h2>공역 스냅샷</h2>
+      <p className="hint" role="status">{error ? "조회 중단 · 최신 상태 확인 불가" : snapshotLabel(snap)}</p>
       {error && <p className="error">{error}</p>}
-      <div className="metrics">
+      {snap && snap.source !== "waiting" && !error && <div className="metrics">
         <div>
           <span className="num">{drones.length}</span>
           <span className="lbl">드론</span>
@@ -41,7 +47,7 @@ export default function SnapshotPanel() {
           <span className="num warn">{conflicts.length}</span>
           <span className="lbl">충돌 경고</span>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

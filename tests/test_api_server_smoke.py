@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 import sys
@@ -240,6 +241,9 @@ async def test_ws_telemetry_broadcasts_live_airspace_update(monkeypatch: pytest.
 
     ws = FakeWebSocket(
         [
+            json.dumps([]),
+            json.dumps({"id": "no-location"}),
+            json.dumps({"id": "wrong-shape", "pos": {"lat": 0, "lon": 1, "alt": 2}}),
             json.dumps(
                 {
                     "type": "telemetry",
@@ -262,7 +266,9 @@ async def test_ws_telemetry_broadcasts_live_airspace_update(monkeypatch: pytest.
     )
 
     await backend.ws_telemetry(ws)
-    first, second = ws.outgoing
+    assert all(message["type"] == "error" for message in ws.outgoing[:3])
+    first, second = ws.outgoing[3:]
+    assert first["source"] == second["source"] == "submitted"
 
     assert first["type"] == "live_airspace_update"
     assert len(first["drones"]) == 1
@@ -270,3 +276,41 @@ async def test_ws_telemetry_broadcasts_live_airspace_update(monkeypatch: pytest.
     assert len(second["drones"]) == 2
     assert second["conflicts"]
     assert second["advisories"]
+
+
+@pytest.mark.parametrize("extra", [
+    {"pos": [0, 1]}, {"position": None}, {"pos": {"x": 1}}, {"pos": [0, 1, True]},
+    {"position": [None, 1, 2]}, {"velocity": [1, 2, float("inf")]}, {"vel": {"x": 0}},
+    {"heading": float("nan")}, {"battery_pct": 101}, {"timestamp_ns": -1}, {"t": None},
+])
+def test_bad_telemetry_cannot_change_the_view(extra):
+    backend = importlib.import_module("api.fastapi_server")
+    state = backend.AppState()
+    before = state.snapshot
+    with pytest.raises(ValueError):
+        backend._process_live_telemetry(state, {"id": "A", "pos": [1, 2, 3], **extra})
+    assert state.snapshot is before and not state.live_tracks
+
+
+@pytest.mark.asyncio
+async def test_demo_stops_after_the_first_valid_submission(monkeypatch):
+    backend = importlib.import_module("api.fastapi_server")
+    state = backend.AppState()
+    monkeypatch.setattr(backend, "STATE", state)
+    assert (await backend.get_snapshot())["data"]["source"] == "waiting"
+    started = asyncio.Event()
+
+    async def capture(packet):
+        assert packet["source"] == "demo"
+        started.set()
+
+    monkeypatch.setattr(state, "broadcast", capture)
+    task = asyncio.create_task(backend._demo_telemetry_stream())
+    await asyncio.wait_for(started.wait(), timeout=3)
+    assert (await backend.get_snapshot())["data"]["source"] == "demo"
+    backend._process_live_telemetry(state, {"id": "A", "pos": [0, 1, 2], "vel": {"x": 0, "y": 0, "z": 0}})
+    await asyncio.wait_for(task, timeout=3)
+    state.snapshot.received_at -= 6.0
+    data = (await backend.get_snapshot())["data"]
+    assert data["age_ms"] >= 6000 and data["source"] == "submitted"
+    assert [row["id"] for row in data["drones"]] == ["A"]

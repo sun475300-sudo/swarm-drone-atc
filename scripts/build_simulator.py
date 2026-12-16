@@ -76,6 +76,10 @@ def sync_runtime_copies() -> list[Path]:
     for target in SYNC_TARGETS:
         copy_file(SOURCE, target)
         copied.append(target)
+    for source in STATIC_FILES:
+        target = ROOT / "docs" / source.name
+        copy_file(source, target)
+        copied.append(target)
     return copied
 
 
@@ -111,6 +115,12 @@ def check_outputs(dist: Path, include_artifact: bool) -> None:
     validate_source()
 
     mismatches = [p for p in SYNC_TARGETS if not p.exists() or not filecmp.cmp(SOURCE, p, shallow=False)]
+    destinations = [ROOT / "docs", dist] if include_artifact else [ROOT / "docs"]
+    for folder in destinations:
+        for source in STATIC_FILES:
+            target = folder / source.name
+            if not target.is_file() or not filecmp.cmp(source, target, shallow=False):
+                mismatches.append(target)
     if include_artifact:
         mismatches.extend(
             p for p in (dist / "simulator.html", dist / "swarm_3d_simulator.html")

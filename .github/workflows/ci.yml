@@ -45,6 +45,12 @@ jobs:
       - name: Lint (ruff)
         run: ruff check src/ simulation/ --select=E9,F63,F7,F82,W,I
 
+      - name: Check tracked file catalogue and Pages bookmarks
+        if: matrix.python-version == '3.11'
+        run: |
+          python scripts/repository_index.py --check
+          python scripts/prepare_pages.py
+
       - name: Run tests with coverage
         run: |
           pytest tests/ --tb=short -q \

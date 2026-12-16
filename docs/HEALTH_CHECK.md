@@ -120,4 +120,4 @@ cd swarm-drone-atc && npm install && npm run dist
 - Track A 실기 (하드웨어 도착 후)
 - P707 실험 그래프 (실 비교 실험)
 - IROS 2026 투고 (2027-01)
-- 18개 PR 머지 정리 ([`docs/PR_CLEANUP.md`](PR_CLEANUP.md) 참조)
+- 18개 PR 머지 정리 ([`docs/archive/PR_CLEANUP.md`](archive/PR_CLEANUP.md) 참조)

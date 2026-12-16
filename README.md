@@ -1,8 +1,14 @@
-# SDACS · 군집드론 공역 시뮬레이터
+# SDACS · 드론을 위한 ‘하늘의 신호등’
 
-**SDACS로 여러 팀의 드론 일정이 겹치는 구간을 찾고, 가상 기체 수를 바꿔 경고 기록을 비교할 수 있습니다.** SDACS(Swarm Drone Airspace Control System)는 국립목포대학교 드론기계공학과 캡스톤 디자인에서 시작한 연구·교육용 소프트웨어입니다.
+**점검 드론과 촬영 드론이 같은 시간에 같은 구역으로 향합니다. 어느 팀이 먼저 가고 어느 팀이 기다리면 좋을까요?** 드론이 많아지는 시대에 도로의 신호등처럼 그 순서를 알려 주는 관제 시스템을 만들고 싶었습니다.
 
-[**웹에서 3D 데모 실행**][demo] · [Python 빠른 시작](#python-빠른-시작) · [Linux AppImage][linux] · [웹 ZIP][webzip] · [Windows와 macOS 빌드](#데스크톱-빌드) · [English](README.en.md)
+SDACS(Swarm Drone Airspace Control System)는 국립목포대학교 드론기계공학과 캡스톤 디자인에서 시작한 연구·교육용 공역 시뮬레이터입니다. 가상 시간표를 조정하고 모의 비행에서 경고가 발생한 조건을 비교할 수 있습니다.
+
+[**소개 사이트**][home] · [**신호등 체험**][signal] · [3D 데모][demo] · [Python 빠른 시작](#python-빠른-시작) · [실증 절차](docs/validation/field-trial.md) · [English](README.en.md)
+
+**저장소 사용 순서** &nbsp; [01 실행 예제](docs/repository/01-start.md) → [02 시뮬레이터](docs/repository/02-simulation.md) → [03 서비스·화면](docs/repository/03-software.md) → [04 실험 자료](docs/repository/04-data.md) → [05 검증](docs/repository/05-validation.md)
+
+[**전체 10개 분류와 파일 찾기**](docs/repository/README.md) · [파일 이동표](docs/repository/moved.md) · [웹 편집과 배포](docs/README.md) · [보고서·발표 자료](docs/repository/07-research.md)
 
 [![CI](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
 [![Desktop Build](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml/badge.svg)][desktop]
@@ -12,7 +18,11 @@
 
 [![SDACS 3D 데모 화면. 중앙에는 가상 공역, 왼쪽에는 시나리오, 오른쪽에는 기체 상태, 하단에는 이벤트 기록이 표시됩니다.](docs/images/auto/sim_swarm_3d.png)][demo]
 
-**처음이라면** [3D 데모][demo]에서 **경로 충돌 (100대)** 시나리오를 선택하고 **시작**을 누르세요. **일시정지**한 뒤 하단 이벤트 기록과 기체 상태를 대조해 보세요. 데모는 브라우저에서 자체 계산합니다.
+**처음이라면** [신호등 체험][signal]에서 **원안 → 촬영 연기 → 촬영 먼저**를 차례로 눌러 보세요. 같은 두 작업이라도 순서에 따라 촬영 마감을 지킬 수 있는지가 달라집니다.
+
+**모의 비행은** [3D 데모][demo]의 **경로 충돌 (100대)** 시나리오에서 **시작**을 누른 뒤 **일시정지**해 이벤트 기록과 기체 상태를 대조하세요. 이 화면은 브라우저에서 별도로 계산합니다.
+
+[Linux AppImage][linux] · [웹 ZIP][webzip] · [Windows와 macOS 빌드](#데스크톱-빌드) · [실행 점검 및 수정 내역](docs/validation/run-report.md)
 
 | 하고 싶은 일 | 시작할 곳 | 확인할 수 있는 것 |
 |---|---|---|
@@ -40,40 +50,42 @@
 
 점검팀 A는 20분, 촬영팀 B는 15분이 필요합니다. **B팀의 마감은 09:30**입니다. 서로 다른 기체가 같은 구역과 고도대를 쓰고, 우선순위가 같은 상태에서 매번 A팀을 먼저 등록합니다.
 
-| 비교안 | A팀 점검 | B팀 촬영 | 중복 | B팀 예약 | B팀 마감 |
-|---|---|---|---:|---|---|
-| 원안 | 09:00–09:20 | 09:10–09:25 | 10분 | 거절 | 기한 내 |
-| 촬영 연기 | 09:00–09:20 | 09:25–09:40 | 0분 | 가능 | 10분 초과 |
-| 순서 변경 | 09:20–09:40 | 09:00–09:15 | 0분 | 가능 | 기한 내 |
+| 일정 신호 | 비교안 | A팀 점검 | B팀 촬영 | 중복 | B팀 예약 | B팀 마감 |
+|---|---|---|---|---:|---|---|
+| 🔴 빨강 · RED | 원안 | 09:00–09:20 | 09:10–09:25 | 10분 | 거절 | 기한 내 |
+| 🟡 노랑 · AMBER | 촬영 연기 | 09:00–09:20 | 09:25–09:40 | 0분 | 가능 | 10분 초과 |
+| 🟢 초록 · GREEN | 촬영 먼저 | 09:20–09:40 | 09:00–09:15 | 0분 | 가능 | 기한 내 |
 
-촬영을 미루면 마감에 늦습니다. 순서를 바꾸면 두 작업 시간을 유지할 수 있습니다. 이때 B팀은 10분 일찍, A팀은 20분 늦게 시작할 수 있어야 합니다. A팀 마감은 따로 두지 않았습니다.
+먼저 등록한 A팀과 겹치면 빨강입니다. 겹치지 않아도 촬영이 늦으면 노랑입니다. 초록은 이 두 조건을 만족한다는 뜻이며 **실제 비행 허가나 안전 판정으로 쓸 수 없습니다.** 촬영을 먼저 하려면 B팀은 10분 일찍, A팀은 20분 늦게 시작할 수 있어야 합니다. A팀에는 마감 조건을 두지 않았습니다.
+
+### 내 컴퓨터에서 시간표 바꾸기
+
+Python 3.10 이상으로 저장소 루트에서 실행하세요. [예제](examples/sky_signal.py)는 표준 라이브러리와 [예약 모듈](simulation/airspace_reservation.py)만 사용합니다.
+
+```sh
+python -m examples.sky_signal --html build/sky-signal.html
+```
+
+터미널에 세 결과가 출력됩니다. 생성된 `build/sky-signal.html`을 직접 열어 두 팀의 시작 시각을 5분 단위로 바꾸세요. 90개 조합을 미리 계산하므로 서버 연결이 필요 없습니다.
 
 <details>
-<summary>Python으로 세 가지 안 검산하기</summary>
+<summary>예약 판정 기준과 예외</summary>
 
-저장소 루트에서 아래 코드를 실행합니다. 입력은 09:00부터 지난 분이며 [예약 모듈](simulation/airspace_reservation.py)에는 초로 변환해 전달합니다. 반환값은 중복 시간(분), B팀 등록 여부, 마감 초과 시간(분) 순입니다. 중복 시간과 마감은 거절된 신청까지 원래 시간표를 기준으로 예제에서 계산합니다.
-
-```python
-from simulation.airspace_reservation import AirspaceReservation
-
-def compare(a_start, a_end, b_start):
-    book = AirspaceReservation()
-    b_end = b_start + 15
-    book.reserve("A", (2, 3), a_start * 60, a_end * 60)
-    accepted = book.reserve("B", (2, 3), b_start * 60, b_end * 60) is not None
-    overlap = max(0, min(a_end, b_end) - max(a_start, b_start))
-    return overlap, accepted, max(0, b_end - 30)
-
-assert compare(0, 20, 10) == (10, False, 0)
-assert compare(0, 20, 25) == (0, True, 10)
-assert compare(20, 40, 0) == (0, True, 0)
-```
+매번 새 예약표에서 A팀부터 등록합니다. 예제는 등록이 거절되어도 신청한 시간을 기준으로 중복과 마감 초과를 각각 계산합니다. 예약은 시작 시각을 포함하고 종료 시각을 제외합니다. 가득 찬 예약표에서는 취소된 자리나 우선순위로 대체되는 자리가 있어야 등록할 수 있습니다.
 
 모듈은 같은 기체 번호를 건너뛰고, 종료와 시작 시각이 맞닿으면 중복으로 세지 않습니다. 우선순위는 숫자가 작을수록 높습니다. 예를 들어 기존 예약이 `4`이고 새 신청이 `2`라면, 둘이 겹칠 때 새 신청이 기존 예약을 취소할 수 있습니다.
 
 전체 신청서에서 중복을 찾을 때는 각 쌍을 새 예약표에서 비교하세요. 순차 등록에서 거절된 신청은 다음 검사에 남지 않습니다. 작업 10건의 전체 조합은 45쌍입니다.
 
 </details>
+
+### 일정 10건을 한 번에 대조하기
+
+```sh
+python -m examples.check_schedule docs/validation/sample-schedule.csv --reference docs/validation/sample-reference.csv --output build/pairs.csv
+```
+
+예시 기준표와 비교하면 **45쌍 중 중복 6쌍, 비중복 39쌍**입니다. 결과는 `build/pairs.csv`에 기록하며 기존 파일을 덮어쓰지 않습니다. [빈 검토표 만들기](docs/validation/README.md)와 [누락·오경보 판정 방법](docs/validation/field-trial.md)을 참고하세요.
 
 ## Python 빠른 시작
 
@@ -169,7 +181,19 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 | [React 관리 화면](frontend/) | `frontend/`에서 `npm ci` 후 `npm run dev` | 3000 |
 | [WebSocket 브리지](simulation/ws_bridge.py) | `python simulation/ws_bridge.py --drones 50` | 8765 |
 
-브리지와 로컬 웹 서버를 서로 다른 터미널에서 실행하고 웹 주소 뒤에 `?live=1`을 붙입니다. Python과 웹의 기체 번호 형식이 다르므로(`DR000`, `DR-001`) 연결 후 각 기체의 상태가 제대로 반영되는지 따로 확인하세요.
+FastAPI 관리 화면의 `/ws/telemetry`와 3D 화면의 `ws_bridge`는 별개입니다. 관리 화면은 첫 유효 입력까지 데모를 표시하고 이후에는 외부 입력과 서버가 마지막으로 받은 뒤 지난 시간을 표시합니다. `submitted`는 입력의 출처만 구분합니다.
+
+Python 모의 비행을 보려면 [로컬 웹 서버](scripts/serve.py)와 브리지를 각각 실행하고, 서버가 출력한 주소에 `?live=1`을 붙입니다. 기본 주소는 `http://127.0.0.1:8123/swarm_3d_simulator.html?live=1`입니다. 이때 화면은 Python의 기체 번호(`DR000` 등)를 그대로 쓰며 브라우저 자체 시뮬레이션은 정지합니다.
+
+| 화면 표시 | 의미 |
+|---|---|
+| `DEMO` | 브라우저의 자체 모의 비행 |
+| `WAIT` | Python 연결 중이거나 첫 유효 데이터 대기 |
+| `SIM LIVE` | Python 모의 데이터 수신 중 |
+| `STALE` | 실제 시간으로 5초 이상 새 유효 데이터가 없어 마지막 상태를 표시 |
+| `OFFLINE` | 브리지 연결 종료. 브리지를 확인한 뒤 페이지 새로고침 |
+
+5초는 웹 화면의 갱신 기준입니다. 이 표시로 실제 기체의 통신 상태나 운항 가능 여부를 판단할 수 없습니다.
 
 </details>
 
@@ -178,13 +202,15 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 
 ```sh
 python -m pip install -e ".[dev]"
-python -m pytest -o addopts="-q" tests/test_main_cli.py tests/test_scenario_runner.py tests/test_analytics.py tests/test_ws_bridge.py tests/test_phase76_91.py::TestAirspaceReservation
+python -m pytest -o addopts="-q" tests/test_main_cli.py tests/test_scenario_runner.py tests/test_analytics.py tests/test_ws_bridge.py tests/test_phase76_91.py::TestAirspaceReservation tests/test_reservation_slots.py tests/test_sky_signal.py tests/test_schedule_review.py tests/test_telemetry_schema.py tests/test_repository_navigation.py
 python scripts/build_simulator.py --check
+python scripts/repository_index.py --check
+python scripts/prepare_pages.py
 ```
 
 위 명령은 선택한 테스트만 실행합니다. 전체 회귀 검사와 커버리지 기준은 [CI 워크플로](.github/workflows/ci.yml)를 확인하세요. Windows에서 한글이 깨지면 PowerShell에서 `$env:PYTHONUTF8 = "1"`을 설정합니다.
 
-- 웹은 루트에서 `npm install`과 `npm run pw:install`을 실행한 뒤 `python scripts/serve.py --no-browser --port 8123`을 켭니다. 다른 터미널에서 `npm run smoke`를 실행합니다. 서버 포트가 달라지면 `SIM_URL`을 출력된 주소로 설정하세요.
+- 웹은 루트에서 `npm install`과 `npm run pw:install`을 실행한 뒤 `python scripts/serve.py --no-browser --port 8123`을 켭니다. 다른 터미널에서 `npm run smoke`, `npm run smoke:bridge`, `npm run smoke:site`를 실행합니다. 서버 포트가 달라지면 `SIM_URL`을 출력된 주소로 설정하세요.
 - 데스크톱은 `npm run pack` 후 `npm run smoke:desktop:app`으로 확인합니다. Windows 포터블 빌드는 `node tests/e2e/smoke_desktop_app.mjs --portable`로 검사합니다.
 
 </details>
@@ -195,6 +221,8 @@ python scripts/build_simulator.py --check
 - [산학 협력](docs/track_f/README.md) · [실증 준비 목록](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [로드맵](ROADMAP.md) · [버전](VERSION.md)
 - [기여 방법](CONTRIBUTING.md) · [보안 신고](SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
 
+[home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=ko
+[signal]: https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html?lang=ko
 [demo]: https://sun475300-sudo.github.io/swarm-drone-atc/simulator.html
 [sea]: https://sun475300-sudo.github.io/swarm-drone-atc/maritime_detection_simulator.html
 [release]: https://github.com/sun475300-sudo/swarm-drone-atc/releases/tag/v1.5.0

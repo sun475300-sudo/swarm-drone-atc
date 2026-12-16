@@ -249,6 +249,15 @@ class SimulationAnalytics:
         if planned_m > 10.0 and actual_m > 0.0:
             self._leg_efficiencies.append(actual_m / planned_m)
 
+    def live_counts(self) -> dict[str, int]:
+        """실행 중인 시뮬레이션의 누적 이벤트 수를 독립된 스냅샷으로 반환한다."""
+        return {
+            "collisions": self._collision_count,
+            "near_misses": self._near_miss_count,
+            "conflicts": self._conflicts_total,
+            "advisories": self._advisories_total,
+        }
+
     def record_controller_stats(
         self,
         cbs_attempts: int = 0,

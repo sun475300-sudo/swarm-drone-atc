@@ -11,6 +11,9 @@ on:
       - 'swarm_3d_simulator_v2.html'
       - 'maritime_detection_simulator.html'
       - 'scripts/build_simulator.py'
+      - 'scripts/prepare_pages.py'
+      - 'manifest.webmanifest'
+      - 'sdacs-sw.js'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -62,6 +65,9 @@ jobs:
           test -f docs/vendor/three/three.module.js
           test -f docs/vendor/three/addons/controls/OrbitControls.js
           echo "✅ docs/vendor/three 동기화 완료"
+
+      - name: Keep previous document and dashboard URLs working
+        run: python3 scripts/prepare_pages.py --publish
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

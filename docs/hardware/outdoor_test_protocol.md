@@ -60,7 +60,7 @@ python scripts/analyze_flight.py flights/2026-06-15_M4/
 ## 보고
 
 비행 후 24시간 내:
-- [`docs/track_b/flight_logs/`](../track_b/flight_logs/) 에 로그 + 영상 + KPI 표 저장
+- 원본 로그·영상·지표는 승인된 비공개 경로에 보관하고 [시험 일지](../validation/trial-log.csv)에 근거 파일의 식별자만 기록합니다. 공개 저장소에는 실제 관찰 자료를 올리지 않습니다.
 - 사고 발생 시 국토부 항공사고 신고
 
 ## 다음 단계

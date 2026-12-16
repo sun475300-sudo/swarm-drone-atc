@@ -2,7 +2,7 @@
 
 > **작성일**: 2026-05-15
 > **목적**: 2026-05-08 검증 결과와 2026-04-26 백로그를 기준으로, 발표 이후 실제로 남아 있는 작업을 다시 정리하고 다음 4주 실행 계획을 확정한다.
-> **기준 문서**: `docs/final_status_summary.md`, `docs/verification_report.md`, `docs/MASTER_TODO_ATC.md`, `docs/TASK_LIST_2026-04-25.md`, `docs/paper/PAPER_TOPIC.md`, `docs/REPRODUCIBILITY.md`
+> **기준 문서**: `docs/archive/final_status_summary.md`, `docs/archive/verification_report.md`, `docs/MASTER_TODO_ATC.md`, `docs/TASK_LIST_2026-04-25.md`, `docs/paper/PAPER_TOPIC.md`, `docs/REPRODUCIBILITY.md`
 
 ---
 

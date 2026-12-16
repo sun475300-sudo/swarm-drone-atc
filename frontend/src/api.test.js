@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { listScenarios, getSnapshot, runScenario, setSession } from "./api.js";
+import { listScenarios, getSnapshot, runScenario, setSession, snapshotLabel } from "./api.js";
 
 // localStorage 스텁 (node 환경에는 없음).
 const store = {};
@@ -47,6 +47,19 @@ describe("listScenarios", () => {
 });
 
 describe("getSnapshot", () => {
+  it("distinguishes demo, incoming data and missing sources", () => {
+    expect(snapshotLabel(null)).toContain("대기");
+    expect(snapshotLabel({ source: "waiting" })).toContain("대기");
+    expect(snapshotLabel({ source: "demo" })).toContain("데모");
+    expect(snapshotLabel({})).toContain("출처 미확인");
+    expect(snapshotLabel({ source: "submitted" })).toContain("시각 미확인");
+  });
+
+  it("marks the display as delayed from five seconds after API receipt", () => {
+    expect(snapshotLabel({ source: "submitted", age_ms: 4999 })).not.toContain("갱신 지연");
+    expect(snapshotLabel({ source: "submitted", age_ms: 5000 })).toContain("5초 전 · 갱신 지연");
+  });
+
   it("returns the data envelope payload", async () => {
     globalThis.fetch = mockFetch({
       success: true,

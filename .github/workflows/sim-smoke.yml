@@ -6,6 +6,9 @@ name: Simulator Smoke Test
 on:
   push:
     paths:
+      - 'docs/index.html'
+      - 'docs/sky-signal.html'
+      - 'examples/sky_signal*'
       - 'swarm_3d_simulator.html'
       - 'maritime_detection_simulator.html'
       - 'visualization/swarm_3d_simulator.html'
@@ -19,6 +22,9 @@ on:
       - '.github/workflows/sim-smoke.yml'
   pull_request:
     paths:
+      - 'docs/index.html'
+      - 'docs/sky-signal.html'
+      - 'examples/sky_signal*'
       - 'swarm_3d_simulator.html'
       - 'maritime_detection_simulator.html'
       - 'visualization/swarm_3d_simulator.html'
@@ -88,6 +94,15 @@ jobs:
             if curl -sf -o /dev/null http://localhost:8123/swarm_3d_simulator.html; then echo "server up"; break; fi
             sleep 1
           done
+
+      - name: Verify fleet list ordering and the bilingual website
+        run: |
+          node tests/e2e/fleet_preview.mjs
+          node tests/e2e/sky_signal.mjs
+          node tests/e2e/offline_cache.mjs
+
+      - name: Verify read-only simulation snapshots
+        run: node tests/e2e/bridge_snapshot.mjs
 
       - name: Run swarm smoke test
         env:

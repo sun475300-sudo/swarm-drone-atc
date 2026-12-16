@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -60,6 +61,8 @@ class AirspaceSnapshot:
     timestamp_ns: int
     drones: list[dict] = field(default_factory=list)  # [{id, lat, lon, alt, vx, vy, vz, head}, ...]
     conflicts: list[dict] = field(default_factory=list)
+    source: str = "waiting"
+    received_at: float = field(default_factory=time.monotonic)
 
 
 @dataclass
@@ -90,11 +93,14 @@ class AppState:
         self.advisory_generator = None
 
     async def broadcast(self, payload: dict) -> None:
-        """``broadcast`` 동작을 수행한다."""
+        """Serialize once per update, regardless of the number of viewers."""
+        if not self.telemetry_subscribers:
+            return
+        message = json.dumps(payload, allow_nan=False)
         dead: list[WebSocket] = []
         for ws in list(self.telemetry_subscribers):
             try:
-                await ws.send_text(json.dumps(payload))
+                await ws.send_text(message)
             except Exception as exc:
                 LOGGER.warning("ws send failed: %s", exc)
                 dead.append(ws)
@@ -187,6 +193,25 @@ def _live_airspace_stats(corridor_label: str) -> dict[str, Any]:
     }
 
 
+def _telemetry_vector(value: Any, name: str) -> np.ndarray:
+    """Accept local XYZ values only. Geodetic coordinates require a separate conversion."""
+    if isinstance(value, dict):
+        if not {"x", "y", "z"} <= value.keys():
+            raise ValueError(f"telemetry {name} needs local x, y, z")
+        value = [value["x"], value["y"], value["z"]]
+    if not isinstance(value, (list, tuple, np.ndarray)) or np.ndim(value) == 0:
+        raise ValueError(f"telemetry {name} must be length-3")
+    try:
+        vector = np.asarray(value, dtype=float)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ValueError(f"telemetry {name} must be numeric") from exc
+    if vector.shape != (3,) or any(isinstance(item, bool) for item in value):
+        raise ValueError(f"telemetry {name} requires three numbers")
+    if not np.all(np.isfinite(vector)):
+        raise ValueError(f"telemetry {name} contains NaN/Infinity")
+    return vector
+
+
 def _normalize_live_telemetry(payload: dict[str, Any]) -> dict[str, Any]:
     drone_id = str(payload.get("drone_id") or payload.get("id") or "").strip()
     if not drone_id:
@@ -196,52 +221,32 @@ def _normalize_live_telemetry(payload: dict[str, Any]) -> dict[str, Any]:
     if len(drone_id) > 64:
         raise ValueError("telemetry drone_id too long (max 64)")
 
-    if "position" in payload:
-        position = np.asarray(payload["position"], dtype=float)
-    elif "pos" in payload:
-        pos = payload["pos"]
-        position = np.asarray([pos["x"], pos["y"], pos["z"]], dtype=float)
-    else:
-        position = np.asarray(
-            [
-                payload.get("x", 0.0),
-                payload.get("y", 0.0),
-                payload.get("z", payload.get("alt", 0.0)),
-            ],
-            dtype=float,
-        )
-    if position.shape != (3,):
-        raise ValueError("telemetry position must be length-3")
-    # 보안: NaN/Infinity 차단 — 그리드 인덱싱 시 무한 메모리 할당·인덱스 오류 방지.
-    if not np.all(np.isfinite(position)):
-        raise ValueError("telemetry position contains NaN/Infinity")
-
-    if "velocity" in payload:
-        velocity = np.asarray(payload["velocity"], dtype=float)
-    elif "vel" in payload:
-        vel = payload["vel"]
-        velocity = np.asarray([vel["x"], vel["y"], vel["z"]], dtype=float)
-    else:
-        velocity = np.asarray(
-            [
-                payload.get("vx", 0.0),
-                payload.get("vy", 0.0),
-                payload.get("vz", 0.0),
-            ],
-            dtype=float,
-        )
-    if velocity.shape != (3,):
-        raise ValueError("telemetry velocity must be length-3")
-    if not np.all(np.isfinite(velocity)):
-        raise ValueError("telemetry velocity contains NaN/Infinity")
+    position_value = payload.get("position", payload.get("pos"))
+    if "position" not in payload and "pos" not in payload:
+        if "x" not in payload or "y" not in payload or not ("z" in payload or "alt" in payload):
+            raise ValueError("telemetry requires a complete local position")
+        position_value = [payload["x"], payload["y"], payload.get("z", payload.get("alt"))]
+    position = _telemetry_vector(position_value, "position")
+    velocity_value = payload.get("velocity", payload.get("vel"))
+    if "velocity" not in payload and "vel" not in payload:
+        velocity_value = [payload.get(k, 0.0) for k in ("vx", "vy", "vz")]
+    velocity = _telemetry_vector(velocity_value, "velocity")
+    try:
+        heading = float(payload.get("heading", payload.get("head", 0.0)))
+        battery = float(payload.get("battery_pct", payload.get("bat", 100.0)))
+        timestamp = int(payload.get("timestamp_ns", payload.get("t", time.time_ns())))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("invalid heading, battery or timestamp") from exc
+    if not math.isfinite(heading) or not 0 <= battery <= 100 or not 0 <= timestamp < 2**63:
+        raise ValueError("invalid heading, battery or timestamp")
 
     return {
         "drone_id": drone_id,
         "position": position,
         "velocity": velocity,
-        "heading": float(payload.get("heading", payload.get("head", 0.0))),
-        "battery_pct": float(payload.get("battery_pct", payload.get("bat", 100.0))),
-        "timestamp_ns": int(payload.get("timestamp_ns", payload.get("t", time.time_ns()))),
+        "heading": heading,
+        "battery_pct": battery,
+        "timestamp_ns": timestamp,
     }
 
 
@@ -393,12 +398,14 @@ def _process_live_telemetry(state: AppState, payload: dict[str, Any]) -> dict[st
 
     state.snapshot = AirspaceSnapshot(
         timestamp_ns=normalized["timestamp_ns"],
+        source="submitted",
         drones=drones,
         conflicts=conflicts,
     )
     stats = grid.get_statistics()
     return {
         "type": "live_airspace_update",
+        "source": state.snapshot.source,
         "t": state.snapshot.timestamp_ns,
         "drones": drones,
         "conflicts": conflicts,
@@ -455,14 +462,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 async def _demo_telemetry_stream() -> None:
-    """Placeholder stream — replace with wire-up to src/airspace_manager.py."""
-    import math
-
+    """Show demo data only until the first accepted submission in this process."""
     t0 = time.time()
-    while True:
+    while not STATE.live_tracks:
         t = time.time() - t0
         STATE.snapshot = AirspaceSnapshot(
             timestamp_ns=time.time_ns(),
+            source="demo",
             drones=[
                 {
                     "id": f"drone-{i}",
@@ -480,6 +486,8 @@ async def _demo_telemetry_stream() -> None:
         )
         await STATE.broadcast(
             {
+                "type": "demo_snapshot",
+                "source": STATE.snapshot.source,
                 "t": STATE.snapshot.timestamp_ns,
                 "drones": STATE.snapshot.drones,
                 "conflicts": STATE.snapshot.conflicts,
@@ -581,6 +589,8 @@ async def get_snapshot() -> dict:
         "success": True,
         "data": {
             "t": STATE.snapshot.timestamp_ns,
+            "source": STATE.snapshot.source,
+            "age_ms": max(0, int((time.monotonic() - STATE.snapshot.received_at) * 1000)),
             "drones": STATE.snapshot.drones,
             "conflicts": STATE.snapshot.conflicts,
         },
@@ -748,7 +758,10 @@ async def ws_telemetry(ws: WebSocket) -> None:
                 LOGGER.debug("ignoring non-json telemetry frame: %s", raw[:80])
                 continue
 
-            if payload.get("type") in {"telemetry", "live_telemetry"} or (
+            if not isinstance(payload, dict):
+                await ws.send_text(json.dumps({"type": "error", "error": "expected a JSON object"}))
+                continue
+            if payload.get("type") in ("telemetry", "live_telemetry") or (
                 "drone_id" in payload or "id" in payload
             ):
                 try:

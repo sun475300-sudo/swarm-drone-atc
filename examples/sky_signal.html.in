@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>SDACS · 하늘의 신호등</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#edf3f6; color:#122f42; font:16px/1.55 "Malgun Gothic",system-ui,sans-serif; word-break:keep-all }
+  main { max-width:950px; padding:24px; margin:auto }
+  header,.controls,.line,.status,.bar-head { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  header { color:#36586c; font-size:.86rem }
+  header b { color:#075e61; font-size:1rem; letter-spacing:.08em; margin-right:12px }
+  h1 { margin:20px 0 4px; font-size:clamp(1.85rem,4.5vw,2.6rem); line-height:1.25; letter-spacing:-.05em }
+  p { margin:0 }
+  .intro { color:#456071; margin-bottom:20px }
+  button { border:1px solid #bbcdd7; border-radius:9px; font:inherit; font-weight:600; color:inherit; background:white; padding:10px 16px; cursor:pointer }
+  button:hover { border-color:#00635e }
+  button[aria-pressed="true"] { color:white; background:#133c52; border-color:#133c52 }
+  button:focus-visible,input:focus-visible { outline:3px solid #258cca; outline-offset:3px }
+  #language { padding:6px 12px }
+  .plans { display:flex; gap:8px; margin-bottom:15px }
+  .plans button { font-size:.92rem; flex:1 }
+  article { background:white; border:1px solid #d4e0e6; padding:24px 30px; border-radius:18px; box-shadow:0 8px 24px #16384c08 }
+  .status { justify-content:start; gap:20px }
+  .lights { background:#0e2533; border-radius:30px; display:flex; gap:9px; padding:12px; flex-shrink:0 }
+  .lights i { width:25px; height:25px; background:#39505d; border-radius:50% }
+  [data-signal="red"] i:first-child { background:#ff645c; box-shadow:0 0 12px #ff645c88 }
+  [data-signal="amber"] i:nth-child(2) { background:#ffbf48; box-shadow:0 0 12px #ffbf4888 }
+  [data-signal="green"] i:last-child { background:#40e2a1; box-shadow:0 0 12px #40e2a188 }
+  [data-signal="red"] strong { color:#a52d24 }
+  [data-signal="amber"] strong { color:#945000 }
+  [data-signal="green"] strong { color:#006b51 }
+  strong { font-size:1.35rem; letter-spacing:-.04em }
+  #reason { color:#355266; font-size:.95rem }
+  .board { margin:20px 0 16px; border-block:1px solid #dce6ec; padding:16px 0 22px }
+  .bar-head { flex-wrap:wrap; font-size:.9rem; color:#405c70 }
+  .deadline { color:#8d3c30; font-weight:bold }
+  .grid { margin:32px 24px 0 86px; position:relative; border-right:1px solid #cedce3; background:linear-gradient(90deg,#cedce3 1px,transparent 1px) 0 0 / 25% 100% }
+  .ticks span { position:absolute; top:-24px; transform:translateX(-50%); font-size:.8rem; font-variant-numeric:tabular-nums; color:#486374 }
+  .row { position:relative; height:45px; display:flex; align-items:center }
+  .row b { position:absolute; left:-86px; font-size:.92rem }
+  .bar { position:absolute; height:28px; border-radius:5px; background:#295e8d }
+  #b-bar { background:#04776e }
+  .grid::after { content:""; border-left:2px dashed #ad4330; position:absolute; left:50%; inset-block:-2px }
+  #overlap { position:absolute; inset-block:3px; background:repeating-linear-gradient(135deg,#99271fb0 0 4px,#fdd0c78a 4px 8px); border:1px solid #a42d20; border-radius:4px }
+  .controls { gap:6%; align-items:flex-start }
+  label { flex:1; min-width:0; font-size:.94rem; font-weight:600 }
+  .line { flex-wrap:wrap; gap:2px 9px }
+  output { font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.03em }
+  input { width:100%; margin:4px 0 0; display:block; height:32px; accent-color:#295e8d; cursor:pointer }
+  #b { accent-color:#04776e }
+  footer { font-size:.88rem; line-height:1.65; color:#446173; margin:15px 3px }
+  nav:not([hidden]) { display:flex; flex-wrap:wrap; gap:14px; margin-top:12px }
+  nav a { color:#065f64; text-underline-offset:4px; font-weight:700; padding:6px 0 }
+  @media(max-width:650px) {
+    main { padding:14px }
+    h1 { font-size:clamp(1.45rem,6.9vw,1.85rem); text-wrap:balance }
+    #reason { text-wrap:balance }
+    article { padding:17px 15px }
+    .intro { font-size:.92rem }
+    .plans { gap:5px }
+    .plans button { font-size:.84rem; padding:8px 3px }
+    .controls,.status { flex-direction:column; align-items:stretch; gap:9px }
+    .lights { align-self:start; padding:8px }
+    .lights i { width:18px; height:18px }
+    .grid { margin-left:45px; margin-right:15px }
+    .ticks span { font-size:.66rem }
+    .row b { font-size:.78rem; left:-45px }
+    .bar-head { gap:3px 12px; font-size:.78rem }
+    .row { height:36px }
+    .bar { height:24px }
+    strong { font-size:1.12rem }
+    #reason { font-size:.87rem }
+    .board { margin:14px 0; padding:12px 0 }
+    header b { display:block }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><b>SDACS</b><span data-en="Airspace scheduling · Simulation">공역 예약 시뮬레이션</span></div>
+    <button id="language" lang="en">English</button>
+  </header>
+  <h1 data-en="Traffic lights for drones">드론을 위한 하늘의 신호등</h1>
+  <p class="intro" data-en="Two teams need the same airspace. Who should go first so filming finishes by 09:30?">두 팀이 같은 구역을 씁니다. 어느 팀이 먼저 작업해야 오전 9시 30분까지 촬영을 마칠 수 있을까요?</p>
+  <div class="plans">
+    <button data-en="Original">원안</button>
+    <button data-en="Delay filming">촬영 연기</button>
+    <button data-en="Film first">촬영 먼저</button>
+  </div>
+  <article>
+    <div class="status" role="status" aria-atomic="true">
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><strong id="result"></strong><p id="reason"></p></div>
+    </div>
+    <section class="board">
+      <div class="bar-head">
+        <span data-en="Proposed times · Stripes show overlap">신청 시간표 · 빗금은 겹치는 시간</span>
+        <span class="deadline" data-en="┆ Filming deadline 09:30">┆ 촬영 마감 09:30</span>
+      </div>
+      <div class="grid" aria-hidden="true">
+        <div class="ticks">
+          <span>09:00</span><span style="left:25%">09:15</span><span style="left:50%">09:30</span>
+          <span style="left:75%">09:45</span><span style="left:100%">10:00</span>
+        </div>
+        <div class="row"><b data-en="A">A 점검</b><div class="bar" id="a-bar"></div></div>
+        <div class="row"><b data-en="B">B 촬영</b><div class="bar" id="b-bar"></div></div>
+        <div id="overlap"></div>
+      </div>
+    </section>
+    <div class="controls">
+      <label>
+        <span class="line"><span data-en="A · Inspection (20 min)">A팀 점검 20분</span><output id="a-time" for="a"></output></span>
+        <input id="a" type="range" min="0" max="40" step="5" value="0">
+      </label>
+      <label>
+        <span class="line"><span data-en="B · Filming (15 min)">B팀 촬영 15분</span><output id="b-time" for="b"></output></span>
+        <input id="b" type="range" min="0" max="45" step="5" value="10">
+      </label>
+    </div>
+  </article>
+  <footer>
+    <p data-en="Use the sliders to change start times in five-minute steps. The aircraft share a sector, altitude band and priority. A books first even when B flies first.">시작 시각을 5분 단위로 바꿔 보세요. 두 기체의 구역, 고도대, 우선순위는 같습니다. 촬영이 먼저인 안에서도 A팀 예약을 먼저 등록합니다.</p>
+    <p data-en="The light compares proposed schedules only. It cannot authorize flights or assess operational safety.">신호 색은 일정 비교용입니다. 실제 비행 허가나 안전 판정으로 사용할 수 없습니다.</p>
+    <nav id="links" hidden>
+      <a id="home" href="index.html" data-en="← Project overview">← 프로젝트 소개</a>
+      <a href="simulator.html" data-en="3D simulation →">3D 모의 비행 →</a>
+    </nav>
+  </footer>
+</main>
+<script type="application/json" id="schedule">{{SCHEDULE}}</script>
+<script>
+  const el = id => document.getElementById(id);
+  const plans = JSON.parse(el('schedule').textContent);
+  const presets = {{PRESETS}};
+  const buttons = document.querySelectorAll('.plans button');
+  const titles = {
+    ko: { red: '빨강 · 일정 중복', amber: '노랑 · 촬영 마감 초과', green: '초록 · 중복 없이 마감 충족' },
+    en: { red: 'Red · Overlap', amber: 'Amber · Filming runs late', green: 'Green · No overlap, on time' }
+  };
+  const percent = minutes => (minutes * 100 / 60) + '%';
+  function drawBar(bar, start, duration) {
+    bar.style.left = percent(start);
+    bar.style.width = percent(duration);
+  }
+  function update() {
+    const lang = document.documentElement.lang;
+    const a = el('a').valueAsNumber, b = el('b').valueAsNumber;
+    const row = plans[a + '-' + b];
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(a === presets[i][0] && b === presets[i][1])));
+    document.querySelector('.status').dataset.signal = row.signal;
+    el('result').textContent = titles[lang][row.signal];
+    const booked = row.accepted ? ['등록 가능', 'accepted'] : ['거절', 'rejected'];
+    const finish = row.late ? [row.late + '분 초과', row.late + ' min late'] : ['기한 내', 'on time'];
+    el('reason').textContent = lang === 'ko'
+      ? '중복 ' + row.overlap + '분  ·  B팀 예약 ' + booked[0] + '  ·  촬영 종료 ' + finish[0]
+      : row.overlap + ' min overlap  ·  B ' + booked[1] + '  ·  Finish ' + finish[1];
+    for (const [id, slot] of [['a', row.inspection], ['b', row.filming]]) {
+      el(id + '-time').value = slot;
+      el(id).setAttribute('aria-valuetext', slot);
+    }
+    drawBar(el('a-bar'), a, 20);
+    drawBar(el('b-bar'), b, 15);
+    drawBar(el('overlap'), Math.max(a, b), row.overlap);
+    el('overlap').hidden = !row.overlap;
+  }
+  buttons.forEach((button, i) => button.addEventListener('click', () => {
+    [el('a').value, el('b').value] = presets[i];
+    update();
+  }));
+  document.querySelectorAll('input').forEach(input => input.addEventListener('input', update));
+  const labels = [...document.querySelectorAll('[data-en]')];
+  labels.forEach(label => label.dataset.ko = label.textContent);
+  function setLanguage(lang) {
+    document.documentElement.lang = lang;
+    el('home').href = 'index.html?lang=' + lang + '#problem';
+    labels.forEach(label => label.textContent = label.dataset[lang]);
+    el('language').lang = lang === 'ko' ? 'en' : 'ko';
+    el('language').textContent = lang === 'ko' ? 'English' : '한국어';
+    document.title = 'SDACS · ' + document.querySelector('h1').textContent;
+    update();
+  }
+  const params = new URLSearchParams(location.search);
+  const plan = params.get('plan');
+  if (plan !== null && /^[0-2]$/.test(plan)) {
+    [el('a').value, el('b').value] = presets[Number(plan)];
+  }
+  const hosted = ['http:', 'https:'].includes(location.protocol);
+  el('links').hidden = !hosted;
+  let stored;
+  try { stored = localStorage.getItem('sdacs-lang'); } catch { /* storage disabled */ }
+  const selected = [params.get('lang'), stored].find(value => ['ko', 'en'].includes(value));
+  setLanguage(selected || (navigator.language.toLowerCase().startsWith('ko') ? 'ko' : 'en'));
+  el('language').addEventListener('click', () => {
+    const next = document.documentElement.lang === 'ko' ? 'en' : 'ko';
+    setLanguage(next);
+    try { localStorage.setItem('sdacs-lang', next); } catch { /* storage disabled */ }
+    if (hosted && params.has('lang')) {
+      params.set('lang', next);
+      history.replaceState(null, '', '?' + params + location.hash);
+    }
+  });
+</script>
+</body>
+</html>

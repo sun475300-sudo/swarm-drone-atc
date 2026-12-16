@@ -111,7 +111,7 @@ CHECKLIST: tuple[LegacyCriterion, ...] = (
     LegacyCriterion(
         "repro-pinned-deps", DIM_REPRODUCIBILITY, SEVERITY_CRITICAL,
         "의존성 핀 + 재현 컨테이너 + 독립 재현 스크립트",
-        ("requirements.lock.txt", "Dockerfile.reproducible",
+        ("requirements.lock.txt", "docker/Dockerfile.reproducible",
          "docs/REPRODUCIBILITY.md", "scripts/independent_reproduction.sh"),
     ),
     LegacyCriterion(

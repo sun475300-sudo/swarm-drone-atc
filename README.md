@@ -4,34 +4,21 @@
 
 SDACS(Swarm Drone Airspace Control System)는 국립목포대학교 드론기계공학과 캡스톤 디자인에서 시작한 연구·교육용 공역 시뮬레이터입니다. 가상 시간표를 조정하고 모의 비행에서 경고가 발생한 조건을 비교할 수 있습니다.
 
-[**소개 사이트**][home] · [**신호등 체험**][signal] · [3D 데모][demo] · [Python 빠른 시작](#python-빠른-시작) · [실증 절차](docs/validation/field-trial.md) · [English](README.en.md)
+[소개 사이트][home] · [파일 찾기](docs/repository/README.md) · [검증 결과](docs/validation/run-report.md) · [English](README.en.md)
 
-**저장소 사용 순서** &nbsp; [01 실행 예제](docs/repository/01-start.md) → [02 시뮬레이터](docs/repository/02-simulation.md) → [03 서비스·화면](docs/repository/03-software.md) → [04 실험 자료](docs/repository/04-data.md) → [05 검증](docs/repository/05-validation.md)
+## 시작하기
 
-[**전체 10개 분류와 파일 찾기**](docs/repository/README.md) · [파일 이동표](docs/repository/moved.md) · [웹 편집과 배포](docs/README.md) · [보고서·발표 자료](docs/repository/07-research.md)
-
-[![CI](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
-[![Desktop Build](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml/badge.svg)][desktop]
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)](pyproject.toml)
-[![v1.5.0](https://img.shields.io/badge/v1.5.0-00796B)][release]
-[![MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
-
-[![SDACS 3D 데모 화면. 중앙에는 가상 공역, 왼쪽에는 시나리오, 오른쪽에는 기체 상태, 하단에는 이벤트 기록이 표시됩니다.](docs/images/auto/sim_swarm_3d.png)][demo]
-
-**처음이라면** [신호등 체험][signal]에서 **원안 → 촬영 연기 → 촬영 먼저**를 차례로 눌러 보세요. 같은 두 작업이라도 순서에 따라 촬영 마감을 지킬 수 있는지가 달라집니다.
-
-**모의 비행은** [3D 데모][demo]의 **경로 충돌 (100대)** 시나리오에서 **시작**을 누른 뒤 **일시정지**해 이벤트 기록과 기체 상태를 대조하세요. 이 화면은 브라우저에서 별도로 계산합니다.
-
-[Linux AppImage][linux] · [웹 ZIP][webzip] · [Windows와 macOS 빌드](#데스크톱-빌드) · [실행 점검 및 수정 내역](docs/validation/run-report.md)
-
-| 하고 싶은 일 | 시작할 곳 | 확인할 수 있는 것 |
+| 순서 | 실행 | 확인할 내용 |
 |---|---|---|
-| 시연·교육 | [웹 데모][demo] 또는 [로컬 실행](#로컬-웹-실행) | 가상 기체의 움직임과 시간대별 이벤트 |
-| 여러 팀의 일정 조정 | [예약 비교 예제](#예약-비교-예제) | 같은 구역의 예약 중복과 마감 초과 여부 |
-| 알고리즘 시험 | [Python 빠른 시작](#python-빠른-시작) | 조건별 경고·충돌·완료 구간 수를 담은 JSON |
-| 앱 제작·검증 | [데스크톱 빌드](#데스크톱-빌드) · [개발과 검증](#개발과-검증) | 운영체제별 패키지와 회귀 시험 결과 |
+| 1 · 일정 | [신호등 체험][signal] | **원안 → 촬영 연기 → 촬영 먼저**를 눌러 구역 중복과 마감 초과가 어떻게 달라지는지 비교합니다. |
+| 2 · 모의 비행 | [3D 데모][demo] | **경로 충돌 (100대)**에서 **시작 → 일시정지**를 누르고 기체 상태와 이벤트 기록을 대조합니다. |
+| 3 · 정량 검토 | [Python 빠른 시작](#python-빠른-시작) | 같은 시드로 20대와 50대를 실행해 이륙·경고·모의 충돌·완료 구간을 비교합니다. |
+
+브라우저의 3D 데모와 Python 모의 비행은 따로 실행됩니다. [예약 비교 예제](#예약-비교-예제) · [로컬 웹 실행](#로컬-웹-실행) · [데스크톱 빌드](#데스크톱-빌드) · [실증 절차](docs/validation/field-trial.md)
 
 > 예약표의 등록 결과와 모의 비행 지표만으로 실제 운항을 승인하거나, 안전성·처리량·법규 적합성을 판정할 수 없습니다. 실기체 연동과 현장 실증은 별도 검증이 필요합니다.
+
+[![SDACS 3D 데모 화면. 중앙에는 가상 공역, 왼쪽에는 시나리오, 오른쪽에는 기체 상태, 하단에는 이벤트 기록이 표시됩니다.](docs/images/auto/sim_swarm_3d.png)][demo]
 
 ## 업종별 활용
 
@@ -105,16 +92,18 @@ python main.py simulate --duration 60 --drones 20 --seed 42 --output results/run
 python main.py simulate --duration 60 --drones 50 --seed 42 --output results/run50.json
 ```
 
-`results/run20.json`과 `results/run50.json`에서 아래 네 항목을 함께 확인하세요. [커밋 94985570][commit]의 [자동 시험 예시][example-run]는 난수 시드 42, 모의 시간 60초, 기체 수별 1회 실행한 기록입니다.
+`results/run20.json`과 `results/run50.json`의 [로컬 실행 결과](docs/validation/run-report.md)를 비교했습니다. Python 3.12.10에서 난수 시드 42, 모의 시간 60초로 조건별 1회 실행했습니다.
 
 | [JSON 지표](simulation/analytics.py) | 의미 | 20대 | 50대 |
 |---|---|---:|---:|
-| `conflicts_total` | 잠재적 경로 충돌 감지 기록 | 49 | 229 |
-| `near_miss_count` | 근접 경고 | 0 | 4 |
-| `collision_count` | 모의 충돌 | 0 | 0 |
+| `departures` | 승인 후 이륙 | 20 | 48 |
+| `conflicts_total` | 잠재 충돌 감지 기록 | 22 | 136 |
+| `near_miss_count` | 근접 경고 | 0 | 1 |
+| `collision_count` | 모의 충돌 기록 | 0 | 2 |
 | `completed_legs` | 완료한 비행 구간 | 0 | 0 |
+| `route_efficiency` | 완료 구간의 경로 효율 | `null` | `null` |
 
-한 상황이 여러 번 감지될 수 있습니다. 두 시험 모두 완료한 구간이 없어 이 결과만으로 적정 운용 대수나 시간당 배송량을 정할 수 없습니다. 다음 시험에서는 실행 시간을 늘리고 시드를 바꿔 완료 구간과 경고를 다시 비교하세요.
+50대 중 2대는 60초가 끝날 때까지 지상에 있었습니다. 한 상황이 여러 번 기록될 수 있습니다. 완료 구간이 없으면 경로 효율을 계산하지 않습니다. [600초 반복 시험](docs/validation/run-report.md)에서 시드에 따라 결과가 어떻게 달라지는지 확인하세요.
 
 <details>
 <summary>시나리오 반복 실행과 벤치마크</summary>
@@ -130,6 +119,8 @@ python main.py benchmark --scenario 01_corridor_crossing --method sdacs_hybrid -
 </details>
 
 ## 로컬 웹 실행
+
+Windows에서는 [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat)을 더블클릭해도 됩니다. 발표용 대시보드가 필요하면 가상환경을 활성화하고 `.\scripts\launch_demo.ps1 -CheckOnly`로 먼저 확인하세요. 이 명령은 브라우저를 열지 않고 이번에 시작한 대시보드만 종료합니다.
 
 소스가 있으면 저장소 루트에서 `python scripts/serve.py`를 실행하세요. [로컬 서버](scripts/serve.py)가 브라우저를 열고 주소를 출력합니다. 기본 포트는 `8123`이며 이미 사용 중이면 다음 빈 포트를 찾습니다. 종료는 `Ctrl+C`입니다. [해양 시뮬레이터][sea]는 `python scripts/serve.py --page maritime`로 실행합니다.
 
@@ -157,7 +148,7 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 ./SDACS-Simulator-1.5.0-x86_64.AppImage
 ```
 
-직접 빌드하려면 [데스크톱 CI](.github/workflows/desktop-build.yml)와 같은 Node.js 22 환경에서 저장소 루트의 `npm install`을 먼저 실행합니다. 잠금 파일은 `frontend/`에만 있습니다. [빌드 명령](package.json)은 대상 운영체제에서 실행합니다.
+소스에서 빌드하려면 Node.js 22.12 이상으로 저장소 루트에서 `npm install`을 실행하세요. [데스크톱 CI](.github/workflows/desktop-build.yml)는 Node.js 22 계열을 사용합니다. [package.json](package.json)에 Electron 45 계열의 정확한 버전을 지정하며 잠금 파일은 `frontend/`에만 있습니다. [런타임 지원 기준](docs/standards/ELECTRON_LTS_TRACKING_POLICY.md)을 확인한 뒤 대상 운영체제에서 빌드하세요. 이 설정은 기존 v1.5.0 배포 파일을 바꾸지 않습니다.
 
 | 운영체제 | 명령 | `dist-desktop/`에 생성되는 파일 |
 |---|---|---|
@@ -168,6 +159,17 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 기본 Electron 앱은 브라우저 시뮬레이션을 포함합니다. Windows에서 Python 백엔드까지 포함하려면 [PowerShell 빌드 스크립트](scripts/build_desktop.ps1)의 `-IncludePython` 옵션을 확인하세요.
 
 ## 개발과 검증
+
+### 어떤 파일을 열면 될까요?
+
+| 작업 | 원본과 실행 위치 |
+|---|---|
+| 실행과 설정 | [명령행](main.py) · [일정 예제](examples/) · [시나리오](config/) |
+| 관제와 집계 | [관제 모듈](src/airspace_control/) · [모의 비행](simulation/) · [테스트](tests/) |
+| 웹과 데스크톱 | [소개 사이트](docs/index.html) · [3D 원본](swarm_3d_simulator.html) · [앱](desktop/) |
+| 배포와 검증 | [배포 가이드](deployment/README.md) · [Docker](docker/README.md) · [점검 보고서](docs/validation/run-report.md) |
+
+[전체 파일 10개 분류](docs/repository/README.md) · [이동·삭제한 파일](docs/repository/moved.md) · [웹 편집](docs/README.md) · [보고서와 발표 자료](docs/repository/07-research.md)
 
 [Python 엔진](simulation/simulator.py)은 SimPy로 모의 비행을 실행하고 [통계 모듈](simulation/analytics.py)이 결과를 집계합니다. [웹 원본](swarm_3d_simulator.html)은 Three.js로 별도 실행됩니다. 웹 파일을 수정한 뒤에는 `python scripts/build_simulator.py`로 배포 사본을 갱신합니다.
 
@@ -203,7 +205,7 @@ Python 모의 비행을 보려면 [로컬 웹 서버](scripts/serve.py)와 브�
 ```sh
 python -m pip install -e ".[dev]"
 python -m pytest -o addopts="-q" tests/test_main_cli.py tests/test_scenario_runner.py tests/test_analytics.py tests/test_ws_bridge.py tests/test_phase76_91.py::TestAirspaceReservation tests/test_reservation_slots.py tests/test_sky_signal.py tests/test_schedule_review.py tests/test_telemetry_schema.py tests/test_repository_navigation.py
-python scripts/build_simulator.py --check
+python scripts/build_simulator.py --sync-only --check
 python scripts/repository_index.py --check
 python scripts/prepare_pages.py
 ```
@@ -217,8 +219,14 @@ python scripts/prepare_pages.py
 
 ## 문서와 기여
 
+[![CI](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
+[![Desktop Build](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml/badge.svg)][desktop]
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)](pyproject.toml)
+[![v1.5.0](https://img.shields.io/badge/v1.5.0-00796B)][release]
+[![MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
+
 - [문서 색인](docs/INDEX.md) · [아키텍처](docs/architecture.md) · [재현성 가이드](docs/REPRODUCIBILITY.md) · [연구 자료](docs/paper/contribution_outline.md)
-- [산학 협력](docs/track_f/README.md) · [실증 준비 목록](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [로드맵](ROADMAP.md) · [버전](VERSION.md)
+- [산학 협력](docs/track_f/README.md) · [실증 준비 목록](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [로드맵](ROADMAP.md) · [버전](docs/VERSION.md)
 - [기여 방법](CONTRIBUTING.md) · [보안 신고](SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=ko
@@ -232,5 +240,3 @@ python scripts/prepare_pages.py
 [ci]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml
 [desktop]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml
 [desktop-run]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/41038538075
-[example-run]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/49646083263/job/152911003779
-[commit]: https://github.com/sun475300-sudo/swarm-drone-atc/commit/9498557099b40a96739a12dde1b7367923009cbf

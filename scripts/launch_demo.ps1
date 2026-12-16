@@ -1,18 +1,24 @@
-# SDACS 발표용 원클릭 데모 실행 스크립트
-# 사용법: PowerShell에서 .\launch_demo.ps1 실행
+﻿# SDACS 발표용 원클릭 데모 실행 스크립트
+# 사용법: PowerShell에서 .\scripts\launch_demo.ps1 실행
 # 작성일: 2026-05-08
+
+param([switch]$CheckOnly)
 
 $ErrorActionPreference = "Stop"
 
 # ─────────────────────────────────────────────────────────────
 # 설정
 # ─────────────────────────────────────────────────────────────
-$ProjectRoot = $PSScriptRoot
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
 
 # Python 3 자동 탐지 — 하드코딩 경로 제거(환경마다 설치 위치/버전이 달라 실행 실패의 원인이었음).
-#   1) py 런처로 Python 3 실제 경로 해석 → 2) PATH의 python/python3 → 3) 사용자별 기본 설치 경로 폴백
+# 활성 가상환경을 우선하고 py 런처, PATH, 사용자 설치 경로 순으로 확인합니다.
 $Python = $null
-if (Get-Command py -ErrorAction SilentlyContinue) {
+if ($env:VIRTUAL_ENV) {
+    $venvPython = Join-Path $env:VIRTUAL_ENV "Scripts\python.exe"
+    if (Test-Path -LiteralPath $venvPython) { $Python = $venvPython }
+}
+if (-not $Python -and (Get-Command py -ErrorAction SilentlyContinue)) {
     try { $Python = (& py -3 -c "import sys; print(sys.executable)" 2>$null).Trim() } catch { $Python = $null }
 }
 if (-not $Python -or -not (Test-Path $Python)) {
@@ -27,7 +33,6 @@ if (-not $Python -or -not (Test-Path $Python)) {
         if (Test-Path $p) { $Python = $p; break }
     }
 }
-$DashUrl = "http://127.0.0.1:8050"
 $SimV2 = Join-Path $ProjectRoot "docs\swarm_3d_simulator_v2.html"
 $HubPage = Join-Path $ProjectRoot "docs\go.html"
 
@@ -41,9 +46,15 @@ function Write-Banner($Text) {
     Write-Host "===============================================================" -ForegroundColor Cyan
 }
 
-function Test-Port($Port) {
-    $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-    return $null -ne $conn
+function Get-DemoDashboardProcess([int]$Port, [System.Diagnostics.Process]$Launcher) {
+    $listener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    if (-not $listener -or $Launcher.HasExited) { return }
+    if ($listener.OwningProcess -eq $Launcher.Id) { return $Launcher }
+    # Windows 가상환경은 python.exe 래퍼가 자식 Python에서 서버를 실행할 수 있습니다.
+    $child = Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.OwningProcess) AND ParentProcessId = $($Launcher.Id)"
+    if ($child -and $child.Name -eq "python.exe" -and $child.CommandLine -like "*main.py visualize*") {
+        return Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
+    }
 }
 
 # ─────────────────────────────────────────────────────────────
@@ -72,44 +83,54 @@ if ($importCheck -eq "OK") {
 }
 
 # ─────────────────────────────────────────────────────────────
-# 3. 기존 Dash 프로세스 정리
-# ─────────────────────────────────────────────────────────────
-Write-Banner "3. 기존 Dash 프로세스 정리"
-if (Test-Port 8050) {
-    Write-Host "포트 8050이 이미 사용 중입니다. 종료 시도..." -ForegroundColor Yellow
-    $conn = Get-NetTCPConnection -LocalPort 8050 -State Listen
-    Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-}
-Write-Host "[OK] 포트 8050 사용 가능" -ForegroundColor Green
+# 3. 사용 중인 포트를 피해 대시보드 시작
+Write-Banner "3. 로컬 포트 선택"
+$listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+$DashPort = 8050
+while ($DashPort -le 8070 -and $DashPort -in $listeners.Port) { $DashPort++ }
+if ($DashPort -gt 8070) { throw "8050~8070 사이에 빈 포트가 없습니다." }
+$DashUrl = "http://127.0.0.1:$DashPort"
+Write-Host "[OK] $DashUrl" -ForegroundColor Green
 
-# ─────────────────────────────────────────────────────────────
 # 4. Dash 3D 대시보드 시작 (백그라운드)
 # ─────────────────────────────────────────────────────────────
 Write-Banner "4. Dash 3D 대시보드 시작"
 $dashProc = Start-Process -FilePath $Python `
-    -ArgumentList "main.py", "visualize" `
+    -ArgumentList "main.py", "visualize", "--host", "127.0.0.1", "--port", "$DashPort" `
     -WorkingDirectory $ProjectRoot `
-    -WindowStyle Minimized `
+    -WindowStyle Hidden `
     -PassThru
 
-Write-Host "PID: $($dashProc.Id) | 부팅 대기 (최대 15초)..." -ForegroundColor Gray
-$timeout = 15
-$elapsed = 0
-while (-not (Test-Port 8050) -and $elapsed -lt $timeout) {
-    Start-Sleep -Seconds 1
-    $elapsed++
-    Write-Host "." -NoNewline -ForegroundColor Gray
+try {
+    Write-Host "PID: $($dashProc.Id) | 대시보드 시작 대기" -ForegroundColor Gray
+    $deadline = (Get-Date).AddSeconds(30)
+    $dashboard = $null
+    while (-not $dashProc.HasExited -and (Get-Date) -lt $deadline) {
+        $dashboard = Get-DemoDashboardProcess $DashPort $dashProc
+        if ($dashboard) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($CheckOnly) {
+        if (-not $dashboard) { throw "대시보드 시작 실패" }
+        $response = Invoke-WebRequest -UseBasicParsing -Uri $DashUrl -TimeoutSec 10
+        if ($response.StatusCode -ne 200) { throw "대시보드 HTTP 검사 실패" }
+        foreach ($page in @($HubPage, $SimV2)) {
+            if (-not (Test-Path -LiteralPath $page -PathType Leaf)) { throw "페이지 없음: $page" }
+        }
+        Write-Host "[OK] $DashUrl HTTP 200"
+        return
+    }
+} finally {
+    if ($CheckOnly) {
+        if ($dashboard -and -not $dashboard.HasExited) { Stop-Process -InputObject $dashboard }
+        if (-not $dashProc.HasExited -and -not $dashProc.WaitForExit(2000)) { Stop-Process -InputObject $dashProc }
+    }
 }
-Write-Host ""
 
-if (Test-Port 8050) {
-    Write-Host "[OK] Dash 대시보드 LIVE on $DashUrl" -ForegroundColor Green
-} else {
-    Write-Host "[WARN] 부팅 시간 초과 — 백업 (HTML 시뮬레이터)로 진행" -ForegroundColor Yellow
+if (-not $dashboard) {
+    Write-Host "[WARN] 대시보드가 준비되지 않아 HTML 화면만 엽니다." -ForegroundColor Yellow
 }
 
-# ─────────────────────────────────────────────────────────────
 # 5. 브라우저 열기
 # ─────────────────────────────────────────────────────────────
 Write-Banner "5. 브라우저 열기"
@@ -121,7 +142,7 @@ Write-Host "3D 시뮬레이터 v2: $SimV2" -ForegroundColor Gray
 Start-Process $SimV2
 Start-Sleep -Milliseconds 500
 
-if (Test-Port 8050) {
+if ($dashboard) {
     Write-Host "Dash 대시보드: $DashUrl" -ForegroundColor Gray
     Start-Process $DashUrl
 }
@@ -153,9 +174,11 @@ Write-Host @"
   - 실시간 통계 패널 (충돌/근접/어드바이저리)
 
 [발표 후 정리]
-  Stop-Process -Id $($dashProc.Id) -Force
-  또는 작업관리자에서 python.exe 종료
+  이번에 시작한 대시보드의 PID를 확인한 뒤 종료하세요.
 "@ -ForegroundColor White
 
+if ($dashboard -and -not $dashboard.HasExited) {
+    Write-Host "대시보드 종료 명령   Stop-Process -Id $($dashboard.Id)" -ForegroundColor Gray
+}
 Write-Banner "준비 완료 — 발표 시작하세요!"
 Write-Host ""

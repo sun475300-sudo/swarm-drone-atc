@@ -301,5 +301,5 @@
 - [`SIMULATOR_MEGA_PLAN.md`](SIMULATOR_MEGA_PLAN.md) — Phase 1-9 마스터 (완료)
 - [`SIMULATOR_PHASE_PLANS.md`](SIMULATOR_PHASE_PLANS.md) — Phase 2-9 상세 명세
 - [`RELEASE_GUIDE.md`](RELEASE_GUIDE.md) — 데스크탑 v1.1 릴리스 절차
-- [`STATUS_REPORT.md`](../STATUS_REPORT.md) — 현재 진척 상태
+- [`STATUS_REPORT.md`](archive/STATUS_REPORT.md) — 현재 진척 상태
 - [`ROADMAP.md`](../ROADMAP.md) — Phase 691-755 (기존 트랙)

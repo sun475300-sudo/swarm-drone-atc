@@ -11,15 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = "docs/repository"
 # The first items in each group are entry points. Every folder is expanded below them.
 GROUPS = (
-    ("01-start", "소개와 실행 · Start", "README.md README.en.md docs/QUICK_START.md examples main.py RUN_SIMULATOR.bat launch_demo.ps1"),
+    ("01-start", "소개와 실행 · Start", "README.md README.en.md docs/QUICK_START.md examples main.py RUN_SIMULATOR.bat scripts/launch_demo.ps1"),
     ("02-simulation", "예약과 시뮬레이션 · Simulation", "simulation swarm_3d_simulator.html maritime_detection_simulator.html visualization"),
     ("03-software", "서비스와 화면 · Software", "src api frontend desktop chatbot packages db"),
     ("04-data", "입력과 실험 · Data", "config data automation benchmarks notebooks results"),
     ("05-validation", "검증과 실증 · Validation", "docs/validation docs/EXTERNAL_EXECUTION_CHECKLIST.md docs/TEST_PROCEDURES.md docs/REPRODUCIBILITY.md docs/schemas tests specs"),
-    ("06-website", "공개 사이트와 배포본 · Website", "docs/README.md docs/index.html docs/sky-signal.html docs/simulator.html docs/guides docs/images docs/vendor vendor build manifest.webmanifest sdacs-sw.js"),
+    ("06-website", "공개 사이트와 배포본 · Website", "docs/README.md docs/index.html docs/sky-signal.html docs/simulator.html docs/guides docs/images docs/vendor vendor manifest.webmanifest sdacs-sw.js"),
     ("07-research", "연구와 발표 · Research", "docs/INDEX.md docs/architecture.md docs/report docs/presentation docs/paper docs/research docs"),
-    ("08-delivery", "빌드와 운영 · Delivery", "scripts deployment docker helm monitoring Dockerfile Dockerfile.gpu Dockerfile.reproducible docker-compose.yaml docker-compose.gpu.yml docker-compose.reproducible.yml naver_blog_autopost"),
-    ("09-project", "협업과 설정 · Project", "CONTRIBUTING.md SECURITY.md CHANGELOG.md VERSION.md ROADMAP.md STATUS_REPORT.md LICENSE CITATION.cff pyproject.toml package.json requirements.txt requirements.lock.txt requirements .github .githooks .claude .openai CLAUDE.md .dockerignore .gitattributes .gitignore .pre-commit-config.yaml .zenodo.json docs/repository"),
+    ("08-delivery", "빌드와 운영 · Delivery", "scripts deployment docker helm monitoring Dockerfile docker-compose.yaml naver_blog_autopost"),
+    ("09-project", "협업과 설정 · Project", "CONTRIBUTING.md SECURITY.md CHANGELOG.md docs/VERSION.md ROADMAP.md LICENSE CITATION.cff pyproject.toml package.json requirements.txt requirements.lock.txt requirements .github .githooks .claude .openai CLAUDE.md .dockerignore .gitattributes .gitignore .pre-commit-config.yaml .zenodo.json docs/repository"),
     ("10-archive", "이전 자료 · Archive", "archive docs/archive"),
 )
 WEBSITE = {"badges", "qr", "demo", "CNAME", "CNAME.example", "_config.yml", ".nojekyll", "robots.txt", "sitemap.xml"}
@@ -29,11 +29,11 @@ RULES = {item: i for i, (_, _, items) in enumerate(GROUPS) for item in items.spl
 def classify(path: str) -> tuple[int, int]:
     parts = path.split("/")
     key = parts[0]
-    if key == "docs":
+    if key in {"docs", "scripts"}:
         specific = "/".join(parts[:2])
         if specific in RULES:
             key = specific
-        elif parts[1] in WEBSITE or path.endswith((".html", ".webmanifest", ".js", ".ico", ".png", ".svg")):
+        elif key == "docs" and (parts[1] in WEBSITE or path.endswith((".html", ".webmanifest", ".js", ".ico", ".png", ".svg"))):
             return RULES["docs/index.html"], len(GROUPS[RULES["docs/index.html"]][2].split())
     if key not in RULES:
         raise ValueError(f"Add a catalogue group for new root entry: {key}")

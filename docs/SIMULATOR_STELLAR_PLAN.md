@@ -110,6 +110,6 @@
 ## 📚 참고
 - [`SIMULATOR_MEGA_PLAN.md`](SIMULATOR_MEGA_PLAN.md) — Phase 1-9 마스터 (✅ 완료)
 - [`SIMULATOR_HYPER_PLAN.md`](SIMULATOR_HYPER_PLAN.md) — Phase 11-50 (✅ 완료)
-- [`STATUS_REPORT.md`](../STATUS_REPORT.md)
+- [`STATUS_REPORT.md`](archive/STATUS_REPORT.md)
 - [`CHANGELOG.md`](../CHANGELOG.md)
 - [`RELEASE_GUIDE.md`](RELEASE_GUIDE.md)

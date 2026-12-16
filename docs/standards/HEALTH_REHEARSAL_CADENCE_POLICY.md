@@ -68,7 +68,7 @@
 다음 4개 자산이 모두 실재해야 하니스 온전(INTACT):
 
 - `scripts/independent_reproduction.sh` — 신규 컨테이너 독립 재현 스크립트
-- `Dockerfile.reproducible` — 재현 컨테이너
+- `docker/Dockerfile.reproducible` — 재현 컨테이너
 - `requirements.lock.txt` — 의존성 핀 락
 - `docs/REPRODUCIBILITY.md` — 재현 절차 문서
 

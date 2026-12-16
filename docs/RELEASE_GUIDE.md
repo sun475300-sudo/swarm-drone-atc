@@ -7,10 +7,9 @@
 ## 📋 사전 체크리스트
 
 - [ ] `package.json` 의 `version` 이 새 릴리스 버전(예: `1.1.0`)으로 갱신
-- [ ] `README.md` · `STATUS_REPORT.md` 의 "최신 업데이트" 섹션 갱신
-- [ ] 회귀 테스트 통과: `pytest tests/ --no-cov` (4,140/4,140)
-- [ ] E2E 테스트 통과: `pytest tests/e2e/ --no-cov` (67/68)
-- [ ] 사본 동기화 (md5 일치): `swarm_3d_simulator.html` × `visualization/` × `docs/×2`
+- [ ] [버전 기록](VERSION.md)과 [실행 점검 보고서](validation/run-report.md) 갱신
+- [ ] 해당 커밋의 회귀 시험과 브라우저 E2E 통과
+- [ ] `python scripts/build_simulator.py --sync-only --check`로 시뮬레이터와 Pages 파일 일치 확인
 - [ ] 로컬 Linux 빌드 검증: `npm run dist:linux` → `dist-desktop/*.AppImage` 정상
 
 ## 🔁 릴리스 흐름 (사용자 수동)

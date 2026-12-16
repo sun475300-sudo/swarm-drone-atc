@@ -1,5 +1,7 @@
 # SDACS 종합 진척 보고서
 
+이 문서는 2026년 7월의 기록입니다. 현재 검증 결과는 [실행 점검 보고서](../validation/run-report.md)에서 확인하세요.
+
 > **Last updated: 2026-07-21** — 일일 점검: 문서 수치 드리프트 정정 (테스트 수·`_sdacs` API·잔여 Phase 수를 실측/ROADMAP 기준으로 재동기).
 >
 > | 항목 | 값 |
@@ -42,12 +44,12 @@
 
 ## 📊 최종 측정
 
-> 아래 표는 **2026-06-12 시뮬레이터 Phase 200 완료 시점의 스냅샷**입니다. 최신 실측값은 문서 상단 요약표와 [`README.md`](README.md) 의 "현재 검증 스냅샷" 절을 참조하세요.
+> 아래 표는 **2026-06-12 시뮬레이터 Phase 200 완료 시점의 스냅샷**입니다. 최신 실측값은 문서 상단 요약표와 [`README.md`](../../README.md) 의 "현재 검증 스냅샷" 절을 참조하세요.
 
 | 지표 | 값 |
 |---|:-:|
 | 시뮬레이터 코드 | **11,836 line** |
-| `_sdacs` API | **408개** (분류 405 + 헬퍼 3, [`docs/SDACS_API.md`](docs/SDACS_API.md) 기준) |
+| `_sdacs` API | **408개** (분류 405 + 헬퍼 3, [`docs/SDACS_API.md`](../SDACS_API.md) 기준) |
 | **Playwright E2E** | **263/264 통과** (1 RTB skip) |
 | **회귀 pytest** | **4,180 pass / 8 skip / 0 fail** (2026-06-12 실측) |
 | **종합 통과** | **4,443 pass / 9 skip / 0 fail** |
@@ -87,7 +89,7 @@
 | **📱 Phase 9 MOB** 신규 | 모바일/PWA | viewport-fit + 터치 제스처(더블탭 선택·길게누르기 HOLD) + `manifest.webmanifest` + Service Worker(오프라인 캐시) + 모바일 자동 LOD |
 
 **검증:** Playwright E2E **61/62 통과** (ATC 10 + TAC 9 + CIN+INJ 17 + CAM+AUD 10 + MIS+ANA+MOB 15), 회귀 **4,140/4,140 통과**.
-**플랜:** 마스터 [`docs/SIMULATOR_MEGA_PLAN.md`](docs/SIMULATOR_MEGA_PLAN.md) · 상세 [`docs/SIMULATOR_PHASE_PLANS.md`](docs/SIMULATOR_PHASE_PLANS.md)
+**플랜:** 마스터 [`docs/SIMULATOR_MEGA_PLAN.md`](../SIMULATOR_MEGA_PLAN.md) · 상세 [`docs/SIMULATOR_PHASE_PLANS.md`](../SIMULATOR_PHASE_PLANS.md)
 
 </details>
 
@@ -96,7 +98,7 @@
 | 지표 | 측정값 | 목표 (2026 Q4) | 상태 |
 |---|---|---|---|
 | Phase 1-690 완료 | 100% | 100% | ✅ 690/690 |
-| Phase 691-755 완료 | **94%** (61/65) | 100% | 🟢 잔여 4항목 사용자 환경 ([`ROADMAP.md`](ROADMAP.md) 진행 현황 기준) |
+| Phase 691-755 완료 | **94%** (61/65) | 100% | 🟢 잔여 4항목 사용자 환경 ([`ROADMAP.md`](../../ROADMAP.md) 진행 현황 기준) |
 | 테스트 수 | **9,591** | 5,000 | ✅ 목표 초과 달성 (2026-07-21 수집 실측) |
 | 코드 커버리지 | **CI 게이트 ≥80% 통과** | 90% | 🟢 (`--cov-fail-under=80`, `.github/workflows/ci.yml`) |
 | 머지 PR (본 세션) | **15개** | — | ✅ 완료 |
@@ -203,18 +205,18 @@
 | 4 | P709 IROS 2026 실제 투고 | PaperCept 제출 (2027-01) |
 | 5 | P755 창업·LOI | KARI·해수부·산림청·KISA 외부 컨택 |
 
-상세 실행 플레이북: [`docs/ULTRA_PLAN.md`](docs/ULTRA_PLAN.md) "잔여 5항목 실행 플레이북" 섹션.
+상세 실행 플레이북: [`docs/ULTRA_PLAN.md`](../ULTRA_PLAN.md) "잔여 5항목 실행 플레이북" 섹션.
 
 ---
 
 ## 🔗 핵심 링크
 
-- Roadmap: [`ROADMAP.md`](ROADMAP.md) (88 [x] · 1 [~] · 1 [ ])
-- Ultra Plan v2: [`docs/ULTRA_PLAN.md`](docs/ULTRA_PLAN.md)
-- 문서 INDEX: [`docs/INDEX.md`](docs/INDEX.md) (80+ 문서)
-- 종합 점검: [`docs/HEALTH_CHECK.md`](docs/HEALTH_CHECK.md)
-- 논문 outline: [`docs/paper/contribution_outline.md`](docs/paper/contribution_outline.md)
-- 하드웨어 가이드: [`docs/hardware/README.md`](docs/hardware/README.md)
-- Track F 산학: [`docs/track_f/README.md`](docs/track_f/README.md)
+- Roadmap: [`ROADMAP.md`](../../ROADMAP.md) (88 [x] · 1 [~] · 1 [ ])
+- Ultra Plan v2: [`docs/ULTRA_PLAN.md`](../ULTRA_PLAN.md)
+- 문서 INDEX: [`docs/INDEX.md`](../INDEX.md) (80+ 문서)
+- 종합 점검: [`docs/HEALTH_CHECK.md`](../HEALTH_CHECK.md)
+- 논문 outline: [`docs/paper/contribution_outline.md`](../paper/contribution_outline.md)
+- 하드웨어 가이드: [`docs/hardware/README.md`](../hardware/README.md)
+- Track F 산학: [`docs/track_f/README.md`](../track_f/README.md)
 - Live demo: <https://sun475300-sudo.github.io/swarm-drone-atc/>
 - GitHub: <https://github.com/sun475300-sudo/swarm-drone-atc>

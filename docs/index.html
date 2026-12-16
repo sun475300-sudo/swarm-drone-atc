@@ -606,22 +606,23 @@
   <div class="container split">
     <div>
       <span class="kicker">03 / Evidence</span>
-      <h2 data-i18n="ko">충돌 0건만 보면 놓치는 것</h2><h2 data-i18n="en">What zero collisions can hide</h2>
-      <p data-i18n="ko">50대 시험에서 모의 충돌은 없었지만 근접 경고가 4건 발생했습니다. 두 시험 모두 완료한 비행 구간은 0개입니다. 이 기록만으로 안전한 운용 대수나 처리량을 정할 수 없습니다.</p><p data-i18n="en">The 50-drone run recorded four near misses and no simulated collisions. Neither run finished a flight leg. These results alone cannot establish safe fleet size or throughput.</p>
-      <p class="fine"><a href="https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/49646083263/job/152911003779"><span data-i18n="ko">자동 시험 기록</span><span data-i18n="en">View the CI run</span> ↗</a> · <a href="https://github.com/sun475300-sudo/swarm-drone-atc/commit/94985570">94985570</a></p>
+      <h2 data-i18n="ko">50대 중 몇 대가 이륙했을까요?</h2><h2 data-i18n="en">How many of the 50 took off?</h2>
+      <p data-i18n="ko">60초 동안 48대가 승인을 받고 이륙했습니다. 2대는 지상에 남았습니다. 근접 경고 1건과 모의 충돌 2건이 기록됐고, 완료 구간이 없어 경로 효율은 측정할 수 없었습니다.</p><p data-i18n="en">In 60 seconds, 48 drones took off after approval and two stayed on the ground. The simulation recorded one near miss and two collisions. No flight leg finished, so route efficiency was unmeasured.</p>
+      <p class="fine"><a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/validation/run-report.md"><span data-i18n="ko">실행 방법과 600초 반복 시험</span><span data-i18n="en">Commands and 600-second runs (KO)</span> ↗</a></p>
     </div>
     <div>
       <table class="stats">
         <caption><span data-i18n="ko">Python 모의 시간 60초 · 시드 42 · 조건별 1회</span><span data-i18n="en">Python · 60 simulated seconds · seed 42 · one run per size</span></caption>
         <thead><tr><th scope="col"><span data-i18n="ko">관찰 항목</span><span data-i18n="en">Metric</span></th><th scope="col"><span data-i18n="ko">20대</span><span data-i18n="en">20 drones</span></th><th scope="col"><span data-i18n="ko">50대</span><span data-i18n="en">50 drones</span></th></tr></thead>
         <tbody>
-          <tr><th scope="row"><span data-i18n="ko">잠재 충돌 감지</span><span data-i18n="en">Conflict records</span></th><td>49</td><td>229</td></tr>
-          <tr><th scope="row"><span data-i18n="ko">근접 경고</span><span data-i18n="en">Near misses</span></th><td>0</td><td>4</td></tr>
-          <tr><th scope="row"><span data-i18n="ko">모의 충돌</span><span data-i18n="en">Collisions</span></th><td>0</td><td>0</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">승인 후 이륙</span><span data-i18n="en">Approved takeoffs</span></th><td>20</td><td>48</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">잠재 충돌 감지</span><span data-i18n="en">Conflict records</span></th><td>22</td><td>136</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">근접 경고</span><span data-i18n="en">Near misses</span></th><td>0</td><td>1</td></tr>
+          <tr><th scope="row"><span data-i18n="ko">모의 충돌 기록</span><span data-i18n="en">Collision records</span></th><td>0</td><td>2</td></tr>
           <tr><th scope="row"><span data-i18n="ko">완료 구간</span><span data-i18n="en">Completed legs</span></th><td>0</td><td>0</td></tr>
         </tbody>
       </table>
-      <p class="fine"><span data-i18n="ko">하나의 상황이 여러 차례 기록될 수 있습니다.</span><span data-i18n="en">One encounter may generate several records.</span></p>
+      <p class="fine"><span data-i18n="ko">한 상황이 여러 번 기록될 수 있습니다. 이 수치로 실비행 안전성이나 적정 기체 수를 정할 수 없습니다.</span><span data-i18n="en">One encounter may generate several records. This run cannot establish real-world safety or fleet capacity.</span></p>
     </div>
   </div>
 </section>

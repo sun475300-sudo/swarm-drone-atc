@@ -159,7 +159,7 @@ Field validation lives in `benchmarks/_schema/manifest.schema.json`
    If SDACS itself has a bug, expected ranges drift with it. Mitigated
    by requiring at least one external baseline (ORCA) per scenario.
 3. **Determinism only inside Docker.** Running outside the
-   `Dockerfile.reproducible` image may produce metric differences in
+   `docker/Dockerfile.reproducible` image may produce metric differences in
    the 4th decimal due to BLAS thread non-determinism.
 4. **Unit ambiguity for "drone."** All scenarios assume a multirotor
    in the 1-25 kg class (FAA Group 1-2). Heavier or fixed-wing UAVs

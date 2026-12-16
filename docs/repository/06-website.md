@@ -2,7 +2,7 @@
 
 [전체 순서 · All](README.md) · [← 이전](05-validation.md) · [다음 →](07-research.md)
 
-파일 113개 · 19개 경로
+파일 106개 · 16개 경로
 
 ## [docs](../../docs) (31)
 
@@ -109,22 +109,6 @@
 ## [vendor/three](../../vendor/three) (1)
 
 - [`three.module.js`](../../vendor/three/three.module.js)
-
-## [build/simulator](../../build/simulator) (5)
-
-- [`index.html`](../../build/simulator/index.html)
-- [`manifest.webmanifest`](../../build/simulator/manifest.webmanifest)
-- [`sdacs-sw.js`](../../build/simulator/sdacs-sw.js)
-- [`simulator.html`](../../build/simulator/simulator.html)
-- [`swarm_3d_simulator.html`](../../build/simulator/swarm_3d_simulator.html)
-
-## [build/simulator/vendor/three/addons/controls](../../build/simulator/vendor/three/addons/controls) (1)
-
-- [`OrbitControls.js`](../../build/simulator/vendor/three/addons/controls/OrbitControls.js)
-
-## [build/simulator/vendor/three](../../build/simulator/vendor/three) (1)
-
-- [`three.module.js`](../../build/simulator/vendor/three/three.module.js)
 
 ## [저장소 루트 / Root](../../) (2)
 

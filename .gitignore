@@ -15,8 +15,6 @@ build-python/
 *.exe
 out/
 build/
-!build/simulator/
-!build/simulator/**
 .eggs/
 venv/
 .venv/

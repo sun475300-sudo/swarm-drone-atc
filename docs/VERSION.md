@@ -1,8 +1,16 @@
-# SDACS Version Manifest
+# SDACS 버전 기록
 
-*Single source of truth — 본 파일이 SDACS 모든 산출물의 버전을 단일 추적.*
+배포한 데스크톱 앱의 버전은 [릴리스](https://github.com/sun475300-sudo/swarm-drone-atc/releases)에서 확인하세요. 지금 소스를 빌드할 때 쓰는 도구와 공개한 설치 파일의 구성은 다를 수 있습니다.
 
-## 📌 현재 버전
+| 현재 소스 | 설정값 |
+|---|---|
+| [데스크톱 패키지](../package.json) | 1.5.0 |
+| Electron | 45.7.0 |
+| electron-builder | ^26.15.3 |
+
+아래 수치는 **2026년 6월 당시의 기록**입니다. 최근 시험은 [실행 점검 보고서](validation/run-report.md)와 [CI 결과](https://github.com/sun475300-sudo/swarm-drone-atc/actions)를 참조하세요.
+
+## 2026년 6월 빌드 내역
 
 | 컴포넌트 | 버전 | 빌드 일자 |
 |---|---|---|
@@ -10,7 +18,7 @@
 | 시뮬레이터 (군집 ATC) | `v1.5.0` (200 Phase) | 2026-06-05 |
 | 시뮬레이터 (해양 탐지) | `v1.5.0` (HYPER 11 ATC 포함) | 2026-06-05 |
 | `package.json` | `1.5.0` | 2026-06-05 |
-| Electron | `32.3.3` (v1.5.0 빌드) → `^39.8.5` (package.json, 차기 빌드) | — |
+| Electron | `32.3.3` (v1.5.0 빌드) | — |
 | electron-builder | `25.1.8` | — |
 | Three.js | `r162` | — |
 
@@ -38,7 +46,7 @@
 | v1.1.0 | 2026-06-04 | 30 | HYPER MID — Phase 11-31 |
 | v1.0.0 | 2026-06-04 | 9 | MEGA — Phase 1-9 (코어 ATC) |
 
-전체 변경 사항: [CHANGELOG.md](CHANGELOG.md)
+전체 변경 사항: [CHANGELOG.md](../CHANGELOG.md)
 
 ## 🔄 다음 버전 후보
 
@@ -63,8 +71,8 @@
 
 ## 🔗 관련
 
-- [Quick Start](docs/QUICK_START.md) — 1줄 실행
-- [Release Guide](docs/RELEASE_GUIDE.md) — 데스크탑 빌드 절차
-- [V1.5.0 Release Instructions](docs/V1_5_0_RELEASE_INSTRUCTIONS.md) — 사용자 1줄 명령
-- [CHANGELOG](CHANGELOG.md)
-- [Phase Matrix HTML](docs/phase_matrix.html) — 200 Phase 시각 인덱스
+- [Quick Start](QUICK_START.md) — 1줄 실행
+- [Release Guide](RELEASE_GUIDE.md) — 데스크탑 빌드 절차
+- [V1.5.0 Release Instructions](V1_5_0_RELEASE_INSTRUCTIONS.md) — 사용자 1줄 명령
+- [CHANGELOG](../CHANGELOG.md)
+- [Phase Matrix HTML](phase_matrix.html) — 200 Phase 시각 인덱스

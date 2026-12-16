@@ -141,7 +141,7 @@ SDACS tracks versions across three synchronized sources:
 
 ### 5.1 VERSION.md — Human-Readable Changelog / 사람이 읽을 수 있는 변경 이력
 
-프로젝트 루트의 `VERSION.md`에 릴리스별 변경 사항을 기록합니다.
+저장소의 `docs/VERSION.md`에 릴리스별 변경 사항을 기록합니다.
 
 ```markdown
 # SDACS Version History

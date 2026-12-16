@@ -4,34 +4,21 @@
 
 SDACS (Swarm Drone Airspace Control System) is a research and teaching simulator that began as a capstone in the Department of Drone and Mechanical Engineering at Mokpo National University. Compare proposed bookings and explore the conditions that trigger alerts in simulated flights.
 
-[**Project site**][home] · [**Try the schedule**][signal] · [3D demo][demo] · [Python quick start](#python-quick-start) · [Trial plan (KO)](docs/validation/field-trial.md) · [한국어](README.md)
+[Project site][home] · [File catalogue](docs/repository/README.md) · [Test report (KO)](docs/validation/run-report.md) · [한국어](README.md)
 
-**Repository order** &nbsp; [01 Start](docs/repository/01-start.md) → [02 Simulation](docs/repository/02-simulation.md) → [03 Software](docs/repository/03-software.md) → [04 Data](docs/repository/04-data.md) → [05 Validation](docs/repository/05-validation.md)
+## Get started
 
-[**All ten sections and tracked files**](docs/repository/README.md) · [Moved files](docs/repository/moved.md) · [Website and deployment](docs/README.md) · [Research and reports](docs/repository/07-research.md)
-
-[![CI](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
-[![Desktop Build](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml/badge.svg)][desktop]
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)](pyproject.toml)
-[![v1.5.0](https://img.shields.io/badge/v1.5.0-00796B)][release]
-[![MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
-
-[![SDACS 3D demo with a scenario selector on the left, virtual airspace in the center, aircraft status on the right and an event log below.](docs/images/auto/sim_swarm_3d.png)][demo]
-
-**Start with the [schedule demo][signal].** Select **English**, then try **Original → Delay filming → Film first**. The same two tasks can meet or miss the filming deadline depending on their order.
-
-**Explore a simulated flight.** Open the [3D demo][demo], select **경로 충돌 (100대)** (crossing routes, 100 drones) and click **시작** (Start). Use **일시정지** (Pause) to compare the event log with aircraft status. This demo runs a separate simulation in the browser.
-
-[Linux AppImage][linux] · [Web ZIP][webzip] · [Windows and macOS builds](#desktop-builds) · [Run findings and fixes (KO)](docs/validation/run-report.md)
-
-| Goal | Start here | What to inspect |
+| Step | Open | What to look for |
 |---|---|---|
-| Demonstrate or teach | [Web demo][demo] or [local server](#local-web-demo) | Aircraft movement and the sequence of events |
-| Coordinate schedules | [Reservation example](#reservation-example) | Overlapping bookings and missed deadlines |
-| Test an algorithm | [Python quick start](#python-quick-start) | JSON counts for alerts, collisions and completed flight legs |
-| Build or test the app | [Desktop builds](#desktop-builds) · [Development and testing](#development-and-testing) | Platform packages and regression results |
+| 1 · Schedule | [Traffic light demo][signal] | Try **Original → Delay filming → Film first**. Check the overlap and the filming deadline after each change. |
+| 2 · Simulated flight | [3D demo][demo] | Choose **경로 충돌 (100대)** (crossing routes, 100 drones). Click **시작** (Start), then **일시정지** (Pause) and compare aircraft status with the event log. |
+| 3 · Measurements | [Python quick start](#python-quick-start) | Run 20 and 50 drones with the same seed. Compare departures, alerts, simulated collisions and completed legs. |
+
+The browser and Python run separate simulations. [Booking example](#reservation-example) · [Local web demo](#local-web-demo) · [Desktop builds](#desktop-builds) · [Trial plan (KO)](docs/validation/field-trial.md)
 
 > Booking decisions and simulation metrics cannot establish flight authorization, safety, operational capacity or regulatory compliance. Aircraft integration and field trials require independent validation.
+
+[![SDACS 3D demo with a scenario selector on the left, virtual airspace in the center, aircraft status on the right and an event log below.](docs/images/auto/sim_swarm_3d.png)][demo]
 
 ## Industry use cases
 
@@ -105,16 +92,18 @@ python main.py simulate --duration 60 --drones 20 --seed 42 --output results/run
 python main.py simulate --duration 60 --drones 50 --seed 42 --output results/run50.json
 ```
 
-Compare these four fields in `results/run20.json` and `results/run50.json`. This [example CI run][example-run] at [commit 94985570][commit] used seed 42 and 60 simulated seconds per fleet size, with one run each.
+Compare `results/run20.json` and `results/run50.json`. The [local run report](docs/validation/run-report.md) records one run per size with Python 3.12.10, seed 42 and 60 simulated seconds.
 
 | [JSON field](simulation/analytics.py) | Meaning | 20 drones | 50 drones |
 |---|---|---:|---:|
-| `conflicts_total` | Potential route conflict events | 49 | 229 |
-| `near_miss_count` | Near misses | 0 | 4 |
-| `collision_count` | Simulated collisions | 0 | 0 |
+| `departures` | Takeoffs after approval | 20 | 48 |
+| `conflicts_total` | Potential conflict records | 22 | 136 |
+| `near_miss_count` | Near misses | 0 | 1 |
+| `collision_count` | Simulated collision records | 0 | 2 |
 | `completed_legs` | Completed flight legs | 0 | 0 |
+| `route_efficiency` | Efficiency of completed legs | `null` | `null` |
 
-A single encounter can produce multiple events. Neither run completed a flight leg, so these results cannot establish fleet capacity or deliveries per hour. Extend the duration and vary the seed to compare alerts alongside completed legs.
+Two of the 50 drones remained on the ground through the end of the run. A single encounter can generate several records. Without a completed leg, route efficiency is unmeasured. Compare the [600-second runs with three seeds](docs/validation/run-report.md) to see how results vary.
 
 <details>
 <summary>Run scenarios and benchmarks</summary>
@@ -130,6 +119,8 @@ The [scenario runner](simulation/scenario_runner.py) reads [YAML settings](confi
 </details>
 
 ## Local web demo
+
+On Windows, double-click [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat). To check the optional presentation dashboard, activate the Python environment and run `.\scripts\launch_demo.ps1 -CheckOnly`. This checks the local page without opening a browser and closes the dashboard it started.
 
 From the repository root, run `python scripts/serve.py`. The [local server](scripts/serve.py) opens the browser and prints the URL. It starts at port `8123` and looks for a free port if needed. Press `Ctrl+C` to stop it. Run `python scripts/serve.py --page maritime` for the [maritime simulator][sea].
 
@@ -157,7 +148,7 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 ./SDACS-Simulator-1.5.0-x86_64.AppImage
 ```
 
-For a source build, use Node.js 22 as in [desktop CI](.github/workflows/desktop-build.yml) and run `npm install` at the repository root. Only `frontend/` has a lockfile. Run the [build command](package.json) on the target operating system.
+For a source build, run `npm install` at the repository root with Node.js 22.12 or later. [Desktop CI](.github/workflows/desktop-build.yml) uses Node.js 22.x. [package.json](package.json) pins an exact Electron 45 version. Only `frontend/` has a lockfile. Review the [runtime support policy](docs/standards/ELECTRON_LTS_TRACKING_POLICY.md) and build on the target operating system. Published v1.5.0 binaries are unchanged.
 
 | Platform | Command | Output in `dist-desktop/` |
 |---|---|---|
@@ -168,6 +159,17 @@ For a source build, use Node.js 22 as in [desktop CI](.github/workflows/desktop-
 The default Electron app bundles the browser simulation. For the optional Python backend on Windows, see the `-IncludePython` option in the [PowerShell build script](scripts/build_desktop.ps1).
 
 ## Development and testing
+
+### Where to edit
+
+| Task | Source and entry points |
+|---|---|
+| Run and configure | [CLI](main.py) · [Scheduling examples](examples/) · [Scenarios](config/) |
+| Control and measurement | [Controller](src/airspace_control/) · [Simulation](simulation/) · [Tests](tests/) |
+| Web and desktop | [Website](docs/index.html) · [3D source](swarm_3d_simulator.html) · [App](desktop/) |
+| Deployment and validation | [Deployment guide](deployment/README.md) · [Docker](docker/README.md) · [Test report (KO)](docs/validation/run-report.md) |
+
+[All ten file groups](docs/repository/README.md) · [Moved and removed files](docs/repository/moved.md) · [Website editing](docs/README.md) · [Reports and slides](docs/repository/07-research.md)
 
 The [Python engine](simulation/simulator.py) runs a SimPy simulation and the [analytics module](simulation/analytics.py) aggregates results. The [browser simulator](swarm_3d_simulator.html) runs separately using Three.js. After editing the root HTML file, run `python scripts/build_simulator.py` to refresh the deployment copies.
 
@@ -203,7 +205,7 @@ The five-second threshold is a display rule. It says nothing about a physical ai
 ```sh
 python -m pip install -e ".[dev]"
 python -m pytest -o addopts="-q" tests/test_main_cli.py tests/test_scenario_runner.py tests/test_analytics.py tests/test_ws_bridge.py tests/test_phase76_91.py::TestAirspaceReservation tests/test_reservation_slots.py tests/test_sky_signal.py tests/test_schedule_review.py tests/test_telemetry_schema.py tests/test_repository_navigation.py
-python scripts/build_simulator.py --check
+python scripts/build_simulator.py --sync-only --check
 python scripts/repository_index.py --check
 python scripts/prepare_pages.py
 ```
@@ -217,8 +219,14 @@ These commands run selected tests. See the [CI workflow](.github/workflows/ci.ym
 
 ## Documentation and contributions
 
+[![CI](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
+[![Desktop Build](https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml/badge.svg)][desktop]
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)](pyproject.toml)
+[![v1.5.0](https://img.shields.io/badge/v1.5.0-00796B)][release]
+[![MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
+
 - [Documentation index](docs/INDEX.md) · [Architecture](docs/architecture.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Research](docs/paper/contribution_outline.md)
-- [Industry collaboration](docs/track_f/README.md) · [Field trial checklist](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [Roadmap](ROADMAP.md) · [Versions](VERSION.md)
+- [Industry collaboration](docs/track_f/README.md) · [Field trial checklist](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [Roadmap](ROADMAP.md) · [Versions](docs/VERSION.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Citation](CITATION.cff) · [MIT code license](LICENSE) · [CC BY 4.0 benchmark license](benchmarks/LICENSE)
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=en
@@ -232,5 +240,3 @@ These commands run selected tests. See the [CI workflow](.github/workflows/ci.ym
 [ci]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/ci.yml
 [desktop]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/workflows/desktop-build.yml
 [desktop-run]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/41038538075
-[example-run]: https://github.com/sun475300-sudo/swarm-drone-atc/actions/runs/49646083263/job/152911003779
-[commit]: https://github.com/sun475300-sudo/swarm-drone-atc/commit/9498557099b40a96739a12dde1b7367923009cbf

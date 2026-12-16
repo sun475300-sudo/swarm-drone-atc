@@ -2,15 +2,14 @@
 
 [전체 순서 · All](README.md) · [다음 →](02-simulation.md)
 
-파일 17개 · 4개 경로
+파일 17개 · 5개 경로
 
-## [저장소 루트 / Root](../../) (5)
+## [저장소 루트 / Root](../../) (4)
 
 - [`README.md`](../../README.md)
 - [`README.en.md`](../../README.en.md)
 - [`main.py`](../../main.py)
 - [`RUN_SIMULATOR.bat`](../../RUN_SIMULATOR.bat)
-- [`launch_demo.ps1`](../../launch_demo.ps1)
 
 ## [docs](../../docs) (1)
 
@@ -32,5 +31,9 @@
 - [`kpi_widget.py`](../../examples/plugins/kpi_widget.py)
 - [`README.md`](../../examples/plugins/README.md)
 - [`weather_source.py`](../../examples/plugins/weather_source.py)
+
+## [scripts](../../scripts) (1)
+
+- [`launch_demo.ps1`](../../scripts/launch_demo.ps1)
 
 [전체 순서 · All](README.md) · [다음 →](02-simulation.md)

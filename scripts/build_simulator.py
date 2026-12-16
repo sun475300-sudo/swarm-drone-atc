@@ -1,10 +1,4 @@
-"""Build the standalone SDACS web simulator artifact.
-
-The root ``swarm_3d_simulator.html`` is the canonical simulator source.
-This script mirrors that file into the runtime copies used by GitHub Pages
-and local preview flows, then creates a small static artifact under
-``build/simulator`` for local preview or manual hosting.
-"""
+"""Sync the browser sources to Pages and optionally build a standalone directory."""
 
 from __future__ import annotations
 
@@ -16,34 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "swarm_3d_simulator.html"
 DEFAULT_DIST = ROOT / "build" / "simulator"
-
-SYNC_TARGETS = (
-    ROOT / "visualization" / "swarm_3d_simulator.html",
-    ROOT / "docs" / "swarm_3d_simulator.html",
-    ROOT / "docs" / "simulator.html",
-)
-
-STATIC_FILES = (
-    ROOT / "manifest.webmanifest",
-    ROOT / "sdacs-sw.js",
-)
-
-VENDOR_DIRS = (
-    ROOT / "vendor" / "three",
-)
-
-
-def copy_file(src: Path, dst: Path) -> None:
-    """Copy one file while preserving metadata and creating the parent folder."""
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dst)
-
-
-def write_index(dist: Path) -> None:
-    """Create a minimal static index that forwards to the main simulator."""
-    index = dist / "index.html"
-    index.write_text(
-        """<!doctype html>
+INDEX = """<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
@@ -54,109 +21,78 @@ def write_index(dist: Path) -> None:
   <a href="simulator.html">Open SDACS Simulator</a>
 </body>
 </html>
-""",
-        encoding="utf-8",
-    )
+"""
 
 
-def validate_source() -> None:
-    """Fail early when the canonical simulator file is missing or incomplete."""
-    if not SOURCE.exists():
-        raise FileNotFoundError(f"missing canonical simulator: {SOURCE}")
+def source_map() -> dict[str, Path]:
+    """The same browser entry points and local dependencies ship in both outputs."""
+    paths = {
+        "simulator.html": SOURCE,
+        SOURCE.name: SOURCE,
+        "maritime_detection_simulator.html": ROOT / "maritime_detection_simulator.html",
+        "manifest.webmanifest": ROOT / "manifest.webmanifest",
+        "sdacs-sw.js": ROOT / "sdacs-sw.js",
+        "vendor/three/three.module.js": ROOT / "vendor/three/three.module.js",
+        "vendor/three/addons/controls/OrbitControls.js": ROOT / "vendor/three/addons/controls/OrbitControls.js",
+    }
+    for src in paths.values():
+        if not src.is_file():
+            raise FileNotFoundError(f"missing simulator source: {src}")
     text = SOURCE.read_text(encoding="utf-8")
-    required = ('<script type="importmap">', "vendor/three/three.module.js", "window._sdacs")
-    missing = [token for token in required if token not in text]
-    if missing:
-        raise RuntimeError(f"canonical simulator failed sanity check: missing {', '.join(missing)}")
+    for token in ('<script type="importmap">', "vendor/three/three.module.js", "window._sdacs"):
+        if token not in text:
+            raise RuntimeError(f"canonical simulator failed sanity check: missing {token}")
+    return paths
 
 
-def sync_runtime_copies() -> list[Path]:
-    """Mirror the canonical simulator into all runtime entry points."""
-    copied: list[Path] = []
-    for target in SYNC_TARGETS:
-        copy_file(SOURCE, target)
-        copied.append(target)
-    for source in STATIC_FILES:
-        target = ROOT / "docs" / source.name
-        copy_file(source, target)
-        copied.append(target)
-    return copied
+def display(path: Path) -> str:
+    return str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
 
 
-def build_artifact(dist: Path) -> list[Path]:
-    """Create a static simulator-only artifact with local vendor dependencies."""
-    dist.mkdir(parents=True, exist_ok=True)
+def sync(folder: Path, sources: dict[str, Path], *, check: bool, standalone: bool) -> None:
+    """A check must never generate files or replace a stale publication."""
+    mismatches = []
+    for name, src in sources.items():
+        dst = folder / name
+        if check:
+            if not dst.is_file() or not filecmp.cmp(src, dst, shallow=False):
+                mismatches.append(dst)
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
 
-    copied: list[Path] = []
-    for name in ("simulator.html", "swarm_3d_simulator.html"):
-        target = dist / name
-        copy_file(SOURCE, target)
-        copied.append(target)
-
-    for src in STATIC_FILES:
-        if src.exists():
-            target = dist / src.name
-            copy_file(src, target)
-            copied.append(target)
-
-    for src in VENDOR_DIRS:
-        if src.exists():
-            target = dist / "vendor" / src.name
-            shutil.copytree(src, target, dirs_exist_ok=True)
-            copied.append(target)
-
-    write_index(dist)
-    copied.append(dist / "index.html")
-    return copied
-
-
-def check_outputs(dist: Path, include_artifact: bool) -> None:
-    """Verify that generated files are present and synced with the canonical source."""
-    validate_source()
-
-    mismatches = [p for p in SYNC_TARGETS if not p.exists() or not filecmp.cmp(SOURCE, p, shallow=False)]
-    destinations = [ROOT / "docs", dist] if include_artifact else [ROOT / "docs"]
-    for folder in destinations:
-        for source in STATIC_FILES:
-            target = folder / source.name
-            if not target.is_file() or not filecmp.cmp(source, target, shallow=False):
-                mismatches.append(target)
-    if include_artifact:
-        mismatches.extend(
-            p for p in (dist / "simulator.html", dist / "swarm_3d_simulator.html")
-            if not p.exists() or not filecmp.cmp(SOURCE, p, shallow=False)
-        )
-        required = [dist / "index.html", dist / "vendor" / "three" / "three.module.js"]
-        mismatches.extend(p for p in required if not p.exists())
-
+    if standalone:
+        index = folder / "index.html"
+        if check:
+            if not index.is_file() or index.read_text(encoding="utf-8") != INDEX:
+                mismatches.append(index)
+        else:
+            index.write_text(INDEX, encoding="utf-8", newline="\n")
     if mismatches:
-        details = "\n".join(f"  - {p.relative_to(ROOT)}" for p in mismatches)
+        details = "\n".join(f"  - {display(path)}" for path in mismatches)
         raise RuntimeError(f"simulator build outputs are stale or missing:\n{details}")
+    print(f"{'Verified' if check else 'Synced'} {display(folder)}")
 
 
 def main() -> int:
-    """Command-line entry point."""
-    parser = argparse.ArgumentParser(description="Build/sync the SDACS web simulator.")
-    parser.add_argument("--dist", type=Path, default=DEFAULT_DIST, help="artifact output directory")
-    parser.add_argument("--sync-only", action="store_true", help="only sync runtime copies, skip build/simulator")
-    parser.add_argument("--check", action="store_true", help="verify outputs without writing files")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, help="standalone directory (default: build/simulator)")
+    parser.add_argument("--sync-only", action="store_true", help="only process tracked Pages files")
+    parser.add_argument("--check", action="store_true", help="compare without writing files")
     args = parser.parse_args()
 
-    dist = args.dist if args.dist.is_absolute() else ROOT / args.dist
-
-    if args.check:
-        check_outputs(dist, include_artifact=not args.sync_only)
-        print("Simulator build outputs are current.")
-        return 0
-
-    validate_source()
-    copied = sync_runtime_copies()
+    docs = ROOT / "docs"
+    dist = (ROOT / (args.dist or DEFAULT_DIST)).resolve()
+    if not args.sync_only and dist in {ROOT.resolve(), docs.resolve()}:
+        parser.error("--dist must not overwrite source files or the Pages home page")
+    sources = source_map()
+    sync(docs, sources, check=args.check, standalone=False)
+    # Fresh checkouts have no generated build. An explicit --dist is always required to exist on check.
     if not args.sync_only:
-        copied.extend(build_artifact(dist))
-
-    print("Simulator build complete:")
-    for path in copied:
-        print(f"  - {path.relative_to(ROOT)}")
+        if args.check and args.dist is None and not dist.exists():
+            print("No standalone build yet. Run scripts/build_simulator.py to generate it.")
+        else:
+            sync(dist, sources, check=args.check, standalone=True)
     return 0
 
 

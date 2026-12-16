@@ -13,7 +13,7 @@
 | **시뮬 코어 (Python)** | `simulation/swarm_simulator.py`·`simulation/drone_agent.py` | SimPy 엔진. 회귀 4,180건 기반 |
 | **공역 관제 (Python)** | `src/airspace_control/controller/` | 1Hz 충돌 감지/해결 |
 | **메트릭스 (Python)** | `src/analytics/metrics.py` | NMR·MSD·PE 8종 공식 정의 |
-| **웹 시뮬 (단일 HTML)** | `swarm_3d_simulator.html` | 데모·교육 핵심. 4 사본 md5 일치 강제 |
+| **웹 시뮬 (단일 HTML)** | `swarm_3d_simulator.html` | 데모·교육 핵심. Pages 파일 일치 강제 |
 | **해양 시뮬 (단일 HTML)** | `maritime_detection_simulator.html` | 별도 도메인 |
 | **CLI 진입점** | `main.py` | 사용자 1줄 명령 |
 | **설정** | `config/default_simulation.yaml`·`config/scenario_params/*.yaml` | 9 시나리오 |
@@ -30,8 +30,8 @@ python -m pytest tests/ --ignore=tests/e2e -q --no-cov
 python -c "import re; s=open('swarm_3d_simulator.html').read(); m=re.search(r'<script type=\"module\">(.*?)</script>', s, re.DOTALL); open('/tmp/x.mjs','w').write(m.group(1))"
 node --check /tmp/x.mjs
 
-# 3) 4 사본 md5 일치 (1초)
-md5sum swarm_3d_simulator.html visualization/swarm_3d_simulator.html docs/simulator.html docs/swarm_3d_simulator.html | awk '{print $1}' | sort -u | wc -l  # == 1
+# 3) Pages 파일 일치 (1초)
+python scripts/build_simulator.py --check --sync-only
 
 # 4) API 문서 정합성 (1분, Chromium 필요)
 python scripts/extract_sdacs_api.py --check
@@ -57,7 +57,7 @@ python scripts/extract_sdacs_api.py --check
 
 ### 변경 발생 시
 - [ ] 작업 브랜치 생성 (`feat/<topic>`)
-- [ ] 시뮬 코드 변경 시 **반드시 4 사본 동시 갱신** (sync script 또는 수동 cp)
+- [ ] 시뮬 코드 변경 시 **반드시 Pages 파일 갱신** (build_simulator.py --sync-only)
 - [ ] `extract_sdacs_api.py` 재생성 + `--check` GREEN
 - [ ] PR + CI green 확인 후 main 머지
 
@@ -77,7 +77,7 @@ python scripts/extract_sdacs_api.py --check
 |---|---|
 | CI 빨강 + 회귀 GREEN | 일시적 인프라 문제일 가능성. 24h 대기 후 재실행 |
 | CI 빨강 + 회귀 빨강 | 즉시 직전 GREEN 커밋으로 revert 검토. 원인 디버깅은 사후 |
-| 4 사본 md5 불일치 | 누가 한쪽만 편집함. `cp swarm_3d_simulator.html visualization/... docs/...` 로 정렬 |
+| Pages 파일 불일치 | 누가 한쪽만 편집함. `python scripts/build_simulator.py --sync-only` 로 정렬 |
 | 외부 의존 패키지 폐기 | `pyproject.toml` pinning → 대안 검토 → 점진 교체 |
 
 ## 6. 인수인계 체크리스트 (졸업 시)

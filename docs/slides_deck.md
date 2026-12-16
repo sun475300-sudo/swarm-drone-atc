@@ -343,8 +343,8 @@ Swarm Drone Airspace Control System
 |------|------|
 | 공식 허브 | `docs/go.html` |
 | 3D 시뮬레이터 v2 | `docs/swarm_3d_simulator_v2.html` |
-| 검증 보고서 | `docs/verification_report.md` |
-| Q&A 응답 카드 | `docs/qa_response_card.md` |
+| 검증 보고서 | `docs/archive/verification_report.md` |
+| Q&A 응답 카드 | `docs/presentation/qa_response_card.md` |
 | 오프라인 백업 | `docs/offline_demo_backup.html` |
 | GitHub | github.com/sun475300-sudo/swarm-drone-atc |
 
@@ -418,7 +418,7 @@ Swarm Drone Airspace Control System
 
 <br>
 
-> 검증 결과는 `docs/verification_report.md`에 모두 공개
+> 검증 결과는 `docs/archive/verification_report.md`에 모두 공개
 ```
 
 ---

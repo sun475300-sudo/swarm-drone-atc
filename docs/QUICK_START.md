@@ -1,6 +1,10 @@
-# ⚡ SDACS Quick Start — 1줄 실행
+# SDACS 빠른 시작
 
-*MEGA + HYPER + STELLAR + ULTIMATE + POST-UNIVERSE = 200 Phase 통합 (v1.5.0)*
+1. [하늘의 신호등](https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html)에서 원안, 촬영 연기, 촬영 먼저를 비교합니다.
+2. [3D 시뮬레이터](https://sun475300-sudo.github.io/swarm-drone-atc/simulator.html)에서 시나리오를 선택하고 시작과 일시정지를 눌러 상태를 대조합니다.
+3. [Python 실행과 읽기 전용 브리지](../README.md#개발과-검증), [실증 자료](validation/README.md), [전체 파일 순서](repository/README.md)를 확인합니다.
+
+아래는 v1.5.0의 기존 3D 데모와 실행 방법입니다.
 
 ## 목차 (Contents)
 

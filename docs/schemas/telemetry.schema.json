@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://sun475300-sudo.github.io/swarm-drone-atc/schemas/telemetry.schema.json",
   "title": "SDACS Telemetry Snapshot",
-  "description": "ws_bridge.py 2Hz WebSocket 스냅샷 표준 스키마 (ODYSSEY Phase 466). 외부 소비자(웹 시뮬 LIVE 모드, Grafana, 연합 인스턴스)가 이 계약에 의존한다.",
+  "description": "ws_bridge.py 모의 시간 0.5초 간격의 WebSocket 스냅샷 표준 스키마 (ODYSSEY Phase 466). 외부 소비자(웹 시뮬 LIVE 모드, Grafana, 연합 인스턴스)가 이 계약에 의존한다.",
   "type": "object",
   "required": ["t", "drones", "stats", "backend"],
   "properties": {

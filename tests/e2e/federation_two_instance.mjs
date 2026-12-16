@@ -189,6 +189,8 @@ async function main() {
       pageA.waitForFunction(
         () => window._sdacs?.wsConnected
           && window._sdacs?.federationPeerConnected
+          && window._sdacs.liveMode && window._sdacs.wsFrames > 0
+          && window._sdacs.droneCount === 4
           && window._sdacs?.federationGhostCount === 6,
         null,
         { timeout: PAGE_TIMEOUT_MS },
@@ -196,12 +198,18 @@ async function main() {
       pageB.waitForFunction(
         () => window._sdacs?.wsConnected
           && window._sdacs?.federationPeerConnected
+          && window._sdacs.liveMode && window._sdacs.wsFrames > 0
+          && window._sdacs.droneCount === 6
           && window._sdacs?.federationGhostCount === 4,
         null,
         { timeout: PAGE_TIMEOUT_MS },
       ),
     ]);
 
+    for (const page of [pageA, pageB]) {
+      assert.equal(await page.evaluate(() => window._sdacs.selectDrone('DR000')), 'DR000');
+      assert.equal(await page.evaluate(() => window._sdacs.simRunning), false);
+    }
     const infoA = await pageA.evaluate(() => window._sdacs.federationInfo);
     const infoB = await pageB.evaluate(() => window._sdacs.federationInfo);
     const ghostsA = await pageA.evaluate(() => window._sdacs.federationGhosts);

@@ -32,6 +32,7 @@ python main.py simulate --duration 30 --seed 42 --drones 20
    pytest tests/ -v --tb=short --cov=src --cov=simulation
    mypy src/
    ```
+   파일을 추가·이동·삭제한 경우 해당 경로를 먼저 스테이징하고 `python scripts/repository_index.py`를 실행합니다. 갱신된 `docs/repository/`도 스테이징한 뒤 `python scripts/repository_index.py --check`로 [전체 파일 목록](docs/repository/README.md)을 검증합니다.
 5. **PR**
    - Draft 로 시작, CI 통과 후 ready-for-review.
    - 본문에 무엇을/왜 + 검증 방법.
@@ -91,13 +92,13 @@ except (ImportError, OSError):
     _TORCH_AVAILABLE = False
 ```
 
-CPU NumPy 백엔드로 graceful fallback 가능해야 함. 이유: `docs/REGRESSION_NOTES_2026-04-26.md`.
+CPU NumPy 백엔드로 graceful fallback 가능해야 함. [회귀 기록](docs/archive/REGRESSION_NOTES_2026-04-26.md) 참고.
 
 ## 보안 / 비공개 정보
 
 - secrets / API key / .env 절대 커밋 금지.
 - 문제 신고: `SECURITY.md` 참조 (sun475300@gmail.com).
-- 알려진 한계 / 감사 결과: `docs/AUDIT_2026-04-20.md`.
+- 알려진 한계와 [감사 결과](docs/archive/AUDIT_2026-04-20.md)를 확인합니다.
 
 ## Phase 통합
 

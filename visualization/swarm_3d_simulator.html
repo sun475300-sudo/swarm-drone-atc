@@ -1460,17 +1460,17 @@
             </div>
             <div class="stat-box stat-secondary" style="border-color:rgba(0,229,255,0.4);">
                 <div class="stat-label" data-i18n="atc">관제 드론</div>
-                <div class="stat-value" style="color:#00e5ff;">13</div>
+                <div class="stat-value" id="stat-atc" style="color:#00e5ff;">—</div>
             </div>
             <div class="stat-box stat-secondary">
                 <div class="stat-label" data-i18n="wind">풍속</div>
                 <div class="stat-value" id="stat-wind" style="color:#60a5fa;">0.0</div>
             </div>
             <div class="stat-box stat-secondary" style="border-color:rgba(0,255,136,0.4);background:rgba(0,255,136,0.08);">
-                <div class="stat-label" data-i18n="gpu">GPU</div>
-                <div class="stat-value" style="color:#00ff88;font-size:11px;">RTX 5070 Ti</div>
+                <div class="stat-label">Renderer</div>
+                <div class="stat-value" style="color:#00ff88;font-size:11px;">WebGL</div>
             </div>
-            <div id="ws-status" class="hud-status-badge hud-status-demo" title="WebSocket 상태 (LIVE = ws_bridge 연결 / DEMO = 내장 시뮬)">● DEMO</div>
+            <div id="ws-status" class="hud-status-badge hud-status-demo" role="status" title="브라우저 자체 시뮬레이션">● DEMO</div>
             <div id="federation-status" class="hud-status-badge hud-status-fed" title="인접 SDACS 인스턴스 연합 상태" style="display:none;">FED OFF</div>
             <button id="lang-btn" class="hud-lang-btn" title="Language / 언어">KO</button>
         </div>
@@ -1490,6 +1490,7 @@
                 <div class="panel-header-dot"></div>
                 시뮬레이션 제어
             </div>
+            <p id="bridge-info" hidden style="margin:0 0 10px;font-size:12px;line-height:1.6;color:var(--text);"></p>
             <div style="margin-bottom:8px;">
                 <label class="ctrl-label" style="display:flex;justify-content:space-between;align-items:center;">
                     <span>시나리오 선택</span>
@@ -1827,7 +1828,7 @@
             <div style="border-top:1px solid rgba(0,229,255,0.1);margin:6px 0;"></div>
             <div class="legend-item">
                 <div class="legend-dot" style="background:#00e5ff;width:10px;height:10px;box-shadow:0 0 6px #00e5ff;">
-                </div><span class="legend-text" style="color:#00e5ff;font-weight:600;">ATC 관제 드론 (9대)</span>
+                </div><span class="legend-text" style="color:#00e5ff;font-weight:600;">ATC 관제 드론 (<span id="legend-atc">—</span>대)</span>
             </div>
             <div style="border-top:1px solid rgba(255,255,255,0.05);margin:6px 0;"></div>
             <span class="legend-text" style="color:#8899aa;font-size:8px;letter-spacing:1px;">직군별 드론 (20종)</span>
@@ -2196,6 +2197,9 @@
         };
 
         // ===== State =====
+        const _simParams = new URLSearchParams(window.location.search);
+        const _bridgeRequested = _simParams.get('live') === '1';
+        const bridgeRole = { id: 'simulation', label: 'Python 시뮬레이션', color: 0x22d3ee, icon: '◇' };
         let simRunning = false;  // 시작 버튼 클릭 시 true
         let simSpeed = 1.0;
         let simTime = 0;
@@ -2800,6 +2804,7 @@
         const _dynNfzList = []; // {x, z, r, expireAt}
 
         function injectFault(droneId, type, opts) {
+            if (_bridgeRequested) return null;
             const d = (typeof droneId === 'string') ? drones.find(x => x.id === droneId) : (typeof droneId === 'number' ? drones[droneId] : droneId);
             if (!d) return null;
             opts = opts || {};
@@ -2841,6 +2846,7 @@
         }
 
         function injectRogue() {
+            if (_bridgeRequested) return null;
             // 임의 위치에 ROGUE 드론 생성 (NFZ 횡단 시도)
             const pads = LANDING_PADS;
             const start = pads[Math.floor(Math.random() * pads.length)];
@@ -6040,6 +6046,13 @@
             atcDrones.push({ grp, body, dish, glow, radar, radarEdge, ...atc });
         });
 
+        // These markers belong to the local scene, not the Python fleet.
+        atcDroneGroup.visible = !_bridgeRequested;
+        document.getElementById('stat-atc').textContent = _bridgeRequested ? '—' : atcDrones.length;
+        const atcLegendCount = document.getElementById('legend-atc');
+        atcLegendCount.textContent = atcDrones.length;
+        if (_bridgeRequested) atcLegendCount.closest('.legend-item').style.display = 'none';
+
         // ===== Boundary markers =====
         const boundaryGeo = new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(-W, 0, -W), new THREE.Vector3(W, 0, -W),
@@ -6154,7 +6167,7 @@
             const group = new THREE.Group();
             const color = new THREE.Color(PHASES.GROUNDED.color);
             const destPad = randomPad();
-            const role = DRONE_ROLES[id % DRONE_ROLES.length];
+            const role = _bridgeRequested ? bridgeRole : DRONE_ROLES[id % DRONE_ROLES.length];
             const isUAM = role.id === 'uam_taxi' || role.id === 'uam_shuttle';
             // 고도 레이어 할당: ID 기반 분산 (충돌 방지)
             const layerIdx = id % ALTITUDE_LAYERS.length;
@@ -6259,7 +6272,7 @@
             return drone;
         }
 
-        function initDrones(scenario) {
+        function initDrones(scenario, bridgeIds = []) {
             // 선택/호버 해제 (제거될 드론 dangling 참조 방지)
             if (typeof deselectDrone === 'function') deselectDrone();
             if (typeof setHover === 'function') setHover(null);
@@ -6305,7 +6318,7 @@
 
             const cfg = SCENARIOS[scenario] || SCENARIOS.default;
             windEnabled = cfg.wind;
-            const count = cfg.count;
+            const count = _bridgeRequested ? bridgeIds.length : cfg.count;
             _lightweight = count > 100;
             // 대규모(≥500): InstancedMesh 경로 활성 (per-group 메시 생략)
             megaMode = count >= MEGA_THRESHOLD;
@@ -6594,6 +6607,12 @@
             for (let i = 0; i < count; i++) {
                 const pad = LANDING_PADS[i % LANDING_PADS.length];
                 const d = createDrone(i + 1, pad);
+                if (_bridgeRequested) {
+                    d.id = bridgeIds[i];
+                    d.startPad = d.goalPad = null;
+                    drones.push(d);
+                    continue;
+                }
 
                 // 시나리오별 특화
                 switch (scenario) {
@@ -7469,7 +7488,11 @@
                 if (Number.isFinite(stepDistance)) d.distanceTraveled += stepDistance;
             }
 
-            // Update 3D position
+            syncDroneVisual(d);
+        }
+
+        function syncDroneVisual(d) {
+            const isFlying = d.phase !== 'GROUNDED' && d.phase !== 'FAILED';
             d.group.position.set(d.wx * SCALE, d.wy * SCALE * 3, d.wz * SCALE);
             // 기수 방향 회전
             if (isFlying) d.group.rotation.y = -d.heading * Math.PI / 180;
@@ -7803,14 +7826,14 @@
                     roleLegend: document.getElementById('role-legend'),
                 };
             }
-            const airborne = drones.filter(d => d.phase !== 'GROUNDED');
+            const airborne = drones.filter(d => d.phase !== 'GROUNDED' && d.phase !== 'FAILED');
             _hudEls.active.textContent = airborne.length;
             _hudEls.conflicts.textContent = stats.conflicts;
             _hudEls.near.textContent = stats.nearMisses;
             _hudEls.collisions.textContent = stats.collisions;
             _hudEls.advisories.textContent = stats.advisories;
             const avgBat = drones.length ? (drones.reduce((s, d) => s + d.battery, 0) / drones.length) : 0;
-            _hudEls.battery.textContent = Math.round(avgBat) + '%';
+            _hudEls.battery.textContent = drones.length ? Math.round(avgBat) + '%' : '—';
             // 풍속 표시 (마이크로버스트·결빙 상태 포함)
             const windSpd = Math.sqrt(weather.baseWind.x ** 2 + weather.baseWind.z ** 2) + weather.gustIntensity;
             const windEl = _hudEls.wind;
@@ -7830,12 +7853,13 @@
             const roleEl = _hudEls.roleStats;
             if (roleEl) {
                 const counts = {};
-                DRONE_ROLES.forEach(r => counts[r.id] = { total: 0, flying: 0, role: r });
+                const roles = _bridgeRequested ? [bridgeRole] : DRONE_ROLES;
+                roles.forEach(r => counts[r.id] = { total: 0, flying: 0, role: r });
                 drones.forEach(d => {
                     counts[d.role.id].total++;
                     if (d.phase !== 'GROUNDED' && d.phase !== 'FAILED') counts[d.role.id].flying++;
                 });
-                roleEl.innerHTML = DRONE_ROLES.filter(r => counts[r.id].total > 0).map(r => {
+                roleEl.innerHTML = roles.filter(r => counts[r.id].total > 0).map(r => {
                     const c = counts[r.id];
                     const hex = '#' + r.color.toString(16).padStart(6, '0');
                     return `<div style="padding:1px 6px;border:1px solid ${hex}30;border-radius:3px;background:${hex}10;display:flex;align-items:center;gap:3px;line-height:1;" title="${r.label}">
@@ -7848,7 +7872,7 @@
                 const legendEl = _hudEls.roleLegend;
                 if (legendEl && !legendEl.dataset.init) {
                     legendEl.dataset.init = '1';
-                    legendEl.innerHTML = DRONE_ROLES.map(r => {
+                    legendEl.innerHTML = roles.map(r => {
                         const hex = '#' + r.color.toString(16).padStart(6, '0');
                         return `<div style="display:flex;align-items:center;gap:3px;padding:1px 4px;">
           <span style="width:6px;height:6px;border-radius:50%;background:${hex};display:inline-block;"></span>
@@ -7877,14 +7901,35 @@
             ).join('');
         }
 
+        const FLEET_LIMIT = 30;
+        const FLEET_RANK = new Map(
+            ['EVADING', 'FAILED', 'HOLDING', 'RTL', 'LANDING', 'TAKEOFF', 'ENROUTE', 'GROUNDED']
+                .map((phase, index) => [phase, index])
+        );
+        function fleetPreview(fleet) {
+            // Stable within each phase. Only 30 entries per phase can reach the visible list.
+            const buckets = Array.from({ length: FLEET_RANK.size + 1 }, () => []);
+            for (const drone of fleet) {
+                const rank = FLEET_RANK.get(drone.phase) ?? FLEET_RANK.size;
+                const bucket = buckets[rank];
+                if (bucket.length < FLEET_LIMIT) bucket.push(drone);
+                if (rank === 0 && bucket.length === FLEET_LIMIT) return bucket;
+            }
+            const shown = [];
+            for (const bucket of buckets) {
+                for (const drone of bucket) {
+                    shown.push(drone);
+                    if (shown.length === FLEET_LIMIT) return shown;
+                }
+            }
+            return shown;
+        }
+
         function updateFleetList() {
             const list = document.getElementById('fleet-list');
-            // Show first 30 sorted by phase priority
-            const phasePriority = { EVADING: 0, FAILED: 1, HOLDING: 2, RTL: 3, LANDING: 4, TAKEOFF: 5, ENROUTE: 6, GROUNDED: 7 };
-            const sorted = [...drones].sort((a, b) => (phasePriority[a.phase] || 9) - (phasePriority[b.phase] || 9));
-            const shown = sorted.slice(0, 30);
+            const shown = fleetPreview(drones);
 
-            list.innerHTML = shown.map(d => {
+            const cards = shown.map(d => {
                 const ph = PHASES[d.phase] || PHASES.GROUNDED;
                 const color = '#' + ph.color.toString(16).padStart(6, '0');
                 const selClass = (selectedDrone && selectedDrone.id === d.id) ? 'selected' : '';
@@ -7914,10 +7959,9 @@
         </div>
       </div>`;
             }).join('');
-            if (drones.length > 30) {
-                list.innerHTML += `<div style="text-align:center;padding:6px;font-size:9px;color:#4a6785;font-family:'JetBrains Mono',monospace;">
-      ... 외 ${drones.length - 30}대</div>`;
-            }
+            const more = drones.length > shown.length ? `<div style="text-align:center;padding:6px;font-size:9px;color:#4a6785;font-family:'JetBrains Mono',monospace;">
+      ... 외 ${drones.length - shown.length}대</div>` : '';
+            list.innerHTML = cards + more;
         }
 
         // ===== Drone Selection & Detail =====
@@ -8255,9 +8299,21 @@
                 <div class="md-row"><span class="md-k">단계 분포</span><span class="md-v" style="font-size:10px;">${phaseStr}</span></div>`;
         }
 
+        // The bridge does not supply a destination, job, ETA or pilot controls.
+        function renderBridgeDetails(element, d, prefix) {
+            const row = (key, value) => `<div class="${prefix}-row"><span class="k">${key}</span><span class="v">${value}</span></div>`;
+            element.innerHTML = `<div class="${prefix}-title">${d.id} · ${snapshotIsFresh() ? 'SIM LIVE' : '마지막 수신'}</div>`
+                + row('모의 시각', simTime.toFixed(1) + ' s')
+                + row('상태', PHASES[d.phase].label)
+                + row('고도', d.wy.toFixed(1) + ' m')
+                + row('수평 속도', d.speed.toFixed(1) + ' m/s')
+                + row('배터리', d.battery.toFixed(1) + '%');
+        }
+
         function renderDroneDetail() {
             const d = selectedDrone;
             if (!d) return;
+            if (_bridgeRequested) return renderBridgeDetails(document.getElementById('detail-body'), d, 'detail');
             const ph = PHASES[d.phase] || PHASES.GROUNDED;
             const phColor = '#' + ph.color.toString(16).padStart(6, '0');
             const batColor = d.battery < 20 ? '#ef4444' : d.battery < 50 ? '#f59e0b' : '#10b981';
@@ -8509,6 +8565,7 @@
 
         // ATC 명령 적용 (외부 호출 가능: 글로벌 atcCommand)
         window.atcCommand = function (didOrDrone, cmd, params, source) {
+            if (_bridgeRequested) return null;
             let d = didOrDrone;
             if (typeof didOrDrone === 'string') d = drones.find(x => x.id === didOrDrone);
             else if (typeof didOrDrone === 'number') d = drones[didOrDrone];
@@ -8697,6 +8754,7 @@
         const _proj = new THREE.Vector3();
 
         function renderTooltip(d) {
+            if (_bridgeRequested) return renderBridgeDetails(_tt, d, 'tt');
             const ph = PHASES[d.phase] || PHASES.GROUNDED;
             const phColor = '#' + ph.color.toString(16).padStart(6, '0');
             const batColor = d.battery < 20 ? '#ef4444' : d.battery < 50 ? '#f59e0b' : '#10b981';
@@ -9920,6 +9978,7 @@ ul{list-style:none;padding:0;font-size:12px;max-height:340px;overflow:auto}li{pa
         }
 
         function goLive() {
+            if (_bridgeRequested) return;
             replayMode = false; replayPlaying = false;
             document.getElementById('replay-play').textContent = '▶';
             document.getElementById('replay-live').classList.add('active');
@@ -10333,6 +10392,7 @@ ul{list-style:none;padding:0;font-size:12px;max-height:340px;overflow:auto}li{pa
             logEvent('info', `시뮬레이션 초기화 (${SCENARIOS[sc].label} ${SCENARIOS[sc].count}대)`);
         });
         document.getElementById('scenario-select').addEventListener('change', (e) => {
+            if (_bridgeRequested) return;
             initDrones(e.target.value);
             eventLog.length = 0;
             const cfg = SCENARIOS[e.target.value];
@@ -11176,53 +11236,109 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             _workerForces = null; _workerEvents = null;
         }
 
-        // ===== WebSocket 실시간 연동 (P733 LIVE 모드) =====
+        // Each ws_bridge packet is one complete Python simulation snapshot.
+        // Socket availability and fresh, usable simulation data are different states.
         let _wsConnected = false;
-        let _wsData = null;
+        let _wsClosed = false;
         let _wsFrames = 0;
-        // ws_bridge.py의 FlightPhase enum → HTML 시뮬레이터 phase 매핑
-        const _WS_PHASE_MAP = { GROUNDED:'GROUNDED', TAKEOFF:'TAKEOFF', CRUISE:'ENROUTE', ENROUTE:'ENROUTE', HOLD:'HOLDING', HOLDING:'HOLDING', LANDING:'LANDING', LAND:'LANDING', EVADE:'EVADING', EVADING:'EVADING', RTL:'RTL', RETURN:'RTL', FAIL:'FAILED', FAILED:'FAILED' };
+        let _lastSnapshotTime = -1;
+        let _lastReceipt = -Infinity;
+        const STALE_AFTER_MS = 5000; // Browser wall clock, not simulation time.
+        const _WS_PHASE_MAP = {
+            ...Object.fromEntries(Object.keys(PHASES).map(key => [key, key])),
+            CRUISE: 'ENROUTE', HOLD: 'HOLDING', LAND: 'LANDING',
+            EVADE: 'EVADING', RETURN: 'RTL', FAIL: 'FAILED',
+        };
+        const _wsLabels = {
+            demo: ['DEMO', '브라우저 자체 시뮬레이션'],
+            waiting: ['WAIT', 'Python 시뮬레이션의 첫 유효 데이터 대기 중'],
+            live: ['SIM LIVE', 'Python 시뮬레이션 수신 중 · 읽기 전용'],
+            stale: ['STALE', '5초 이상 갱신되지 않아 마지막 수신 상태를 표시합니다.'],
+            offline: ['OFFLINE', 'Python 연결 끊김 · 마지막 수신 상태입니다. 다시 연결하려면 새로고침하세요.'],
+        };
+
+        function snapshotIsFresh() {
+            return _wsConnected && performance.now() - _lastReceipt < STALE_AFTER_MS;
+        }
+
         function _updateWsStatus() {
             const el = document.getElementById('ws-status');
-            if (!el) return;
-            if (_wsConnected) {
-                el.textContent = '● LIVE';
-                el.style.color = '#10b981';
-                el.style.background = 'rgba(16,185,129,0.15)';
-                el.style.borderColor = 'rgba(16,185,129,0.5)';
-            } else {
-                el.textContent = '● DEMO';
-                el.style.color = '#f59e0b';
-                el.style.background = 'rgba(245,158,11,0.12)';
-                el.style.borderColor = 'rgba(245,158,11,0.4)';
-            }
+            const state = !_bridgeRequested ? 'demo' : _wsClosed ? 'offline'
+                : !_wsFrames ? 'waiting' : snapshotIsFresh() ? 'live' : 'stale';
+            if (el.dataset.state === state) return;
+            el.dataset.state = state;
+            el.textContent = '● ' + _wsLabels[state][0];
+            el.title = _wsLabels[state][1];
+            el.classList.toggle('hud-status-live', state === 'live');
+            el.classList.toggle('hud-status-demo', state !== 'live');
+            const note = document.getElementById('bridge-info');
+            note.hidden = !_bridgeRequested;
+            note.textContent = el.title;
         }
-        function connectWebSocket(url = 'ws://localhost:8765') {
+
+        function parseSnapshot(data) {
+            let packet;
+            try { packet = JSON.parse(data); } catch { return null; }
+            if (!Number.isFinite(packet?.t) || packet.t < 0 || !Array.isArray(packet.drones)
+                || typeof packet.backend !== 'string' || !packet.backend.trim()
+                || !packet.drones.length || packet.drones.length > MAX_INST) return null;
+            const vector = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+            const byId = new Map();
+            for (const item of packet.drones) {
+                if (!item || typeof item.id !== 'string' || !/^DR-?\d{3,5}$/.test(item.id)
+                    || byId.has(item.id) || !vector(item.pos) || !vector(item.vel)
+                    || !Number.isFinite(item.battery) || item.battery < 0 || item.battery > 100
+                    || typeof item.phase !== 'string' || !Object.hasOwn(_WS_PHASE_MAP, item.phase)) return null;
+                byId.set(item.id, item);
+            }
+            const counts = packet.stats;
+            if (!counts || !['conflicts', 'near_misses', 'collisions', 'advisories']
+                .every(k => Number.isSafeInteger(counts[k]) && counts[k] >= 0)) return null;
+            return { t: packet.t, byId, counts };
+        }
+
+        function applySnapshot({ t, byId, counts }) {
+            if (t <= _lastSnapshotTime) return;
+            // Keep object identity and selection if only the wire order changed.
+            if (drones.length !== byId.size || drones.some(d => !byId.has(d.id))) {
+                multiSel.clear();
+                updateMultiPanel();
+                initDrones('default', Array.from(byId.keys()));
+            }
+            for (const d of drones) {
+                const item = byId.get(d.id);
+                // Python uses [east, north, altitude]. Three.js uses Y for altitude.
+                [d.wx, d.wz, d.wy] = item.pos;
+                [d.vx, d.vz, d.vy] = item.vel;
+                d.battery = item.battery;
+                d.phase = _WS_PHASE_MAP[item.phase];
+                d.failed = d.phase === 'FAILED';
+                d.speed = Math.hypot(d.vx, d.vz);
+                d.heading = calcHeading(d.vx, d.vz);
+                syncDroneVisual(d);
+            }
+            stats = { conflicts: counts.conflicts, nearMisses: counts.near_misses,
+                collisions: counts.collisions, advisories: counts.advisories };
+            simTime = _lastSnapshotTime = t;
+            _lastReceipt = performance.now();
+            _wsFrames++;
+            _updateWsStatus();
+        }
+
+        function connectWebSocket(url) {
+            const offline = () => { _wsClosed = true; _wsConnected = false; _updateWsStatus(); };
             try {
                 const ws = new WebSocket(url);
-                ws.onopen = () => { _wsConnected = true; _updateWsStatus(); console.log('🟢 WS 연결됨 (LIVE)'); };
-                ws.onclose = () => { _wsConnected = false; _updateWsStatus(); console.log('🔴 WS 연결 끊김 (DEMO)'); };
-                ws.onmessage = (e) => { _wsData = JSON.parse(e.data); _wsFrames++; };
-                ws.onerror = () => { _wsConnected = false; _updateWsStatus(); };
-            } catch (e) { /* WS 미사용 시 무시 */ }
-        }
-        // ws_bridge의 드론 상태를 HTML 시뮬에 반영 (LIVE 모드 전용)
-        function applyLiveData() {
-            if (!_wsConnected || !_wsData || !_wsData.drones || drones.length === 0) return;
-            const idMap = new Map();
-            for (const d of drones) idMap.set(d.id, d);
-            for (const wd of _wsData.drones) {
-                const d = idMap.get(wd.id) || drones[parseInt(wd.id, 10) - 1];
-                if (!d || !wd.pos) continue;
-                d.wx = wd.pos[0]; d.wy = wd.pos[1]; d.wz = wd.pos[2];
-                d.battery = wd.battery ?? d.battery;
-                const mapped = _WS_PHASE_MAP[wd.phase];
-                if (mapped) d.phase = mapped;
-            }
+                ws.onopen = () => { _wsConnected = true; _updateWsStatus(); };
+                ws.onclose = ws.onerror = offline;
+                ws.onmessage = e => {
+                    const snapshot = parseSnapshot(e.data);
+                    if (_wsConnected && snapshot) applySnapshot(snapshot);
+                };
+            } catch { offline(); }
         }
 
         // ===== Federation peer ghost layer (ODYSSEY Phase 426-427) =====
-        const _simParams = new URLSearchParams(window.location.search);
         const _federationInstance = _simParams.get('instance') || 'LOCAL';
         const _federationPeerInstance = _simParams.get('peerInstance') || 'PEER';
         function _federationOffset(name, fallback) {
@@ -11237,9 +11353,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let _peerWsConnected = false;
         let _peerWsData = null;
         let _peerWsFrames = 0;
+        let _lastPeerReceipt = -Infinity;
         const _federationGhosts = new Map();
         const federationGhostGroup = new THREE.Group();
         federationGhostGroup.name = 'federation-peer-ghosts';
+        federationGhostGroup.visible = false;
         federationGhostGroup.position.set(_peerOffsetX * SCALE, 0, _peerOffsetZ * SCALE);
         scene.add(federationGhostGroup);
 
@@ -11282,31 +11400,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             const el = document.getElementById('federation-status');
             if (!el) return;
             el.style.display = _peerWs ? 'block' : 'none';
-            if (_peerWsConnected) {
+            if (_peerWsConnected && federationGhostGroup.visible) {
                 el.textContent = `FED ${_federationPeerInstance} ${_federationGhosts.size}`;
                 el.style.color = '#22d3ee';
                 el.style.borderColor = 'rgba(34,211,238,0.55)';
                 el.title = `${_federationInstance} ← ${_federationPeerInstance} 인접 공역 고스트`;
             } else {
-                el.textContent = `FED ${_federationPeerInstance} WAIT`;
+                const status = !_peerWsConnected && _peerWsData ? 'OFFLINE' : _peerWsData ? 'STALE' : 'WAIT';
+                el.textContent = `FED ${_federationPeerInstance} ${status}`;
+                el.title = `Peer simulation · ${status}`;
                 el.style.color = '#f59e0b';
                 el.style.borderColor = 'rgba(245,158,11,0.45)';
             }
         }
 
         function applyFederationGhosts() {
-            const peerDrones = _peerWsData && Array.isArray(_peerWsData.drones)
-                ? _peerWsData.drones : [];
+            const peerDrones = _peerWsData.byId.values();
             const active = new Set();
             for (const wd of peerDrones) {
-                if (!wd || !Array.isArray(wd.pos) || wd.pos.length < 3) continue;
                 const id = String(wd.id);
                 active.add(id);
                 const ghost = _federationGhosts.get(id) || _makeFederationGhost(id);
                 ghost.position.set(
                     Number(wd.pos[0]) * SCALE,
-                    Number(wd.pos[1]) * SCALE * 3,
-                    Number(wd.pos[2]) * SCALE,
+                    Number(wd.pos[2]) * SCALE * 3,
+                    Number(wd.pos[1]) * SCALE,
                 );
                 ghost.visible = true;
                 ghost.userData.phase = _WS_PHASE_MAP[wd.phase] || wd.phase || 'UNKNOWN';
@@ -11328,26 +11446,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             try {
                 const ws = new WebSocket(url);
                 _peerWs = ws;
+                _peerWsData = null;
+                _peerWsConnected = false;
+                _peerWsFrames = 0;
+                federationGhostGroup.visible = false;
+                for (const ghost of _federationGhosts.values()) federationGhostGroup.remove(ghost);
+                _federationGhosts.clear();
                 _updateFederationStatus();
                 ws.onopen = () => {
+                    if (ws !== _peerWs) return;
                     _peerWsConnected = true;
-                    federationGhostGroup.visible = true;
                     _updateFederationStatus();
                 };
-                ws.onclose = () => {
+                ws.onclose = ws.onerror = () => {
+                    if (ws !== _peerWs) return;
                     _peerWsConnected = false;
                     federationGhostGroup.visible = false;
                     _updateFederationStatus();
                 };
                 ws.onmessage = (e) => {
-                    _peerWsData = JSON.parse(e.data);
+                    const frame = parseSnapshot(e.data);
+                    if (!frame || ws !== _peerWs || (_peerWsData && frame.t <= _peerWsData.t)) return;
+                    _peerWsData = frame;
+                    _lastPeerReceipt = performance.now();
                     _peerWsFrames++;
                     applyFederationGhosts();
-                };
-                ws.onerror = () => {
-                    _peerWsConnected = false;
-                    federationGhostGroup.visible = false;
-                    _updateFederationStatus();
                 };
                 return true;
             } catch (_) {
@@ -11358,9 +11481,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
 
-        // 데모 실행은 외부 브리지에 접속하지 않는다. 실데이터 사용자는 ?live=1로 명시적으로 연결한다.
-        if (_simParams.get('live') === '1') {
-            connectWebSocket(_simParams.get('ws') || 'ws://localhost:8765');
+        // 데모 실행은 외부 브리지에 접속하지 않는다. Python 시뮬레이션을 보려면 ?live=1로 연결한다.
+        if (_bridgeRequested) {
+            for (const id of ['scenario-select', 'btn-scenario-gallery', 'speed-slider',
+                              'btn-start', 'btn-pause', 'btn-reset', 'replay-live']) {
+                document.getElementById(id).disabled = true;
+            }
+            document.getElementById('scenario-select').replaceChildren(new Option('Python · ws_bridge', 'default'));
+            document.getElementById('speed-label').textContent = 'Python';
+            connectWebSocket(_simParams.get('ws') || 'ws://127.0.0.1:8765');
         }
         const _federationPeerUrl = _simParams.get('federationPeer');
         if (_federationPeerUrl) connectFederationPeer(_federationPeerUrl);
@@ -11400,9 +11529,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 simTime += dt * simSpeed;
                 updateWeather(dt);
             }
-            // P733 LIVE 모드: ws_bridge 연결 시 시뮬 대신 실측 데이터로 드론 상태 갱신
-            if (_wsConnected && _wsData) applyLiveData();
-            drones.forEach(d => updateDrone(d, dt));
+            if (!_bridgeRequested && simRunning) drones.forEach(d => updateDrone(d, dt));
 
             // APF: GPU Compute → Worker → CPU 폴백 (우선순위)
             if (simRunning) {
@@ -11593,6 +11720,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // UI refresh at lower rate
         let uiUpdateCount = 0;
         setInterval(() => {
+            if (_bridgeRequested) _updateWsStatus();
+            if (federationGhostGroup.visible && performance.now() - _lastPeerReceipt >= STALE_AFTER_MS) {
+                federationGhostGroup.visible = false;
+                _updateFederationStatus();
+            }
             updateStatsUI();
             updateEventLog();
             sampleChartData();
@@ -11657,7 +11789,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // 다른 윈도우의 sim time 수신 → drift 보정 (>3s 차이 시만)
             if (window.sdacs.onTimeSync) {
                 window.sdacs.onTimeSync((p) => {
-                    if (!p || typeof p.simTime !== 'number') return;
+                    if (_bridgeRequested || !p || typeof p.simTime !== 'number') return;
                     if (Math.abs(p.simTime - simTime) > 3.0) simTime = p.simTime;
                 });
             }
@@ -12140,7 +12272,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             get airborne() { return drones.filter(d => d.phase !== 'GROUNDED' && d.phase !== 'FAILED').length; },
             get failed() { return drones.filter(d => d.phase === 'FAILED').length; },
             get landed() { return drones.filter(d => d.phase === 'GROUNDED').length; },
-            startSim() { simRunning = true; },
+            startSim() { if (!_bridgeRequested) simRunning = true; },
             stopSim() { simRunning = false; },
             selectDrone(idOrIndex) { const d = selectDrone(idOrIndex); return d ? d.id : null; },
             deselectDrone() { deselectDrone(); },
@@ -12161,7 +12293,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             setLang(lang) { setLang(lang); return currentLang; },
             get wsConnected() { return _wsConnected; },
             get wsFrames() { return _wsFrames; },
-            get liveMode() { return _wsConnected && _wsData != null; },
+            get liveMode() { return snapshotIsFresh(); },
             connectFederationPeer(url) { return connectFederationPeer(url); },
             get federationPeerConnected() { return _peerWsConnected; },
             get federationPeerFrames() { return _peerWsFrames; },

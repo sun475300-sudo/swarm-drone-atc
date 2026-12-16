@@ -147,9 +147,9 @@ ignore = ["E501", "B008"]
     "SIM102", "SIM105", "SIM108", "SIM115", "SIM222",
     "W293",
 ]
-"gen_presentation_v7.py" = ["E402", "N806", "SIM108"]
-"gen_report_v6.py" = ["E402", "N806"]
-"gen_report_v7_easy.py" = ["E402", "N806"]
+"scripts/reports/gen_presentation_v7.py" = ["E402", "N806", "SIM108"]
+"scripts/reports/gen_report_v6.py" = ["E402", "N806"]
+"scripts/reports/gen_report_v7_easy.py" = ["E402", "N806"]
 "notebooks/**" = ["E402"]
 "scripts/benchmark_gpu.py" = ["E402"]
 "scripts/comparison_experiment.py" = ["E402"]

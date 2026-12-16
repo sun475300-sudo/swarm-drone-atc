@@ -94,7 +94,18 @@ export async function getRun(runId) {
 
 export async function getSnapshot() {
   const data = await request("/api/airspace/snapshot");
-  return data.data; // {t, drones, conflicts}
+  return data.data; // {t, source, age_ms, drones, conflicts}
+}
+
+// Age is measured by the API since receipt, independent of the sender's clock.
+export function snapshotLabel(snap) {
+  if (!snap || snap.source === "waiting") return "첫 데이터 대기 중";
+  if (snap.source === "demo") return "데모 · 가상 데이터";
+  if (snap.source !== "submitted") return "출처 미확인";
+  if (!Number.isFinite(snap.age_ms) || snap.age_ms < 0) return "외부 입력 · 시각 미확인";
+  const seconds = Math.floor(snap.age_ms / 1000);
+  const state = seconds >= 5 ? " · 갱신 지연" : "";
+  return `외부 입력 · 마지막 수신 ${seconds}초 전${state}`;
 }
 
 // WebSocket 텔레메트리 구독. onMessage(parsed)·onStatus(string) 콜백.

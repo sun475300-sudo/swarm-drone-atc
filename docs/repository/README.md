@@ -12,13 +12,13 @@ Choose a numbered section, then use Ctrl+F / ⌘F for a file or folder name. Eac
 | 02 | [예약과 시뮬레이션 · Simulation](02-simulation.md) | 598 |
 | 03 | [서비스와 화면 · Software](03-software.md) | 267 |
 | 04 | [입력과 실험 · Data](04-data.md) | 183 |
-| 05 | [검증과 실증 · Validation](05-validation.md) | 343 |
+| 05 | [검증과 실증 · Validation](05-validation.md) | 344 |
 | 06 | [공개 사이트와 배포본 · Website](06-website.md) | 106 |
 | 07 | [연구와 발표 · Research](07-research.md) | 223 |
 | 08 | [빌드와 운영 · Delivery](08-delivery.md) | 136 |
 | 09 | [협업과 설정 · Project](09-project.md) | 88 |
 | 10 | [이전 자료 · Archive](10-archive.md) | 277 |
-| | **전체 · Total** | **2,238** |
+| | **전체 · Total** | **2,239** |
 
 ## 원본을 수정하는 곳
 

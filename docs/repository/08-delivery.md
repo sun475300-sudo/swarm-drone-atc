@@ -98,8 +98,12 @@
 - [`grafana-dashboard.json`](../../deployment/monitoring/grafana-dashboard.json)
 - [`prometheus.yml`](../../deployment/monitoring/prometheus.yml)
 
-## [docker](../../docker) (1)
+## [docker](../../docker) (5)
 
+- [`docker-compose.gpu.yml`](../../docker/docker-compose.gpu.yml)
+- [`docker-compose.reproducible.yml`](../../docker/docker-compose.reproducible.yml)
+- [`Dockerfile.gpu`](../../docker/Dockerfile.gpu)
+- [`Dockerfile.reproducible`](../../docker/Dockerfile.reproducible)
 - [`README.md`](../../docker/README.md)
 
 ## [helm/sdacs](../../helm/sdacs) (3)
@@ -139,14 +143,10 @@
 
 - [`datasources.yml`](../../monitoring/grafana/provisioning/datasources/datasources.yml)
 
-## [저장소 루트 / Root](../../) (6)
+## [저장소 루트 / Root](../../) (2)
 
 - [`Dockerfile`](../../Dockerfile)
-- [`Dockerfile.gpu`](../../Dockerfile.gpu)
-- [`Dockerfile.reproducible`](../../Dockerfile.reproducible)
 - [`docker-compose.yaml`](../../docker-compose.yaml)
-- [`docker-compose.gpu.yml`](../../docker-compose.gpu.yml)
-- [`docker-compose.reproducible.yml`](../../docker-compose.reproducible.yml)
 
 ## [naver_blog_autopost](../../naver_blog_autopost) (10)
 

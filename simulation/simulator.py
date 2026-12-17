@@ -122,6 +122,10 @@ class SwarmSimulator:
         # 공역 경계
         bounds_km = self.cfg.get("airspace", {}).get("bounds_km", {})
         self.bounds_m = abs(float(bounds_km.get("x", [-5, 5])[1])) * 1000.0
+        # 착륙 패드를 공역 크기에 맞춰 지오펜스(경계의 90%) 안쪽으로 축소한다.
+        # 기본 10 km 공역(±5 km)에서는 배율 1.0이라 기존 ±3 km 배치와 같다.
+        pad_scale = min(1.0, 0.6 * self.bounds_m / 3000.0)
+        self.landing_pads = {name: pad * pad_scale for name, pad in self.LANDING_PADS.items()}
 
         # SimPy
         self.env = simpy.Environment()
@@ -164,7 +168,6 @@ class SwarmSimulator:
             analytics=self.analytics,
         )
         self.wind_models: list[WindModel] = build_wind_models(self.cfg.get("weather", {}), self.rng)
-        self.landing_pads = self.LANDING_PADS
 
         # APF 힘 캐시 (배치 계산 → 각 드론 프로세스 참조)
         self.apf_forces: dict[str, np.ndarray] = {}
@@ -183,22 +186,42 @@ class SwarmSimulator:
         # 드론 관리
         self._drones: dict[str, DroneState] = {}
         self._n_drones = int(self.cfg.get("drones", {}).get("default_count", 30))
+        if self._n_drones < 1:
+            raise ValueError("default_count must be positive")
 
         self._scenario_name = str(self.cfg.get("scenario", {}).get("name", "default"))
 
+        self._started = False
+
     # ── 공개 API ─────────────────────────────────────────────
 
-    def run(self, duration_s: float | None = None) -> SimulationResult:
-        """메인 실행 루프를 수행한다."""
-        dur = duration_s or float(self.cfg.get("simulation", {}).get("duration_minutes", 10)) * 60.0
-
+    def start(self) -> None:
+        """Register the same simulated processes for batch runs and streaming."""
+        if self._started:
+            raise RuntimeError("This simulation has already started")
+        self._started = True
         self._spawn_drones()
+        self.analytics.record_rollups(self._drones)
         self.env.process(self.controller.run())
         self.env.process(self._apf_batch_loop())
         self.env.process(self._analytics_loop())
         if self._failure_rate > 0 or self._comms_loss_rate > 0:
             self.env.process(self._failure_injection_loop())
+
+    def run(self, duration_s: float | None = None) -> SimulationResult:
+        """메인 실행 루프를 수행한다."""
+        dur = (
+            float(self.cfg.get("simulation", {}).get("duration_minutes", 10)) * 60.0
+            if duration_s is None else float(duration_s)
+        )
+        if not np.isfinite(dur) or dur <= 0:
+            raise ValueError("duration_s must be finite and positive")
+
+        self.start()
         self.env.run(until=dur)
+        # SimPy stops before events at the deadline. Include the last partial
+        # interval without advancing the clock or duplicating one-second events.
+        self.analytics.record_rollups(self._drones)
 
         # 컨트롤러/통신 통계 기록
         self.analytics.record_controller_stats(
@@ -227,7 +250,7 @@ class SwarmSimulator:
         dt = 1.0 / float(self.cfg.get("simulation", {}).get("time_step_hz", 10))
         profiles = ["COMMERCIAL_DELIVERY", "SURVEILLANCE", "EMERGENCY", "RECREATIONAL"]
         weights = [0.55, 0.25, 0.10, 0.10]
-        pad_list = list(self.LANDING_PADS.values())
+        pad_list = list(self.landing_pads.values())
         pad_count = max(1, len(pad_list))
         slots_per_pad = int(np.ceil(self._n_drones / pad_count))
         grid_width = max(1, int(np.ceil(np.sqrt(slots_per_pad))))
@@ -291,7 +314,7 @@ class SwarmSimulator:
         if drone_id is None:
             drone_id = f"DR{len(self._drones):03d}"
         if position is None:
-            pad_list = list(self.LANDING_PADS.values())
+            pad_list = list(self.landing_pads.values())
             position = pad_list[self.rng.integers(len(pad_list))].copy()
             position[2] = 0.0
 
@@ -323,7 +346,7 @@ class SwarmSimulator:
         return True
 
     def _assign_goal(self, drone: DroneState) -> None:
-        pad_list = list(self.LANDING_PADS.values())
+        pad_list = list(self.landing_pads.values())
         goal = pad_list[self.rng.integers(len(pad_list))].copy()
         for _ in range(10):
             if np.linalg.norm(goal[:2] - drone.position[:2]) > 1500:
@@ -530,9 +553,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     override: dict = {}
-    if args.drones:
+    if args.drones is not None:
         override = {"drones": {"default_count": args.drones}}
 
     sim = SwarmSimulator(args.config, scenario_cfg=override or None, seed=args.seed)
     result = sim.run(args.duration)
-    print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    print(json.dumps(result.to_report_dict(), indent=2, ensure_ascii=False))

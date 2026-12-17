@@ -2,7 +2,7 @@
 
 [전체 순서 · All](README.md) · [← 이전](04-data.md) · [다음 →](06-website.md)
 
-파일 343개 · 10개 경로
+파일 344개 · 10개 경로
 
 ## [docs/validation](../../docs/validation) (6)
 
@@ -24,7 +24,7 @@
 - [`sdacs-scenario.schema.json`](../../docs/schemas/sdacs-scenario.schema.json)
 - [`telemetry.schema.json`](../../docs/schemas/telemetry.schema.json)
 
-## [tests](../../tests) (273)
+## [tests](../../tests) (274)
 
 - [`__init__.py`](../../tests/__init__.py)
 - [`conftest.py`](../../tests/conftest.py)
@@ -50,6 +50,7 @@
 - [`test_auth_p712.py`](../../tests/test_auth_p712.py)
 - [`test_auth_prod_secret.py`](../../tests/test_auth_prod_secret.py)
 - [`test_auth_revocation.py`](../../tests/test_auth_revocation.py)
+- [`test_automation_process.py`](../../tests/test_automation_process.py)
 - [`test_battery_aging.py`](../../tests/test_battery_aging.py)
 - [`test_benchmark_cli.py`](../../tests/test_benchmark_cli.py)
 - [`test_benchmark_comparison.py`](../../tests/test_benchmark_comparison.py)

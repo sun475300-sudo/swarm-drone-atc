@@ -11,7 +11,12 @@ on:
       - 'examples/sky_signal*'
       - 'swarm_3d_simulator.html'
       - 'maritime_detection_simulator.html'
-      - 'visualization/swarm_3d_simulator.html'
+      - 'scripts/build_simulator.py'
+      - 'docs/maritime_detection_simulator.html'
+      - 'docs/manifest.webmanifest'
+      - 'docs/sdacs-sw.js'
+      - 'docs/vendor/three/**'
+      - 'vendor/three/**'
       - 'docs/swarm_3d_simulator.html'
       - 'docs/simulator.html'
       - 'manifest.webmanifest'
@@ -27,7 +32,12 @@ on:
       - 'examples/sky_signal*'
       - 'swarm_3d_simulator.html'
       - 'maritime_detection_simulator.html'
-      - 'visualization/swarm_3d_simulator.html'
+      - 'scripts/build_simulator.py'
+      - 'docs/maritime_detection_simulator.html'
+      - 'docs/manifest.webmanifest'
+      - 'docs/sdacs-sw.js'
+      - 'docs/vendor/three/**'
+      - 'vendor/three/**'
       - 'docs/swarm_3d_simulator.html'
       - 'docs/simulator.html'
       - 'manifest.webmanifest'
@@ -80,9 +90,8 @@ jobs:
 
       - name: Install Playwright + Chromium
         run: |
-          npm init -y >/dev/null 2>&1 || true
-          npm install -D playwright@1.62.0
-          npx playwright install --with-deps chromium
+          npm install --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
 
       - name: Install federation bridge runtime
         run: python3 -m pip install numpy simpy scipy pyyaml websockets
@@ -148,8 +157,8 @@ jobs:
       - name: API 문서 정합성 게이트 (Track G-2 — 실측 vs SDACS_API.md/sdacs.d.ts)
         run: python scripts/extract_sdacs_api.py --check
 
-      - name: 사본 md5 일치 게이트 (Track G-4)
+      - name: Verify tracked Pages files and rebuild the standalone simulator
         run: |
-          test "$(md5sum swarm_3d_simulator.html visualization/swarm_3d_simulator.html docs/simulator.html docs/swarm_3d_simulator.html | awk '{print $1}' | sort -u | wc -l)" = 1 \
-            && echo "✅ 군집 4 사본 md5 일치" \
-            || { echo "❌ 군집 사본 불일치 — 동기화 필요"; exit 1; }
+          python scripts/build_simulator.py --check --sync-only
+          python scripts/build_simulator.py
+          python scripts/build_simulator.py --check --dist build/simulator

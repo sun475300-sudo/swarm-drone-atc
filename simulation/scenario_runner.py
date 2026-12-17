@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -32,6 +33,8 @@ import yaml
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
+
+from simulation.analytics import report_values
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +135,10 @@ def run_scenario(
         raw = yaml.safe_load(f)
 
     scenario_cfg = _translate_scenario(raw)
-    duration_s   = float(duration_override_s
-                         if duration_override_s is not None
-                         else scenario_cfg.pop("_duration_s", 600.0))
+    configured_duration = scenario_cfg.pop("_duration_s", 600.0)
+    duration_s = float(configured_duration if duration_override_s is None else duration_override_s)
+    if n_runs < 1 or not math.isfinite(duration_s) or duration_s <= 0:
+        raise ValueError("runs and duration must be finite and positive")
 
     if verbose:
         print(f"\n{'='*60}")
@@ -185,33 +189,36 @@ def run_scenario(
 def _print_run(idx: int, total: int, row: dict, elapsed: float) -> None:
     col = row.get("collision_count", "?")
     nm  = row.get("near_miss_count", "?")
-    eff = row.get("route_efficiency_mean", 0.0)
-    res = row.get("conflict_resolution_rate_pct", 0.0)
+    metrics = report_values(row)
+    eff = metrics.get("route_efficiency_mean")
+    res = metrics.get("conflict_resolution_rate_pct")
+    efficiency = f"{eff:.3f}" if eff is not None else "N/A"
+    ratio = f"{res:.1f}%" if res is not None else "N/A"
     print(f"  run {idx:>3}/{total}  "
           f"collision={col}  near_miss={nm}  "
-          f"eff={eff:.3f}  resolve={res:.1f}%  "
+          f"eff={efficiency}  non_collision_share={ratio}  "
           f"[{elapsed:.1f}s]")
 
 
 def _print_aggregate(results: list[dict]) -> None:
     import statistics
 
-    valid = [r for r in results if r.get("collision_count", -1) >= 0]
+    valid = [report_values(r) for r in results if r.get("collision_count", -1) >= 0 and "error" not in r]
     if not valid:
         print("\n  유효한 결과 없음")
         return
 
     def _stat(key: str) -> str:
-        vals = [r[key] for r in valid if key in r]
+        vals = [r[key] for r in valid if r.get(key) is not None]
         if not vals:
             return "N/A"
-        return f"mean={statistics.mean(vals):.3f}  max={max(vals):.3f}"
+        return f"mean={statistics.mean(vals):.3f}  max={max(vals):.3f}  n={len(vals)}"
 
     print(f"\n{'─'*60}")
     print(f"집계 ({len(valid)}/{len(results)} 성공)")
     print(f"  충돌:       {_stat('collision_count')}")
     print(f"  경로효율:   {_stat('route_efficiency_mean')}")
-    print(f"  해결률(%):  {_stat('conflict_resolution_rate_pct')}")
+    print(f"  비충돌 기록 비율(%):  {_stat('conflict_resolution_rate_pct')}")
     print(f"{'─'*60}\n")
 
 
@@ -236,6 +243,8 @@ def main() -> None:
     parser.add_argument("--quiet", "-q", action="store_true")
     args = parser.parse_args()
 
+    if args.runs < 1 or (args.duration is not None and (not math.isfinite(args.duration) or args.duration <= 0)):
+        parser.error("runs and duration must be finite and positive")
     if args.list or not args.scenario:
         print("사용 가능한 시나리오:")
         for name in list_scenarios():
@@ -258,8 +267,10 @@ def main() -> None:
         out = Path(args.output)
         out.parent.mkdir(parents=True, exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
-            json.dump(results, f, ensure_ascii=False, indent=2, default=str)
+            json.dump([report_values(r) for r in results], f, ensure_ascii=False, indent=2, allow_nan=False)
         print(f"결과 저장: {out}")
+    if any("error" in row for row in results):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

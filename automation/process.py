@@ -105,7 +105,11 @@ def _process_mc(mc_data: dict, filters: dict) -> dict:
     # SLA 위반 분석
     sla_violations = []
     if "sla_pass" in df.columns:
-        failures = df[~df["sla_pass"]]
+        if "sla_status" in df.columns:
+            # 측정값이 없는 incomplete 실행은 위반으로 보지 않는다.
+            failures = df[df["sla_status"] == "failed"]
+        else:
+            failures = df[~df["sla_pass"]]
         if len(failures) > 0:
             for _, row in failures.head(20).iterrows():
                 violation = {
@@ -114,7 +118,7 @@ def _process_mc(mc_data: dict, filters: dict) -> dict:
                     "failure_rate_pct": row.get("failure_rate_pct"),
                 }
                 if "sla_details" in row and isinstance(row["sla_details"], dict):
-                    failed_checks = [k for k, v in row["sla_details"].items() if not v]
+                    failed_checks = [k for k, v in row["sla_details"].items() if v is False]  # None(미측정)은 제외
                     violation["failed_checks"] = failed_checks
                 sla_violations.append(violation)
 

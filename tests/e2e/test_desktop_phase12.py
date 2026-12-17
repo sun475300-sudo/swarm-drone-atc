@@ -8,7 +8,10 @@
 """
 from __future__ import annotations
 
+import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -86,33 +89,43 @@ def test_maritime_simulator_has_ipc_hook():
     assert "onTimeSync" in src
 
 
-def test_appimage_exists_and_packaged():
-    appimg = ROOT / "dist-desktop" / "SDACS-Simulator-1.1.0-x86_64.AppImage"
-    if not appimg.exists():
-        pytest.skip(f"AppImage not built (run npm run dist:linux): {appimg}")
-    sz = appimg.stat().st_size
+@pytest.fixture(scope="module")
+def appimage() -> Path:
+    package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    version = package["version"]
+    output = ROOT / package["build"]["directories"]["output"]
+    path = output / f"SDACS-Simulator-{version}-x86_64.AppImage"
+    if not path.is_file():
+        if os.environ.get("SDACS_REQUIRE_APPIMAGE") == "1":
+            pytest.fail(f"Expected Linux build missing: {path}")
+        pytest.skip(f"AppImage not built (run npm run dist:linux): {path}")
+    return path
+
+
+def test_appimage_exists_and_packaged(appimage):
+    sz = appimage.stat().st_size
     assert sz > 50_000_000, f"AppImage too small ({sz} bytes), build likely failed"
     assert sz < 200_000_000, f"AppImage too large ({sz} bytes), unexpected bloat"
 
 
-def test_appimage_includes_phase12_code():
-    appimg = ROOT / "dist-desktop" / "SDACS-Simulator-1.1.0-x86_64.AppImage"
-    if not appimg.exists():
-        pytest.skip("AppImage not built")
-    import os
-    import tempfile
-    with tempfile.TemporaryDirectory() as td:
-        os.chdir(td)
-        subprocess.run([str(appimg), "--appimage-extract"], capture_output=True, timeout=60)
-        asar_path = Path(td) / "squashfs-root" / "resources" / "app.asar"
-        assert asar_path.exists(), "app.asar not found in AppImage"
-        # asar extract-file (npx asar 사용)
-        extracted = Path(td) / "asar-out"
-        subprocess.run(
-            ["npx", "--yes", "asar", "e", str(asar_path), str(extracted)],
-            capture_output=True, timeout=60, cwd=str(ROOT),
-        )
-        main_js = (extracted / "desktop" / "main.js").read_text(encoding="utf-8")
-        assert "openSplitMode" in main_js
-        assert "ipcMain.on('sim-time-tick'" in main_js
-        os.chdir(str(ROOT))
+@pytest.mark.skipif(sys.platform != "linux", reason="AppImage extraction requires Linux")
+def test_appimage_includes_phase12_code(appimage, tmp_path):
+    subprocess.run(
+        [str(appimage), "--appimage-extract"],
+        capture_output=True, timeout=60, cwd=tmp_path, check=True,
+    )
+    asar_path = tmp_path / "squashfs-root" / "resources" / "app.asar"
+    assert asar_path.is_file(), "app.asar not found in AppImage"
+    # Use the local electron-builder dependency. Never fetch a CLI at test time.
+    extracted = tmp_path / "asar-out"
+    subprocess.run(
+        [str(ROOT / "node_modules" / ".bin" / "asar"), "extract", str(asar_path), str(extracted)],
+        capture_output=True, timeout=60, cwd=ROOT, check=True,
+    )
+    main_js = (extracted / "desktop" / "main.js").read_text(encoding="utf-8")
+    assert "openSplitMode" in main_js
+    assert "ipcMain.on('sim-time-tick'" in main_js
+    assert (extracted / "desktop" / "preload.js").is_file()
+    packaged = json.loads((extracted / "package.json").read_text(encoding="utf-8"))
+    expected = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    assert packaged["version"] == expected["version"]

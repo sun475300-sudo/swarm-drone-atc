@@ -172,11 +172,11 @@ def test_audit_reports_satisfied_guarantees():
 
 
 def test_audit_reports_honest_relaxations():
-    """감사가 완화점(R1·R2·R3)을 False 로 정직히 드러낸다."""
+    """남은 완화점(R1·R2)과 동률 처리 순서(R3)를 구별한다."""
     audit = audit_sdacs_cbs()
     assert not audit.sound_edge_branching  # R1
     assert not audit.unbounded_complete  # R2
-    assert not audit.deterministic_tiebreak  # R3
+    assert audit.deterministic_tiebreak  # R3
 
 
 def test_audit_derived_conclusions():

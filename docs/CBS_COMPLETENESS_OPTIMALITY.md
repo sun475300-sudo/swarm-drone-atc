@@ -74,12 +74,12 @@ push 하므로 항상 최소 비용 CT 노드를 먼저 확장한다.
 |---|---|---|
 | **R1** | **에지(swap) 충돌**도 정점 제약 `(node, t)` 으로 근사한다. 정준 CBS 의 에지 제약이 아니다. | 충돌 `node = v`(A 가 t 에 도달하는 칸 = B 의 t-1 위치)에 대해 두 드론에 `≠v@t` 를 추가하는데, **B 측 제약 `B≠v@t` 는 공허(vacuous)** 하다 ─ B 는 t 에 이미 `u(≠v)` 에 있으므로 B 경로에 영향이 없다. 스왑이 해소되지 않을 수 있어 **완전성(C2)이 에지 충돌에 대해 깨진다**(최적성은 불변). |
 | **R2** | `max_ct_nodes`·`max_astars`·`max_time`·`max_iterations` 상한. | *유한·anytime* 변형. 해가 깊으면 최적·완전 보장이 끊기고 best-effort 경로를 반환한다(C3 미충족). |
-| **R3** | 고수준 동률 타이브레이크가 `id(node)`(메모리 주소). | 비결정적이라 프로젝트 재현성 규칙과 충돌. 해의 *최적성* 은 비용이 1순위 키라 불변이나, 동률 최적해 *선택* 이 실행마다 흔들릴 수 있다. |
+| **R3 · 수정** | 비용이 같은 후보는 생성 순서로 처리한다. | 같은 요청 순서에서 프로세스마다 달라지는 메모리 주소가 경로 선택에 관여하지 않는다. [동률 회귀 시험](../tests/test_cbs.py) |
 
 `cbs_optimality.is_edge_conflict` 가 R1 의 발현 조건(스왑)을 판정하고,
 `test_branching_disjunction_resolves_crossing_conflict` 의 head-on 변형(스왑)이
 실제로 정점 근사로 미해소됨을 발견했다(본 Phase 검증 중). `audit_sdacs_cbs` 는
-R1·R2·R3 를 모두 `False` 로 공시한다.
+R1·R2는 `False`, 생성 순서가 적용된 R3는 `True`로 보고한다.
 
 → **결론**: `CBSGuaranteeAudit.is_textbook_complete == False`. 본 구현은
 **정점 충돌 인스턴스에서 종료 시 최적**인 *anytime bounded* CBS 변형이며, 에지
@@ -92,8 +92,6 @@ R1·R2·R3 를 모두 `False` 로 공시한다.
 - **에지 제약 도입**(R1 해소): `Constraint` 에 에지 종류를 추가하고 `detect_conflict`
   가 스왑을 에지 제약으로 분기하면 완전성을 정점·에지 모두로 확장할 수 있다 —
   단 본 Phase 는 `cbs.py` 무수정 원칙이라 *진단·공시* 에 한정한다.
-- **결정적 타이브레이크**(R3 해소): `id(node)` → `(cost, 생성 순번)` 또는 충돌 수
-  등 결정적 2순위 키.
 - **`GridNode` 불변화**(기존 부채): `cbs.py` 의 `GridNode` 는 `frozen=True` 가 아니라
   필드 변경 시 해시 불변성이 깨질 수 있다(딕셔너리·집합 키로 광범위 사용). 본 Phase 는
   `cbs.py` 무수정 원칙이라 공시만 한다 ─ 향후 `@dataclass(frozen=True)` 권장.

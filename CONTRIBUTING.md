@@ -104,7 +104,7 @@ CPU NumPy 백엔드로 graceful fallback 가능해야 함. [회귀 기록](docs/
 
 이 저장소는 **Phase 1~660 + 661~690 완료** 상태이고, **Phase 691~755** 가 작업 중 (Track A-F 6개 트랙).
 새 작업은 가능한 적절한 Phase 범위에 매핑하여 `tests/test_phase<N1>_<N2>.py` 또는 `tests/track_e/test_*.py` 에 회귀 테스트 추가.
-대규모 변경은 `docs/MASTER_TODO_ATC.md` / `ROADMAP.md` / `STATUS_REPORT.md` 갱신.
+대규모 변경은 `docs/MASTER_TODO_ATC.md` / `ROADMAP.md` / `docs/validation/run-report.md` 갱신.
 
 ## 🎓 후속 캡스톤 인수 (P754)
 

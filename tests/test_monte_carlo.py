@@ -88,3 +88,67 @@ class TestSummarizeResults:
         rows = [{"collision_count": 1, "x": 2}]
         text = summarize_results(rows)
         assert isinstance(text, str)
+
+
+def test_area_reaches_simulator_and_sla_is_not_fabricated(monkeypatch):
+    from simulation.analytics import SimulationResult
+    from simulation.simulator import SwarmSimulator
+
+    seen = []
+
+    def run(sim, duration_s):
+        seen.append(sim.bounds_m)
+        return SimulationResult(duration_s=duration_s, clearances_approved=10)
+
+    monkeypatch.setattr(SwarmSimulator, "run", run)
+    for area in (25, 100):
+        row = _run_single(({"drone_density": 10, "area_size_km2": area, "duration_s": 60}, 42))
+        assert row["completed_legs"] == 0
+        assert row["route_efficiency"] is None
+        assert row["conflict_resolution_rate"] is None
+        assert row["sla_details"]["route_efficiency"] is None
+        assert row["sla_pass"] is not True
+        assert row["sla_status"] == "incomplete"
+        assert "incomplete" in summarize_results([row])
+    assert seen == [2500.0, 5000.0]
+
+
+def test_short_run_uses_actual_warning_rate_and_distinct_sla_status(monkeypatch):
+    from simulation.analytics import SimulationResult
+    from simulation.simulator import SwarmSimulator
+
+    result = SimulationResult(
+        near_miss_count=1, completed_legs=0, duration_s=60, total_flight_time_s=3600,
+        clearances_approved=50, conflicts_total=10,
+    )
+    monkeypatch.setattr(SwarmSimulator, "run", lambda self, duration_s: result)
+    r = _run_single(({"drone_density": 50, "duration_s": 60}, 42))
+    assert r["sla_status"] == "failed"
+    assert r["sla_pass"] is False
+    assert r["sla_details"]["near_miss_rate_per_100h"] is False
+    assert r["sla_details"]["route_efficiency"] is None
+
+
+@pytest.mark.parametrize("area", [0, -1, float("inf"), float("nan")])
+def test_invalid_area_is_rejected_before_simulation(area, monkeypatch):
+    from simulation.simulator import SwarmSimulator
+
+    monkeypatch.setattr(SwarmSimulator, "run", lambda *a, **kw: pytest.fail("invalid area was accepted"))
+    with pytest.raises(ValueError, match="area_size_km2"):
+        _run_single(({"area_size_km2": area}, 42))
+
+
+def test_landing_pads_stay_inside_geofence_for_small_airspace():
+    from simulation.simulator import SwarmSimulator
+
+    small = SwarmSimulator(seed=1, scenario_cfg={
+        "drones": {"default_count": 5},
+        "airspace": {"bounds_km": {"x": [-2.5, 2.5], "y": [-2.5, 2.5]}},
+    })
+    geofence = small.bounds_m * 0.9
+    for pad in small.landing_pads.values():
+        assert max(abs(pad[0]), abs(pad[1])) < geofence
+
+    default = SwarmSimulator(seed=1, scenario_cfg={"drones": {"default_count": 5}})
+    for name, pad in default.landing_pads.items():
+        assert pad.tolist() == SwarmSimulator.LANDING_PADS[name].tolist()

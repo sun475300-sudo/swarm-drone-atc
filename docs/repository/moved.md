@@ -10,6 +10,13 @@
 
 | 이전 파일 또는 폴더 | 현재 위치 |
 |---|---|
+| `launch_demo.ps1` | [scripts/launch_demo.ps1](../../scripts/launch_demo.ps1) · Windows 발표용 실행기 |
+| `Dockerfile.gpu` · `docker-compose.gpu.yml` | [docker/](../../docker/README.md) · GPU 구성 |
+| `Dockerfile.reproducible` · `docker-compose.reproducible.yml` | [docker/](../../docker/README.md) · 실험 재현용 구성 |
+| `VERSION.md` | [docs/VERSION.md](../VERSION.md) |
+| `STATUS_REPORT.md` | [2026년 7월 보고서](../archive/STATUS_REPORT.md) · [최근 실행 점검](../validation/run-report.md) |
+| `visualization/`의 HTML 사본 2개 | [군집 원본](../../swarm_3d_simulator.html) · [해양 원본](../../maritime_detection_simulator.html) |
+| `build/simulator/`의 생성물 7개 | `python scripts/build_simulator.py`로 생성 · [검증 방법](../../deployment/README.md) |
 | `API_IMPLEMENTATION.md` | [`api/IMPLEMENTATION.md`](../../api/IMPLEMENTATION.md) |
 | `output/playwright` | [`archive/browser-checks/screenshots`](../../archive/browser-checks/screenshots) |
 | `.playwright-cli` | [`archive/browser-checks/snapshots`](../../archive/browser-checks/snapshots) |

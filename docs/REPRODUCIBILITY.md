@@ -10,7 +10,7 @@
 ```bash
 git clone https://github.com/jangsunwoo/swarm-drone-atc.git && \
 cd swarm-drone-atc && \
-docker build -t sdacs-repro:0.1.0 -f Dockerfile.reproducible . && \
+docker build -t sdacs-repro:0.1.0 -f docker/Dockerfile.reproducible . && \
 docker run --rm -v "$(pwd)/results:/app/results" sdacs-repro:0.1.0 \
     bash scripts/reproduce/run_all.sh
 ```
@@ -51,7 +51,7 @@ If you run on 8-core / 16 GB, set `--parallel 4` (halve the concurrent runs).
 
 | File | Role |
 |------|------|
-| `Dockerfile.reproducible` | Pinned image. Sets `PYTHONHASHSEED=0`, thread limits, non-root user. |
+| `docker/Dockerfile.reproducible` | Pinned image. Sets `PYTHONHASHSEED=0`, thread limits, non-root user. |
 | `requirements.txt` | Loose top-level deps. |
 | `requirements.lock.txt` | (**TODO**) Fully pinned transitive deps via `pip-compile`. |
 | `scripts/reproduce/run_one.sh` | Single cell: one (scenario, method, seed) |

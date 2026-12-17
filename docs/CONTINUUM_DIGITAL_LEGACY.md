@@ -26,7 +26,7 @@
 | **OS 베이스** | Ubuntu 22.04 / 24.04 | `Dockerfile` 기반 이미지 핀 (`ubuntu:22.04`) |
 | **Three.js** | r162 (`docs/vendor/three/`) | vendor 동봉 → 외부 CDN 없이 재현 |
 | **Playwright** | 1.56.1 (exact) | npm 핀 + 브라우저 자동 다운로드 (`--with-deps`) |
-| **CUDA** | 12.8 (옵션) | `Dockerfile.gpu` 명시, 미설치 시 CPU 폴백 |
+| **CUDA** | 12.8 (옵션) | `docker/Dockerfile.gpu` 명시, 미설치 시 CPU 폴백 |
 
 ### 2.3 📚 문서 영구 보존
 
@@ -50,7 +50,7 @@
 | Python 회귀 | `tests/test_*.py` (5,000+ 케이스) | git + CI |
 | E2E | `tests/e2e/*` (283 수집) | git + Playwright CI |
 | API 정합성 게이트 | `scripts/extract_sdacs_api.py --check` | git + CI |
-| 4 사본 md5 게이트 | `tests/e2e/test_canonical_hash` | git + CI |
+| Pages 파일 게이트 | `scripts/build_simulator.py` | git + CI |
 | 브라우저 카나리 (Phase 482) | `scripts/browser_api_canary.py` | git |
 
 ### 2.5 🔐 보안 보존
@@ -95,7 +95,7 @@ python3 -m http.server 8123
 
 # 5. 회귀 게이트
 python scripts/extract_sdacs_api.py --check  # API 정합성
-md5sum swarm_3d_simulator.html visualization/swarm_3d_simulator.html docs/simulator.html docs/swarm_3d_simulator.html | awk '{print $1}' | sort -u  # 단일 hash
+python scripts/build_simulator.py --check --sync-only
 node tests/e2e/smoke_sim.mjs  # 헤드리스 스모크
 ```
 

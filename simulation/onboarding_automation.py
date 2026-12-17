@@ -292,7 +292,7 @@ ARCHITECTURE_TOUR: tuple[ArchitectureTourStop, ...] = (
         stop_id=16, layer="웹",
         title="브라우저 3D 시뮬레이터",
         description="Three.js 기반 브라우저 단독 실행 시뮬레이터.",
-        key_files=("visualization/swarm_3d_simulator.html",),
+        key_files=("swarm_3d_simulator.html",),
         concepts=("Three.js", "WebGL", "CPA 공간해시"),
         exercises=("브라우저에서 simulator.html을 열고 드론 100대 시뮬을 실행하라",),
     ),

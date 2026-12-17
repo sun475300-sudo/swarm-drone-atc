@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import heapq
 from dataclasses import dataclass, field
+from itertools import count
 
 import numpy as np
 
@@ -231,7 +232,10 @@ def cbs_plan(
 
     root = CTNode(constraints=[], paths=initial_paths, cost=sum(len(p) for p in initial_paths.values()))
 
-    open_list = [(root.cost, id(root), root)]
+    # Equal-cost nodes must be expanded in a reproducible order across processes.
+    sequence = count()
+    open_list = [(root.cost, next(sequence), root)]
+    current_ct = root
     explored = 0
 
     while open_list and explored < max_ct_nodes:
@@ -260,7 +264,7 @@ def cbs_plan(
                 child = CTNode(
                     constraints=new_constraints, paths=new_paths, cost=sum(len(p) for p in new_paths.values())
                 )
-                heapq.heappush(open_list, (child.cost, id(child), child))
+                heapq.heappush(open_list, (child.cost, next(sequence), child))
 
     # 최대 탐색 노드 초과 → 현재 최선의 경로 반환
     return current_ct.paths

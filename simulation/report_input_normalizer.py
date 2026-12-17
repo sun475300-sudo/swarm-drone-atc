@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
+from simulation.analytics import report_values
+
 INPUT_CONTRACT_VERSION = "phase180.report_inputs.v1"
 
 
@@ -62,6 +64,7 @@ def normalize_scenario(value: Any) -> dict[str, Any]:
     raw = _coerce_mapping(value)
     if not raw:
         return {}
+    raw = report_values(raw)
     scenario_name = _pick(raw, "scenario", "name")
     if scenario_name is None:
         return {}

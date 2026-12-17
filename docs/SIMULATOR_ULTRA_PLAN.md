@@ -193,6 +193,6 @@
 ---
 
 **참고 문서:**
-- [`STATUS_REPORT.md`](../STATUS_REPORT.md) — 본 세션 PR 15개 머지 현황
+- [`STATUS_REPORT.md`](archive/STATUS_REPORT.md) — 본 세션 PR 15개 머지 현황
 - [`docs/ULTRA_PLAN.md`](ULTRA_PLAN.md) — 잔여 5항목 실행 플레이북
 - [`ROADMAP.md`](../ROADMAP.md) — Phase 691-755 진행 현황

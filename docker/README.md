@@ -1,5 +1,16 @@
 # SDACS Docker Deployment
 
+Run these commands from the repository root. The default image still uses the root
+`Dockerfile` and `docker-compose.yaml`. The optional profiles set the build context
+to the project root.
+
+| Profile | Command |
+|---|---|
+| CPU dashboard | `docker compose up --build` |
+| GPU dashboard | `docker compose -f docker/docker-compose.gpu.yml up --build` |
+| Reproducibility suite | `docker compose -f docker/docker-compose.reproducible.yml run --rm sdacs-repro` |
+
+
 Reproducible container for the Swarm Drone Airspace Control System (SDACS).
 This image packages the SimPy-based simulation engine and the Dash 3D
 visualization so the full stack can be launched with a single command on any

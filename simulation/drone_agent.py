@@ -121,6 +121,11 @@ class DroneAgent:
         self.drone = drone
         self.sim = sim
         self.dt = dt
+        self._pending_since: float | None = None
+        self._retry_after = 0.0
+        self._clearance_timeout = float(sim.cfg.get("controller", {}).get("clearance_timeout_s", 300))
+        if not np.isfinite(self._clearance_timeout) or self._clearance_timeout <= 0:
+            raise ValueError("clearance_timeout_s must be finite and positive")
 
         sim.comm_bus.subscribe(drone.drone_id, self._on_message)
 
@@ -136,10 +141,11 @@ class DroneAgent:
                     max(0.0, float(self.env.now) - float(msg.sent_time))
                 )
             if drone.flight_phase in (FlightPhase.ENROUTE, FlightPhase.HOLDING, FlightPhase.EVADING):
-                t_now = float(self.env.now)
+                if float(self.env.now) >= payload.timestamp_s + payload.duration_s:
+                    return
                 if payload.advisory_type in ("EVADE_APF", "CLIMB", "DESCEND", "TURN_LEFT", "TURN_RIGHT"):
                     drone.flight_phase = FlightPhase.EVADING
-                    new_end = t_now + float(getattr(payload, "duration_s", 10.0))
+                    new_end = payload.timestamp_s + payload.duration_s
                     if drone.evade_end_s is None or new_end > drone.evade_end_s:
                         drone.evade_end_s = new_end
                 elif payload.advisory_type == "HOLD":
@@ -147,9 +153,62 @@ class DroneAgent:
                     drone.hold_start_s = None
                     drone.evade_end_s = None
 
-        elif isinstance(payload, ClearanceResponse) and payload.approved and payload.assigned_waypoints:
-            drone.waypoints = [np.array(wp) for wp in payload.assigned_waypoints]
-            drone.current_waypoint_idx = 0
+        elif isinstance(payload, ClearanceResponse):
+            if msg.sender_id == "CONTROLLER" and msg.channel == "clearance" and payload.drone_id == drone.drone_id:
+                self._handle_clearance(payload)
+
+    def _can_depart(self) -> bool:
+        d = self.drone
+        return (
+            d.flight_phase == FlightPhase.GROUNDED and d.goal is not None
+            and d.battery_pct > 20.0 and not d.is_failed and d.comms_status != CommsStatus.LOST
+        )
+
+    def _handle_clearance(self, response: ClearanceResponse) -> None:
+        """A simulated departure requires a timely approval for the exact pending request."""
+        d = self.drone
+        now = float(self.env.now)
+        requested = self._pending_since
+        if not isinstance(response.approved, bool):
+            return
+        try:
+            issued = float(response.timestamp_s)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not 0 <= issued <= now:
+            return
+        reroute = response.reason == "reroute_conflict_avoidance"
+        if reroute:
+            if d.flight_phase not in (FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING):
+                return
+        else:
+            if requested is None or response.request_timestamp_s != requested:
+                return
+            if not (requested <= issued and now < requested + self._clearance_timeout):
+                return
+            if not response.approved:
+                self._pending_since = None
+                # A rejected destination can be reconsidered after the partition refresh.
+                self._retry_after = now + self.sim.controller.VORONOI_INTERVAL_S
+                return
+            if not self._can_depart():
+                return
+        if not response.approved:
+            return
+        try:
+            points = np.asarray(response.assigned_waypoints, dtype=float)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if points.ndim != 2 or points.shape[1] != 3 or not len(points) or not np.isfinite(points).all():
+            return
+        d.waypoints = [wp.copy() for wp in points]
+        d.current_waypoint_idx = 0
+        if not reroute:
+            self._pending_since = None
+            d.flight_phase = FlightPhase.TAKEOFF
+            self.sim.analytics.record_event(
+                "DEPARTURE", now, drone_id=d.drone_id, request_timestamp_s=requested,
+            )
 
     def run(self):
         """메인 실행 루프를 수행한다."""
@@ -180,7 +239,9 @@ class DroneAgent:
                     headwind_ms=headwind,
                     climb_rate_ms=climb_rate,
                 )
-                drone.battery_pct -= (pw * dt_bat) / (profile.battery_wh * 3600.0) * 100.0
+                draw_wh = min(pw * dt_bat / 3600.0, drone.battery_pct * profile.battery_wh / 100)
+                sim.analytics.record_energy_use(drone.drone_id, draw_wh)
+                drone.battery_pct -= draw_wh / profile.battery_wh * 100.0
                 drone.battery_pct = max(0.0, drone.battery_pct)
                 if drone.battery_pct < 5.0 and drone.failure_type == FailureType.NONE:
                     drone.failure_type = FailureType.BATTERY_CRITICAL
@@ -270,6 +331,7 @@ class DroneAgent:
                             flight_phase=drone.flight_phase.name,
                             timestamp_s=t,
                             is_registered=(drone.profile_name != "ROGUE"),
+                            profile_name=drone.profile_name,
                         ),
                         sent_time=t,
                         channel="telemetry",
@@ -287,8 +349,17 @@ class DroneAgent:
         phase = drone.flight_phase
 
         if phase == FlightPhase.GROUNDED:
-            if drone.battery_pct > 20.0 and sim.rng.random() < 0.012:
-                drone.flight_phase = FlightPhase.TAKEOFF
+            if self._pending_since is not None:
+                if t < self._pending_since + self._clearance_timeout:
+                    return
+                sim.analytics.record_event(
+                    "CLEARANCE_TIMEOUT", t, drone_id=drone.drone_id, request_timestamp_s=self._pending_since,
+                )
+                self._pending_since = None
+            if t >= self._retry_after and self._can_depart() and sim.rng.random() < 0.012:
+                self._pending_since = t
+                drone.waypoints = []
+                drone.current_waypoint_idx = 0
                 sim._request_clearance(drone, t)
 
         elif phase == FlightPhase.TAKEOFF:
@@ -340,7 +411,7 @@ class DroneAgent:
             if drone.evade_end_s is not None and t >= drone.evade_end_s:
                 should_exit = True
                 drone.evade_end_s = None
-            elif sim.rng.random() < 0.03:
+            elif drone.evade_end_s is None and sim.rng.random() < 0.03:
                 should_exit = True
             if should_exit:
                 drone.flight_phase = FlightPhase.LANDING if drone.goal is None else FlightPhase.ENROUTE

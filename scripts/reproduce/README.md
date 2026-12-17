@@ -46,6 +46,6 @@ git commit -m "deps: bump <pkg> to <version>"
 ## See also
 
 - `docs/REPRODUCIBILITY.md` — guarantees, reference hardware, debugging
-- `Dockerfile.reproducible` — image definition
+- `docker/Dockerfile.reproducible` — image definition
 - `docker-compose.reproducible.yml` — convenience compose file
 - `src/utils/rng.py` — the only allowed RNG entry point

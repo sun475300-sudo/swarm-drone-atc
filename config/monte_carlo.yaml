@@ -15,7 +15,7 @@ full_sweep:
   # total_configs: 384 (4x2x4x3x4)
   # total_runs: 38,400
 
-# 빠른 스윕 (개발용, 960회, 16코어 ~4분)
+# 빠른 스윕 (개발용, 16가지 조합 × 5회 = 80회)
 quick_sweep:
   drone_density: [50, 250]
   area_size_km2: [100]
@@ -25,8 +25,8 @@ quick_sweep:
   wind_direction_deg: [0]
   duration_s: [60]
   n_per_config: 5
-  # total_configs: 32 (2x1x2x2x2)
-  # total_runs: 160
+  # total_configs: 16 (2x1x2x2x2)
+  # total_runs: 80
 
 # 병렬 실행 설정
 parallel:
@@ -40,7 +40,8 @@ output:
   directory: data/results
   compress: true
 
-# 수락 기준 (SLA)
+# 수락 기준 (SLA). 관측 자료가 없는 항목은 미판정으로 남긴다.
+# 충돌·근접은 누적 기체 비행시간 기준, 관제 처리량은 모의 경과시간 기준이다.
 acceptance_thresholds:
   collision_rate_per_1000h: 0.0        # 하드 요구사항
   near_miss_rate_per_100h: 0.1

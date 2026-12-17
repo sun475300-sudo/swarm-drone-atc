@@ -23,10 +23,9 @@ Conflict-Based Search(CBS, Sharon et al. 2015)의 **완전성(completeness)**·
       근사한다 ─ 정준 CBS 에지 제약이 아니므로 스왑 해소·완전성이 보장되지 않는다.
   R2. ``max_ct_nodes``·``max_astars``·``max_time`` 상한 → *유한·anytime* 변형.
       해가 깊으면 최적·완전 보장이 끊기고 best-effort 경로를 반환한다.
-  R3. 고수준 동률 타이브레이크가 ``id(node)``(메모리 주소) ─ 비결정적이라
-      프로젝트 재현성 규칙과 충돌(해의 최적성은 불변, 동률 해 선택만 흔들림).
+  R3. 고수준에서 비용이 같은 노드는 생성 순서대로 확장한다.
+      입력 순서가 같으면 실행 프로세스의 메모리 배치에 영향을 받지 않는다.
 
-본 모듈은 ``cbs.py`` 를 수정하지 않는 순수 추가이며 무작위성이 없는 결정적 함수다.
 독립 BFS 기준해로 저수준 A* 의 최적성을, 논리합 검사로 분기 건전성을 핀으로 고정한다
 (``tests/test_cbs_optimality.py``).
 """
@@ -235,7 +234,7 @@ class CBSGuaranteeAudit:
     sound_vertex_branching: bool  # C2: 정점 충돌 분기 건전
     sound_edge_branching: bool  # R1: 에지 충돌 정준 제약 (False=정점 근사)
     unbounded_complete: bool  # C3: 무제한 탐색 (False=anytime 상한)
-    deterministic_tiebreak: bool  # R3: 동률 타이브레이크 결정성 (False=id())
+    deterministic_tiebreak: bool  # R3: 동률 후보의 일관된 처리 순서
 
     @property
     def is_optimal_when_terminates(self) -> bool:
@@ -271,5 +270,5 @@ def audit_sdacs_cbs() -> CBSGuaranteeAudit:
         sound_vertex_branching=True,  # 정점 제약 논리합이 충돌 전부 덮음
         sound_edge_branching=False,  # R1: 에지 충돌도 정점 제약으로 근사
         unbounded_complete=False,  # R2: max_ct_nodes/max_astars/max_time 상한
-        deterministic_tiebreak=False,  # R3: id() 메모리 주소 타이브레이크
+        deterministic_tiebreak=True,  # R3: 비용이 같으면 생성 순서로 처리
     )

@@ -59,3 +59,60 @@ def test_sitemap_targets_canonical_pages():
         assert path not in ALIASES and (DOCS / path).is_file()
         pages.add(path)
     assert {"index.html", "simulator.html", "sky-signal.html"} <= pages
+
+
+def test_rebuild_standalone_from_tracked_sources(tmp_path, monkeypatch):
+    from scripts import build_simulator as build
+
+    sources = build.source_map()
+    # A clean checkout contains only the public mirror, never the standalone build.
+    build.sync(DOCS, sources, check=True, standalone=False)
+    dist = tmp_path / "external export"
+    assert build.display(dist)
+    build.sync(dist, sources, check=False, standalone=True)
+    build.sync(dist, sources, check=True, standalone=True)
+    assert {p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_file()} == set(sources) | {"index.html"}
+    for name in ["index.html", "maritime_detection_simulator.html", "vendor/three/three.module.js"]:
+        target = dist / name
+        original = target.read_bytes()
+        target.write_bytes(b"stale")
+        with pytest.raises(RuntimeError, match="stale or missing"):
+            build.sync(dist, sources, check=True, standalone=True)
+        assert target.read_bytes() == b"stale"
+        target.write_bytes(original)
+    monkeypatch.setattr("sys.argv", ["build_simulator.py", "--dist", str(DOCS)])
+    with pytest.raises(SystemExit) as exc:
+        build.main()
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("profile", ["gpu", "reproducible"])
+def test_optional_docker_profiles_use_repository_root(profile):
+    import yaml
+
+    root = DOCS.parent
+    compose = root / "docker" / f"docker-compose.{profile}.yml"
+    services = yaml.safe_load(compose.read_text(encoding="utf-8"))["services"]
+    service, = services.values()
+    build = service["build"]
+    context = (compose.parent / build["context"]).resolve()
+    assert context == root
+    assert (context / build["dockerfile"]).is_file()
+    if profile == "reproducible":
+        sources = {mount.split(":")[1]: mount.split(":")[0] for mount in service["volumes"]}
+        assert (compose.parent / sources["/app"]).resolve() == root
+        assert (compose.parent / sources["/app/results"]).resolve() == root / "results"
+
+
+def test_clean_checkout_checks_tracked_pages_and_requires_explicit_output(tmp_path, monkeypatch):
+    from scripts import build_simulator as build
+
+    dist = tmp_path / "standalone"
+    monkeypatch.setattr(build, "DEFAULT_DIST", dist)
+    monkeypatch.setattr("sys.argv", ["build_simulator.py", "--check"])
+    assert build.main() == 0
+    assert not dist.exists()
+    monkeypatch.setattr("sys.argv", ["build_simulator.py", "--check", "--dist", str(dist)])
+    with pytest.raises(RuntimeError, match="stale or missing"):
+        build.main()
+    assert not dist.exists()

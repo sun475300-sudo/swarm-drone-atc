@@ -138,10 +138,10 @@ class AirspaceController:
             self._update_dynamic_separation()
             self._process_clearances(t)
             self._manage_holding_queue(t)
+            self._expire_advisories(t)
             self._scan_conflicts(t)
             self._detect_intruders(t)
             self._detect_lost_link(t)
-            self._expire_advisories(t)
             if int(round(t)) % int(self.VORONOI_INTERVAL_S) == 0:
                 self._refresh_voronoi()
 
@@ -265,43 +265,70 @@ class AirspaceController:
 
     def _update_drone_state(self, tm: TelemetryMessage) -> None:
         """텔레메트리 메시지로 드론 상태 갱신 — 신규 드론은 자동 등록, 오래된 타임스탬프는 무시"""
-        # defense in depth: 외부 입력(ws_bridge·실 텔레메트리·SITL 통합) NaN/None 가드.
-        # fastapi WS 진입 검증은 별도 경로(_normalize_live_telemetry) — 내부 CommBus 직접 호출
-        # 경로도 동일 가드. 내부 SimPy DroneAgent 는 정상 텔레메트리만 보내지만 외부 통합 시
-        # NaN 전파 → 거리 계산·CPA·CBS 휴리스틱 silent failure 위험.
-        if tm.position is None or tm.velocity is None:
+        # Validate the complete sample before replacing any part of a good state.
+        try:
+            pos = np.asarray(tm.position, dtype=float)
+            vel = np.asarray(tm.velocity, dtype=float)
+            battery = float(tm.battery_pct)
+            timestamp = float(tm.timestamp_s)
+            phase = FlightPhase[tm.flight_phase]
+        except (TypeError, ValueError, KeyError, OverflowError):
             return
-        pos = np.asarray(tm.position, dtype=float)
-        vel = np.asarray(tm.velocity, dtype=float)
-        if pos.size < 3 or vel.size < 3 or not (np.all(np.isfinite(pos)) and np.all(np.isfinite(vel))):
+        if (
+            pos.shape != (3,) or vel.shape != (3,)
+            or not np.isfinite(pos).all() or not np.isfinite(vel).all()
+            or not np.isfinite(timestamp) or timestamp < 0 or not 0 <= battery <= 100
+        ):
+            return
+        if not isinstance(tm.drone_id, str) or not tm.drone_id.strip():
+            return
+        profile = tm.profile_name if tm.is_registered else "ROGUE"
+        if not isinstance(profile, str) or profile not in DRONE_PROFILES:
             return
         drone = self._active_drones.get(tm.drone_id)
         if drone is None:
-            drone = DroneState(
-                drone_id=tm.drone_id,
-                position=pos,
-                velocity=vel,
-            )
+            drone = DroneState(drone_id=tm.drone_id, position=pos.copy(), velocity=vel.copy())
             self._active_drones[tm.drone_id] = drone
+        elif timestamp < drone.last_update_s:
+            return
         else:
-            # 타임스탬프 단조성 검증: 오래된 텔레메트리 무시
-            if tm.timestamp_s < drone.last_update_s:
-                return
-            drone.position = pos
-            drone.velocity = vel
-            drone.battery_pct = float(tm.battery_pct)
-        drone.last_update_s = float(tm.timestamp_s)
-        try:
-            drone.flight_phase = FlightPhase[tm.flight_phase]
-        except KeyError:
-            logger.warning("알 수 없는 FlightPhase: %s (drone=%s)", tm.flight_phase, tm.drone_id)
+            drone.position = pos.copy()
+            drone.velocity = vel.copy()
+        drone.battery_pct = battery
+        drone.profile_name = profile
+        drone.flight_phase = phase
+        drone.last_update_s = timestamp
 
     # ── 허가 처리 ────────────────────────────────────────────
+
+    @staticmethod
+    def _valid_request(req: ClearanceRequest) -> bool:
+        """Validate before heap comparison or coordinate conversion by either planner."""
+        if not isinstance(req.drone_id, str) or not req.drone_id.strip():
+            return False
+        if isinstance(req.priority, bool) or not isinstance(req.priority, (int, np.integer)) or req.priority < 0:
+            return False
+        try:
+            timestamp = float(req.timestamp_s)
+            origin = np.asarray(req.origin, dtype=float)
+            destination = np.asarray(req.destination, dtype=float)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if not np.isfinite(timestamp) or timestamp < 0:
+            return False
+        if any(x.shape != (3,) or not np.isfinite(x).all() for x in (origin, destination)):
+            return False
+        req.timestamp_s, req.origin, req.destination = timestamp, origin, destination
+        return True
 
     def _process_clearances(self, t: float) -> None:
         """대기 중 허가 요청을 처리 — 우선순위 큐에서 배치 추출 후 CBS 경로 계획 및 어드바이저리 발령"""
         # 대기 중 요청을 우선순위 큐에 삽입
         for req in self._pending:
+            if not self._valid_request(req):
+                if self.analytics:
+                    self.analytics.record_event("CLEARANCE_INVALID", t)
+                continue
             self.pq.push(req, req.timestamp_s)
         self._pending.clear()
 
@@ -313,65 +340,43 @@ class AirspaceController:
                 break
             batch.append(item)
 
+        # Keep the rolling window current even if this tick has no requests.
+        window = self._clearance_count_window
+        window[:] = [ts for ts in window if t - ts < 60.0]
+        window.extend([t] * len(batch))
+        self._clearances_per_sec = len(window) / 60.0
         if not batch:
             return
 
-        # CBS is reserved for small simultaneous batches. Large random
-        # takeoff bursts use the cheaper per-drone A* fallback to keep the
-        # online controller within a practical wall-clock budget.
-        cbs_waypoints: dict[str, list] = {}
-        if 3 <= len(batch) <= self._cbs_max_batch_size:
-            self._cbs_attempts += 1
-            cbs_waypoints = self._cbs_plan_batch(batch)
-            if cbs_waypoints:
-                self._cbs_successes += 1
-            else:
-                self._cbs_failures += 1
-                if self.analytics:
-                    self.analytics.record_event(
-                        "CBS_FALLBACK_ASTAR",
-                        t,
-                        batch_size=len(batch),
-                    )
-        elif len(batch) > self._cbs_max_batch_size and self.analytics:
-            self.analytics.record_event(
-                "CBS_SKIPPED_LARGE_BATCH",
-                t,
-                batch_size=len(batch),
-                max_batch_size=self._cbs_max_batch_size,
-            )
-
+        # Reject occupied endpoints before spending time on route planning.
+        # Process simultaneous requests in the existing priority order.
+        decisions = []
+        eligible: list[ClearanceRequest] = []
         for req in batch:
-            route = self.planner.plan_route(
-                drone_id=req.drone_id,
-                origin=req.origin,
-                destination=req.destination,
-                priority=req.priority,
-            )
-            approved = True
-            reason = ""
+            reason, owner = self._clearance_blocker(req, t, eligible)
+            decisions.append((req, reason, owner))
+            if not reason:
+                eligible.append(req)
+        cbs_waypoints = self._eligible_batch_paths(eligible, t)
 
-            # M-1: 목적지가 NFZ 내부인지 검증
-            for nfz in self.planner.nfz_list:
-                dist_to_nfz = float(np.linalg.norm(req.destination[:2] - nfz["center"][:2]))
-                if dist_to_nfz < nfz["radius_m"]:
-                    approved = False
-                    reason = f"destination_in_nfz:{dist_to_nfz:.0f}m"
-                    break
-
-            # Voronoi 셀 충돌 경고
-            voronoi_conflict = self._check_voronoi_conflict(req.drone_id, req.destination)
-            if voronoi_conflict:
-                approved = False
-                reason = f"voronoi_conflict:{voronoi_conflict}"
-
-            # CBS 경로가 있으면 우선 사용, 아니면 A*
-            if req.drone_id in cbs_waypoints:
-                waypoints = cbs_waypoints[req.drone_id]
-            else:
-                self._astar_count += 1
-                waypoints = [wp.position for wp in route.waypoints]
-
+        for req, reason, voronoi_conflict in decisions:
+            waypoints = []
+            if not reason:
+                route = self.planner.plan_route(
+                    drone_id=req.drone_id,
+                    origin=req.origin,
+                    destination=req.destination,
+                    priority=req.priority,
+                )
+                waypoints = cbs_waypoints.get(req.drone_id, [])
+                if not waypoints:
+                    self._astar_count += 1
+                    waypoints = [wp.position for wp in route.waypoints]
+                if waypoints:
+                    self._active_routes[req.drone_id] = route
+                else:
+                    reason = "empty_route"
+            approved = not reason
             resp = ClearanceResponse(
                 drone_id=req.drone_id,
                 approved=approved,
@@ -379,6 +384,7 @@ class AirspaceController:
                 altitude_band=(30.0, 120.0),
                 timestamp_s=t,
                 reason=reason,
+                request_timestamp_s=req.timestamp_s,
             )
             self.comm_bus.send(
                 CommMessage(
@@ -389,24 +395,62 @@ class AirspaceController:
                     channel="clearance",
                 )
             )
-            # 처리량 추적
-            self._clearance_count_window.append(t)
-            # 60초 윈도우 유지
-            self._clearance_count_window = [ts for ts in self._clearance_count_window if t - ts <= 60.0]
-            self._clearances_per_sec = len(self._clearance_count_window) / 60.0
-
-            if approved:
-                self._active_routes[req.drone_id] = route
+            if not approved:
+                self._active_routes.pop(req.drone_id, None)
             if self.analytics:
                 event = "CLEARANCE_APPROVED" if approved else "CLEARANCE_DENIED"
-                self.analytics.record_event(event, t, drone_id=req.drone_id, voronoi_conflict=voronoi_conflict)
+                self.analytics.record_event(
+                    event, t, drone_id=req.drone_id, voronoi_conflict=voronoi_conflict,
+                    request_timestamp_s=req.timestamp_s, reason=reason,
+                )
+
+    def _clearance_blocker(
+        self, req: ClearanceRequest, t: float, eligible: list[ClearanceRequest],
+    ) -> tuple[str, str]:
+        timeout = float(self.config.get("controller", {}).get("clearance_timeout_s", 300))
+        if not req.timestamp_s <= t < req.timestamp_s + timeout:
+            return "expired_request", ""
+        for nfz in self.planner.nfz_list:
+            dist = float(np.linalg.norm(req.destination[:2] - nfz["center"][:2]))
+            if dist < nfz["radius_m"]:
+                return f"destination_in_nfz:{dist:.0f}m", ""
+        for point in (req.origin, req.destination):
+            owner = self._check_voronoi_conflict(req.drone_id, point)
+            if owner:
+                return f"voronoi_conflict:{owner}", owner
+        for other in eligible:
+            if np.linalg.norm(req.origin[:2] - other.origin[:2]) < self._lat_min:
+                return f"departure_occupied:{other.drone_id}", ""
+        return "", ""
+
+    def _eligible_batch_paths(self, batch: list[ClearanceRequest], t: float) -> dict[str, list]:
+        if self._disable_cbs or len(batch) < 3:
+            return {}
+        if len(batch) > self._cbs_max_batch_size:
+            if self.analytics:
+                self.analytics.record_event(
+                    "CBS_SKIPPED_LARGE_BATCH", t, batch_size=len(batch),
+                    max_batch_size=self._cbs_max_batch_size,
+                )
+            return {}
+        self._cbs_attempts += 1
+        paths = self._cbs_plan_batch(batch)
+        if paths:
+            self._cbs_successes += 1
+        else:
+            self._cbs_failures += 1
+            if self.analytics:
+                self.analytics.record_event("CBS_FALLBACK_ASTAR", t, batch_size=len(batch))
+        return paths
+
+    def _half_side_m(self) -> float:
+        """Use the same centred square as the simulated airspace."""
+        bounds = self.config.get("airspace", {}).get("bounds_km", {})
+        return abs(float(bounds.get("x", [-5, 5])[1])) * 1000.0
 
     def _cbs_plan_batch(self, batch: list) -> dict[str, list]:
         """CBS로 동시 요청 배치의 충돌 없는 경로 세트 계산"""
-        bounds_m = max(
-            abs(self.config.get("airspace", {}).get("bounds_km", {}).get("x", [-5, 5])[1]) * 1000,
-            5000.0,
-        )
+        bounds_m = self._half_side_m()
         grid_bounds = {
             "x": [int(-bounds_m / GRID_RESOLUTION), int(bounds_m / GRID_RESOLUTION)],
             "y": [int(-bounds_m / GRID_RESOLUTION), int(bounds_m / GRID_RESOLUTION)],
@@ -445,22 +489,26 @@ class AirspaceController:
         return result
 
     def _check_voronoi_conflict(self, drone_id: str, destination: np.ndarray) -> str:
+        """Check actual endpoint occupancy, including between partition refreshes.
+
+        The cells tile the entire map. Treating a distant owner's whole cell as
+        occupied permanently denied every new applicant once three drones flew.
+        A cell without a matching position remains conservatively reserved.
         """
-        Voronoi 셀을 활용하여 목적지가 다른 드론의 할당 셀에 진입하는지 확인.
-        충돌하는 드론 ID를 반환, 없으면 빈 문자열.
-        """
-        if not self._voronoi_cells:
-            return ""
-        dest_2d = destination[:2]
-        for owner_id, cell in self._voronoi_cells.items():
-            if owner_id == drone_id:
+        point = destination[:2]
+        min_sq = self._lat_min**2
+        for did, drone in self._active_drones.items():
+            if did == drone_id or not drone.is_active:
+                continue
+            dx, dy = drone.position[:2] - point
+            if dx * dx + dy * dy < min_sq:
+                return did
+        for did, cell in self._voronoi_cells.items():
+            if did == drone_id or did in self._active_drones:
                 continue
             vertices = getattr(cell, "vertices", None)
-            if vertices is None or len(vertices) < 3:
-                continue
-            # 점이 볼록 다각형 내부에 있는지 판정 (winding number)
-            if _point_in_polygon(dest_2d, vertices):
-                return owner_id
+            if vertices is not None and len(vertices) >= 3 and _point_in_polygon(point, vertices):
+                return did
         return ""
 
     # ── 충돌 스캔 ────────────────────────────────────────────
@@ -578,7 +626,7 @@ class AirspaceController:
                         t,
                         advisory_id=adv.advisory_id,
                         target=target.drone_id,
-                        type=adv.advisory_type,
+                        advisory_type=adv.advisory_type,
                     )
 
                 # Dynamic rerouting: 위협 위치를 피해 경로 재계획
@@ -726,7 +774,7 @@ class AirspaceController:
 
     def _expire_advisories(self, t: float) -> None:
         """duration_s를 초과한 어드바이저리를 만료 처리하여 _advisories 딕셔너리에서 제거"""
-        expired = [aid for aid, adv in self._advisories.items() if t > adv.timestamp_s + adv.duration_s]
+        expired = [aid for aid, adv in self._advisories.items() if t >= adv.timestamp_s + adv.duration_s]
         for aid in expired:
             del self._advisories[aid]
 
@@ -734,26 +782,23 @@ class AirspaceController:
 
     def _refresh_voronoi(self) -> None:
         """활성 드론 위치 기반 Voronoi 공역 분할 갱신 — 드론 3대 이상일 때만 실행"""
-        if not self._active_drones:
-            return
         positions = {did: d.position.copy() for did, d in self._active_drones.items() if d.is_active}
-        if len(positions) >= 3:
-            bounds_m = max(
-                abs(self.config.get("airspace", {}).get("bounds_km", {}).get("x", [-5, 5])[1]) * 1000,
-                5000.0,
-            )
-            bounds_dict = {
-                "x": [-bounds_m, bounds_m],
-                "y": [-bounds_m, bounds_m],
-            }
-            try:
-                self._voronoi_cells = compute_voronoi_partition(positions, bounds_dict)
-                self._apply_density_based_separation()
-            except Exception as exc:
-                # 2차 점검 #4: 예외 시 stale Voronoi 셀을 다음 갱신(10s)까지 그대로 사용하면
-                # 드론 위치가 크게 바뀐 뒤 clearance 판정이 부정확해진다. 명시 클리어.
-                logger.warning("Voronoi partition failed with %d drones: %s", len(positions), exc)
-                self._voronoi_cells = {}
+        if len(positions) < 3:
+            self._voronoi_cells = {}
+            return
+        bounds_m = self._half_side_m()
+        bounds_dict = {
+            "x": [-bounds_m, bounds_m],
+            "y": [-bounds_m, bounds_m],
+        }
+        try:
+            self._voronoi_cells = compute_voronoi_partition(positions, bounds_dict)
+            self._apply_density_based_separation()
+        except Exception as exc:
+            # 2차 점검 #4: 예외 시 stale Voronoi 셀을 다음 갱신(10s)까지 그대로 사용하면
+            # 드론 위치가 크게 바뀐 뒤 clearance 판정이 부정확해진다. 명시 클리어.
+            logger.warning("Voronoi partition failed with %d drones: %s", len(positions), exc)
+            self._voronoi_cells = {}
 
     def _apply_density_based_separation(self) -> None:
         """

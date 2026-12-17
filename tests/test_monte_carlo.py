@@ -136,3 +136,19 @@ def test_invalid_area_is_rejected_before_simulation(area, monkeypatch):
     monkeypatch.setattr(SwarmSimulator, "run", lambda *a, **kw: pytest.fail("invalid area was accepted"))
     with pytest.raises(ValueError, match="area_size_km2"):
         _run_single(({"area_size_km2": area}, 42))
+
+
+def test_landing_pads_stay_inside_geofence_for_small_airspace():
+    from simulation.simulator import SwarmSimulator
+
+    small = SwarmSimulator(seed=1, scenario_cfg={
+        "drones": {"default_count": 5},
+        "airspace": {"bounds_km": {"x": [-2.5, 2.5], "y": [-2.5, 2.5]}},
+    })
+    geofence = small.bounds_m * 0.9
+    for pad in small.landing_pads.values():
+        assert max(abs(pad[0]), abs(pad[1])) < geofence
+
+    default = SwarmSimulator(seed=1, scenario_cfg={"drones": {"default_count": 5}})
+    for name, pad in default.landing_pads.items():
+        assert pad.tolist() == SwarmSimulator.LANDING_PADS[name].tolist()

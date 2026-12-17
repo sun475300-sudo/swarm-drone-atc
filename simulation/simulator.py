@@ -122,6 +122,10 @@ class SwarmSimulator:
         # 공역 경계
         bounds_km = self.cfg.get("airspace", {}).get("bounds_km", {})
         self.bounds_m = abs(float(bounds_km.get("x", [-5, 5])[1])) * 1000.0
+        # 착륙 패드를 공역 크기에 맞춰 지오펜스(경계의 90%) 안쪽으로 축소한다.
+        # 기본 10 km 공역(±5 km)에서는 배율 1.0이라 기존 ±3 km 배치와 같다.
+        pad_scale = min(1.0, 0.6 * self.bounds_m / 3000.0)
+        self.landing_pads = {name: pad * pad_scale for name, pad in self.LANDING_PADS.items()}
 
         # SimPy
         self.env = simpy.Environment()
@@ -164,7 +168,6 @@ class SwarmSimulator:
             analytics=self.analytics,
         )
         self.wind_models: list[WindModel] = build_wind_models(self.cfg.get("weather", {}), self.rng)
-        self.landing_pads = self.LANDING_PADS
 
         # APF 힘 캐시 (배치 계산 → 각 드론 프로세스 참조)
         self.apf_forces: dict[str, np.ndarray] = {}
@@ -247,7 +250,7 @@ class SwarmSimulator:
         dt = 1.0 / float(self.cfg.get("simulation", {}).get("time_step_hz", 10))
         profiles = ["COMMERCIAL_DELIVERY", "SURVEILLANCE", "EMERGENCY", "RECREATIONAL"]
         weights = [0.55, 0.25, 0.10, 0.10]
-        pad_list = list(self.LANDING_PADS.values())
+        pad_list = list(self.landing_pads.values())
         pad_count = max(1, len(pad_list))
         slots_per_pad = int(np.ceil(self._n_drones / pad_count))
         grid_width = max(1, int(np.ceil(np.sqrt(slots_per_pad))))
@@ -311,7 +314,7 @@ class SwarmSimulator:
         if drone_id is None:
             drone_id = f"DR{len(self._drones):03d}"
         if position is None:
-            pad_list = list(self.LANDING_PADS.values())
+            pad_list = list(self.landing_pads.values())
             position = pad_list[self.rng.integers(len(pad_list))].copy()
             position[2] = 0.0
 
@@ -343,7 +346,7 @@ class SwarmSimulator:
         return True
 
     def _assign_goal(self, drone: DroneState) -> None:
-        pad_list = list(self.LANDING_PADS.values())
+        pad_list = list(self.landing_pads.values())
         goal = pad_list[self.rng.integers(len(pad_list))].copy()
         for _ in range(10):
             if np.linalg.norm(goal[:2] - drone.position[:2]) > 1500:

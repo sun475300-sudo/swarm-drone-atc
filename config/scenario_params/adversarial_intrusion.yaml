@@ -1,17 +1,13 @@
 scenario: s07_adversarial_intrusion
-description: "적대적 드론 침입 — 탐지 지연시간 및 오탐율 검증"
+description: "미등록 드론 침입 — 허가 없이 이륙한 3기의 탐지 시간과 등록 기체의 회피"
 
+# 탐지 센서는 모의하지 않는다. 관제가 침입 기체의 위치를 받는 순간을 탐지로 본다.
 drone_count: 50
 simulation_duration_min: 15
 intrusion:
-  count: 3                     # 침입 드론 수
+  count: 3                        # drone_count에 포함된다
   start_time_min: 5.0
-  behavior:
-    RANDOM_WALK: 0.4
-    BEELINE_HIGH_DENSITY: 0.4  # 고밀도 구역 직행
-    LOITER: 0.2
 
 success_criteria:
-  detection_rate_min: 0.95
-  detection_latency_p90_s: 5.0
-  false_positive_rate_pct_max: 0.1
+  collision_rate_per_1000h: 0.0
+  intrusion_detection_p90_s: 5.0

@@ -37,6 +37,7 @@ from simulation.apf_engine.apf import (
 )
 from simulation.cbs_planner.cbs import GRID_RESOLUTION
 from simulation.drone_agent import DroneAgent as _DroneAgent
+from simulation.encounters import place_encounters
 from simulation.spatial_hash import SpatialHash
 from simulation.weather import WindModel, build_wind_models
 from src.airspace_control.agents.drone_profiles import DRONE_PROFILES
@@ -181,7 +182,12 @@ class SwarmSimulator:
         fi = self.cfg.get("failure_injection", {})
         self._failure_rate: float = float(fi.get("drone_failure_rate", 0.0))
         self._comms_loss_rate: float = float(fi.get("comms_loss_rate", 0.0))
-        self._failure_types_pool = [FailureType.MOTOR_FAILURE, FailureType.BATTERY_CRITICAL, FailureType.GPS_LOSS]
+        self._failure_window = (float(fi.get("start_s", 0.0)), float(fi.get("end_s", np.inf)))
+        types = fi.get("failure_types") or {"MOTOR_FAILURE": 1, "BATTERY_CRITICAL": 1, "GPS_LOSS": 1}
+        self._failure_types_pool = [FailureType[name] for name in types]
+        weights = np.array(list(types.values()), dtype=float)
+        self._failure_weights = weights / weights.sum()
+        self._comms_outages: dict = fi.get("comms_outages", {})
 
         # Ablation 토글 (Phase 286): 안전망 계층을 선택적으로 비활성화.
         # 미설정 시 모든 계층 활성 — 기존 동작과 완전 동일.
@@ -213,6 +219,11 @@ class SwarmSimulator:
         self.env.process(self._analytics_loop())
         if self._failure_rate > 0 or self._comms_loss_rate > 0:
             self.env.process(self._failure_injection_loop())
+        if self._comms_outages:
+            low, high = self._comms_outages["drone_count"]
+            count = min(int(self.rng.integers(low, high + 1)), len(self._drones))
+            for drone_id in self.rng.choice(list(self._drones), count, replace=False):
+                self.env.process(self._comms_outage(self._drones[drone_id]))
 
     def run(self, duration_s: float | None = None) -> SimulationResult:
         """메인 실행 루프를 수행한다."""
@@ -254,8 +265,14 @@ class SwarmSimulator:
 
     def _spawn_drones(self) -> None:
         dt = 1.0 / float(self.cfg.get("simulation", {}).get("time_step_hz", 10))
-        profiles = ["COMMERCIAL_DELIVERY", "SURVEILLANCE", "EMERGENCY", "RECREATIONAL"]
-        weights = [0.55, 0.25, 0.10, 0.10]
+        drones_cfg = self.cfg.get("drones", {})
+        mix = drones_cfg.get("profile_weights") or {
+            "COMMERCIAL_DELIVERY": 0.55, "SURVEILLANCE": 0.25, "EMERGENCY": 0.10, "RECREATIONAL": 0.10,
+        }
+        if unknown := mix.keys() - DRONE_PROFILES.keys():
+            raise ValueError(f"unknown drone profile: {sorted(unknown)}")
+        profiles, weights = list(mix), np.array(list(mix.values()), dtype=float)
+        weights /= weights.sum()
         pad_list = list(self.landing_pads.values())
         pad_count = max(1, len(pad_list))
         slots_per_pad = int(np.ceil(self._n_drones / pad_count))
@@ -272,6 +289,10 @@ class SwarmSimulator:
 
         scenario_drones = self.cfg.get("scenario", {}).get("drones", {})
         n_rogue = int(scenario_drones.get("n_rogue", 0))
+        first_departure = np.zeros(self._n_drones)
+        if arrival_rate := float(drones_cfg.get("arrival_rate_per_min", 0.0)):
+            first_departure = np.cumsum(self.rng.exponential(60.0 / arrival_rate, self._n_drones))
+        first_departure[:n_rogue] = float(scenario_drones.get("rogue_start_s", 0.0))
 
         for i in range(self._n_drones):
             pad = pad_list[i % pad_count].copy()
@@ -310,8 +331,10 @@ class SwarmSimulator:
             self._assign_goal(drone)
             self._drones[drone.drone_id] = drone
 
-            agent = _DroneAgent(self.env, drone, self, dt)
+            agent = _DroneAgent(self.env, drone, self, dt, not_before_s=float(first_departure[i]))
             self.env.process(agent.run())
+        if encounters := self.cfg.get("encounters"):
+            place_encounters(self, encounters)
 
     def add_drone(self, drone_id: str | None = None, position: np.ndarray | None = None,
                   profile: str = "COMMERCIAL_DELIVERY") -> DroneState:
@@ -423,7 +446,7 @@ class SwarmSimulator:
 
                 # L-2 설계 결정: all_active에 TAKEOFF/LANDING 포함 (이웃 풀로 가시)
                 # → 다른 드론이 이착륙 드론을 피하지만, 이착륙 드론 자체는 고정 수직 프로파일 유지
-                all_active = [_drone_to_apf(d) for d in self._drones.values() if d.is_active]
+                all_active = [_drone_to_apf(d) for d in self._drones.values() if d.is_airborne]
                 self.apf_forces = batch_compute_forces(
                     states, goals, [], comm_range=300.0, wind_speeds=wind_speeds, neighbor_states=all_active,
                     repulsion_scale=GRID_RESOLUTION**3,
@@ -436,9 +459,12 @@ class SwarmSimulator:
     def _failure_injection_loop(self):
         """5초 주기: 확률 기반 고장/통신 두절 자동 주입"""
         INJECT_INTERVAL_S = 5.0
+        start_s, end_s = self._failure_window
         while True:
             yield self.env.timeout(INJECT_INTERVAL_S)
             t = float(self.env.now)
+            if not start_s <= t <= end_s:
+                continue
 
             for drone in self._drones.values():
                 if not drone.is_active or drone.flight_phase in (
@@ -454,8 +480,13 @@ class SwarmSimulator:
                     and drone.failure_type == FailureType.NONE
                     and self.rng.random() < self._failure_rate * INJECT_INTERVAL_S / 60.0
                 ):
-                    failure = self.rng.choice(self._failure_types_pool)
-                    drone.failure_type = failure
+                    failure = self._failure_types_pool[
+                        self.rng.choice(len(self._failure_types_pool), p=self._failure_weights)
+                    ]
+                    if failure == FailureType.COMMS_LOSS:
+                        drone.comms_status = CommsStatus.LOST
+                    else:
+                        drone.failure_type = failure
                     if failure == FailureType.MOTOR_FAILURE:
                         drone.flight_phase = FlightPhase.FAILED
                     elif failure == FailureType.BATTERY_CRITICAL:
@@ -483,6 +514,14 @@ class SwarmSimulator:
                             drone_id=drone.drone_id,
                         )
 
+    def _comms_outage(self, drone: DroneState):
+        """정해진 범위 안의 시각에 한 기체의 통신을 끊었다가 되살린다."""
+        yield self.env.timeout(float(self.rng.uniform(*self._comms_outages["start_s"])))
+        drone.comms_status = CommsStatus.LOST
+        self.analytics.record_event("COMMS_LOSS_INJECTED", float(self.env.now), drone_id=drone.drone_id)
+        yield self.env.timeout(float(self.rng.uniform(*self._comms_outages["duration_s"])))
+        drone.comms_status = CommsStatus.NOMINAL
+
     def _analytics_loop(self):
         """1 Hz: 전체 드론 스냅샷 + 충돌 감지 (Spatial Hash 기반)"""
         sh = SpatialHash(cell_size=50.0)
@@ -497,10 +536,9 @@ class SwarmSimulator:
                 self.controller.update_wind_speed(float(np.linalg.norm(self.wind_at(cruise_level, t))))
 
             # Spatial Hash로 충돌 감지 (5 m 이내) — O(N·k)
-            # A1: LANDING 드론은 충돌 스캔에서 제외 (착지 중 수직 프로파일은 안전)
             sh.clear()
             for did, d in self._drones.items():
-                if d.is_active and d.flight_phase != FlightPhase.LANDING:
+                if d.is_airborne:
                     sh.insert(did, d.position)
 
             for id_a, id_b, dist in sh.query_pairs_with_dist(self._sep_lateral):

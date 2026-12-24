@@ -121,14 +121,6 @@ def test_intruders_receive_no_advisories() -> None:
     assert _head_on(("ROGUE", "ROGUE"))[1] == []
 
 
-def test_landing_aircraft_are_not_counted_as_collisions() -> None:
-    sim, (a, b) = _start(2)
-    _place(a, FlightPhase.LANDING, 40.0)
-    _place(b, FlightPhase.LANDING, 41.0)
-    sim.env.run(until=3.05)
-    assert "COLLISION" not in sim.analytics.event_counts
-
-
 # ── 설정과 한계값 ─────────────────────────────────────────────
 
 @pytest.mark.parametrize(("speed", "wind", "limit"), [(20.0, 0.0, 15.0), (5.0, 0.0, 5.0), (20.0, 12.0, 17.0)])

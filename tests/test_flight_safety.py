@@ -99,6 +99,26 @@ def test_descent_is_only_ordered_with_room_below() -> None:
     assert gen._classify(cruising("A", 0, 10, 40), cruising("B", 400, -10, 40), 20.0)[0] == "CLIMB"
 
 
+@pytest.mark.parametrize(("occupied_m", "expected"), [((), "DESCEND"), ((37.5,), "CLIMB"), ((37.5, 82.5), "TURN")])
+def test_evasion_avoids_levels_used_by_other_aircraft(occupied_m: tuple, expected: str) -> None:
+    """피할 고도에 다른 기체가 있으면 반대 고도로, 둘 다 막혔으면 옆으로 피한다."""
+    sim = _sim(2 + len(occupied_m))
+    a, b, *others = sim._drones.values()
+    _fly(a, MEETING - [300.0, 0, 0], MEETING + [1500.0, 0, 0])
+    _fly(b, MEETING + [300.0, 0, 0], MEETING - [1500.0, 0, 0])
+    for drone, z in zip(others, occupied_m, strict=True):  # 만날 지점의 위아래에 멈춰 있는 두절 기체
+        _fly(drone, [*MEETING[:2], z], MEETING + [0, 1500.0, 0])
+        drone.comms_status = CommsStatus.LOST
+    sim.controller._active_drones.update({d.drone_id: d for d in sim._drones.values()})
+    closest = min(
+        float(np.linalg.norm(p.position - q.position))
+        for _ in _step(sim, 40) for p, q in ((a, b), *((b, d) for d in others))
+    )
+    first = next(e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED")
+    assert first["target"] == b.drone_id and first["advisory_type"].startswith(expected)
+    assert closest >= 15.0
+
+
 def test_default_fleet_rarely_collides() -> None:
     """수정 전에는 같은 조건에서 충돌 쌍이 실행당 평균 5쌍이었다."""
     pairs = set()
@@ -169,6 +189,14 @@ def test_new_zone_reroutes_aircraft_that_would_cross_it() -> None:
     assert sim.controller.add_dynamic_nfz("T1", ahead, 300.0, sim.env.now) >= 1
     for _ in _step(sim, 150, hz=2):
         assert not _inside(drone.position, ahead, 300.0) or drone.flight_phase not in AIRBORNE
+
+
+def test_zone_boundary_does_not_throw_an_evading_aircraft_from_side_to_side() -> None:
+    planner = _sim(1).planner
+    just_outside = np.array([-620.0, 0.0, 60.0])
+    left, right = (planner.keep_out(just_outside, np.array([15.0, vy, 0.0])) for vy in (0.5, -0.5))
+    assert left[0] <= 0.0 and right[0] <= 0.0
+    assert np.linalg.norm(left - right) < 2.0
 
 
 def test_routes_and_flights_avoid_the_no_fly_zone() -> None:
@@ -263,6 +291,29 @@ def test_gps_loss_holds_then_lands_where_it_is() -> None:
     phases = [p for _, p in _phases(sim, drone, 60)]
     assert phases == ["HOLDING", "LANDING", "GROUNDED"]
     assert np.linalg.norm((drone.position - before)[:2]) < 5.0
+
+
+def test_cruising_aircraft_keeps_clear_of_one_falling_with_motor_failure() -> None:
+    sim = _sim(2)
+    cruising, falling = sim._drones.values()
+    _fly(cruising, MEETING - [300.0, 0, 0], MEETING + [1500.0, 0, 0])
+    _fly(falling, MEETING + [0, 0, 45.0], MEETING + [0, 1500.0, 0])  # 30초 뒤 같은 고도와 위치를 지난다
+    falling.failure_type, falling.flight_phase = FailureType.MOTOR_FAILURE, FlightPhase.FAILED
+    closest = min(float(np.linalg.norm(cruising.position - falling.position)) for _ in _step(sim, 60))
+    assert closest >= 15.0
+
+
+@pytest.mark.parametrize("phase", [FlightPhase.FAILED, FlightPhase.LANDING])
+def test_collisions_with_descending_aircraft_are_counted(phase: FlightPhase) -> None:
+    sim = _sim(2)
+    a, b = sim._drones.values()
+    _fly(a, MEETING, MEETING + [1500.0, 0, 0])
+    _fly(b, MEETING + [0, 2.0, 0], MEETING + [1500.0, 0, 0])
+    b.flight_phase = phase
+    b.failure_type = FailureType.MOTOR_FAILURE if phase == FlightPhase.FAILED else FailureType.NONE
+    a.flight_phase = FlightPhase.HOLDING
+    sim.env.run(until=1.05)
+    assert sim.analytics.event_counts.get("COLLISION") == 1
 
 
 def test_aircraft_return_to_a_pad_outside_no_fly_zones() -> None:

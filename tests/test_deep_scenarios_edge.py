@@ -76,7 +76,7 @@ def test_wind_enabled_runs():
     cfg = {
         "drones": {"default_count": 20},
         "weather": {"wind_models": [
-            {"type": "uniform", "velocity": [12.0, 0.0, 0.0]},
+            {"type": "constant", "speed_ms": 12.0, "direction_deg": 0.0},
         ]},
     }
     r = sim_result(cfg)

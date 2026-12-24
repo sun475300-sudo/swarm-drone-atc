@@ -95,6 +95,11 @@ class DroneState:
         return self.flight_phase not in (FlightPhase.GROUNDED, FlightPhase.FAILED)
 
     @property
+    def is_airborne(self) -> bool:
+        """공중에 있는지 판정한다. 고장으로 내려오는 기체도 포함한다."""
+        return self.is_active or (self.flight_phase == FlightPhase.FAILED and float(self.position[2]) > 0.0)
+
+    @property
     def is_failed(self) -> bool:
         """`failed` 여부를 반환한다."""
         return self.failure_type != FailureType.NONE

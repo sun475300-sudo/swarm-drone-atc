@@ -93,16 +93,24 @@ class FlightPathPlanner:
             float(np.linalg.norm(point[:2] - nfz['center'][:2])) < nfz['radius_m'] for nfz in self.nfz_list
         )
 
-    def keep_out(self, position: np.ndarray, velocity: np.ndarray, lookahead_s: float = 5.0) -> np.ndarray:
-        """곧 금지구역에 들어갈 속도라면 중심 쪽 성분을 없애 경계를 따라가게 한다. 안에서 나오는 중이면 그대로 둔다."""
+    def keep_out(
+        self, position: np.ndarray, velocity: np.ndarray, go_around: bool = False, lookahead_s: float = 5.0,
+    ) -> np.ndarray:
+        """곧 금지구역에 들어갈 속도라면 중심 쪽 성분을 없앤다. 안에서 나오는 중이면 그대로 둔다.
+
+        go_around는 구역 너머의 목적지로 가는 기체가 경계에서 멈추지 않도록 같은 빠르기로 돌아가게 한다.
+        """
         for nfz in self.nfz_list:
             offset = position[:2] - nfz['center'][:2]
             distance = float(np.linalg.norm(offset))
             ahead = float(np.linalg.norm(offset + velocity[:2] * lookahead_s))
             if ahead < nfz['radius_m'] <= distance:
-                outward = offset / distance
+                tangent = np.array([-offset[1], offset[0]]) / distance
+                along = float(velocity[:2] @ tangent)
+                if go_around:
+                    along = float(np.copysign(np.linalg.norm(velocity[:2]), along))
                 velocity = velocity.copy()
-                velocity[:2] -= min(0.0, float(velocity[:2] @ outward)) * outward
+                velocity[:2] = along * tangent
         return velocity
 
     def passable(self, cur: GridNode, nxt: GridNode) -> bool:

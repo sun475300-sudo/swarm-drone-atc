@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import itertools
 import logging
-import math
 import time
 from pathlib import Path
 
@@ -25,6 +24,7 @@ def _load_mc_config() -> dict:
 
 def _run_single(args: tuple) -> dict:
     """단일 설정 실행 (joblib 워커용) — SwarmSimulator 기반"""
+    from simulation.scenario_runner import square_airspace
     from simulation.simulator import SwarmSimulator
 
     config_combo, seed = args
@@ -35,16 +35,7 @@ def _run_single(args: tuple) -> dict:
         "drones": {"default_count": drone_count},
     }
 
-    # The simulator uses a centred square in km. Previously different
-    # area labels were all applied to the same default 10 km square.
-    area = float(config_combo.get("area_size_km2", 100.0))
-    if not math.isfinite(area) or area <= 0:
-        raise ValueError("area_size_km2 must be finite and positive")
-    half_side_km = math.sqrt(area) / 2
-    scenario_cfg["airspace"] = {
-        "area_km2": area,
-        "bounds_km": {axis: [-half_side_km, half_side_km] for axis in ("x", "y")},
-    }
+    scenario_cfg["airspace"] = square_airspace(float(config_combo.get("area_size_km2", 100.0)))
 
     # 기상 오버라이드
     wind = config_combo.get("wind_speed_ms", 0)

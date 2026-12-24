@@ -14,6 +14,7 @@ from __future__ import annotations
 import heapq
 import logging
 import uuid
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -137,6 +138,8 @@ class AirspaceController:
         # Ablation 토글 (Phase 286): CBS 계층 비활성 시 per-drone A* 폴백만 사용.
         # 미설정 시 기존 동작과 완전 동일.
         self._disable_cbs = bool(config.get("ablation", {}).get("disable_cbs", False))
+        # False면 경로를 미리 짜지 않고 목적지만 알려 준다. 금지구역과 다른 기체는 비행 중에 피한다.
+        self._plan_routes = bool(config.get("controller", {}).get("plan_routes", True))
 
         # 텔레메트리/허가 요청 수신 구독
         comm_bus.subscribe("CONTROLLER", self._on_message)
@@ -384,7 +387,7 @@ class AirspaceController:
         for req, reason, voronoi_conflict in decisions:
             waypoints = []
             if not reason:
-                waypoints = cbs_waypoints.get(req.drone_id, [])
+                waypoints = cbs_waypoints.get(req.drone_id, []) if self._plan_routes else [req.destination.copy()]
                 if not waypoints:
                     self._astar_count += 1
                     waypoints = self._astar_waypoints(req.drone_id, req.origin, req.destination)
@@ -444,7 +447,7 @@ class AirspaceController:
         return "", ""
 
     def _eligible_batch_paths(self, batch: list[ClearanceRequest], t: float) -> dict[str, list]:
-        if self._disable_cbs or len(batch) < 3:
+        if self._disable_cbs or not self._plan_routes or len(batch) < 3:
             return {}
         if len(batch) > self._cbs_max_batch_size:
             if self.analytics:
@@ -541,7 +544,7 @@ class AirspaceController:
 
     def _scan_conflicts(self, t: float) -> None:
         """CPA 기반 충돌 예측 — 예측 시간 안에 만날 수 있는 쌍을 모두 보고 급한 순서로 권고를 보낸다."""
-        drones = [d for d in self._active_drones.values() if d.is_active]
+        drones = [d for d in self._active_drones.values() if d.is_airborne]
         if len(drones) < 2:
             return
 
@@ -596,8 +599,10 @@ class AirspaceController:
             if not able:
                 continue
             target = able[0] if len(able) == 1 else self._pick_target(da, db)
+            threat = db if target is da else da
             adv = self.advisory_gen.generate(
-                target, db if target is da else da, float(cpa_dist[k]), float(cpa_t[k]), t
+                target, threat, float(cpa_dist[k]), float(cpa_t[k]), t,
+                level_free=partial(self._level_is_free, (i, j) if target is da else (j, i), pos, vel),
             )
             ordered.add(target.drone_id)
             self._send_advisory(adv)
@@ -606,6 +611,16 @@ class AirspaceController:
                     "ADVISORY_ISSUED", t, advisory_id=adv.advisory_id, target=target.drone_id,
                     advisory_type=adv.advisory_type,
                 )
+
+    def _level_is_free(self, pair: tuple[int, int], pos: np.ndarray, vel: np.ndarray, altitude: float) -> bool:
+        """pair[0]이 altitude로 옮겨도 상대(pair[1]) 말고 다른 기체와 가까워지지 않는지 확인한다."""
+        rel_pos, rel_vel = pos[:, :2] - pos[pair[0], :2], vel[:, :2] - vel[pair[0], :2]
+        s = np.clip(
+            -(rel_pos * rel_vel).sum(axis=1) / np.maximum((rel_vel**2).sum(axis=1), 1e-9), 0.0, self.MIN_LOOKAHEAD_S
+        )
+        close = np.linalg.norm(rel_pos + rel_vel * s[:, None], axis=1) < self._lat_min
+        close[list(pair)] = False
+        return not bool((close & (np.abs(pos[:, 2] + vel[:, 2] * s - altitude) < self._vert_min)).any())
 
     def _send_advisory(self, adv: ResolutionAdvisory) -> None:
         self._advisories[adv.advisory_id] = adv
@@ -655,7 +670,7 @@ class AirspaceController:
         for did, drone in self._active_drones.items():
             if did in self._intruders:
                 continue
-            if getattr(drone, "profile_name", "") == "ROGUE":
+            if getattr(drone, "profile_name", "") == "ROGUE" and drone.is_active:
                 threat = self._threat_level(drone)
                 alert = IntrusionAlert(
                     alert_id=f"ALT-{uuid.uuid4().hex[:6].upper()}",

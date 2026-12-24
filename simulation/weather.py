@@ -116,6 +116,17 @@ class ShearWind(WindModel):
         ])
 
 
+_WIND_MODELS: dict[str, tuple[type[WindModel], dict[str, float]]] = {
+    "constant": (ConstantWind, {"speed_ms": 0.0, "direction_deg": 0.0}),
+    "variable": (VariableWind, {
+        "mean_speed_ms": 2.0, "direction_deg": 0.0, "gust_speed_ms": 5.0, "gust_duration_s": 10.0,
+    }),
+    "shear": (ShearWind, {
+        "low_alt_speed_ms": 1.0, "high_alt_speed_ms": 8.0, "direction_deg": 0.0, "transition_alt_m": 60.0,
+    }),
+}
+
+
 def build_wind_models(
     weather_cfg: dict,
     rng: np.random.Generator | None = None,
@@ -139,24 +150,11 @@ def build_wind_models(
     models: list[WindModel] = []
     for cfg in weather_cfg.get("wind_models", []):
         wtype = cfg.get("type", "constant")
-        if wtype == "constant":
-            models.append(ConstantWind(
-                speed_ms=float(cfg.get("speed_ms", 0.0)),
-                direction_deg=float(cfg.get("direction_deg", 0.0)),
-            ))
-        elif wtype == "variable":
-            models.append(VariableWind(
-                mean_speed_ms=float(cfg.get("mean_speed_ms", 2.0)),
-                direction_deg=float(cfg.get("direction_deg", 0.0)),
-                gust_speed_ms=float(cfg.get("gust_speed_ms", 5.0)),
-                gust_duration_s=float(cfg.get("gust_duration_s", 10.0)),
-                rng=rng,
-            ))
-        elif wtype == "shear":
-            models.append(ShearWind(
-                low_alt_speed_ms=float(cfg.get("low_alt_speed_ms", 1.0)),
-                high_alt_speed_ms=float(cfg.get("high_alt_speed_ms", 8.0)),
-                direction_deg=float(cfg.get("direction_deg", 0.0)),
-                transition_alt_m=float(cfg.get("transition_alt_m", 60.0)),
-            ))
+        if wtype not in _WIND_MODELS:
+            raise ValueError(f"unknown wind model: {wtype}")
+        model, defaults = _WIND_MODELS[wtype]
+        if unknown := cfg.keys() - defaults.keys() - {"type"}:
+            raise ValueError(f"unknown {wtype} wind settings: {sorted(unknown)}")
+        params = {name: float(cfg.get(name, default)) for name, default in defaults.items()}
+        models.append(model(**params, rng=rng) if model is VariableWind else model(**params))
     return models

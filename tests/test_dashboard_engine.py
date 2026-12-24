@@ -39,7 +39,7 @@ def test_choosing_a_scenario_applies_its_conditions(scenario: str) -> None:
     elif scenario == "adversarial_intrusion":
         assert sum(d.profile_name == "ROGUE" for d in state.drones.values()) == 3
     else:
-        assert state.engine._comms_loss_rate > 0
+        assert state.engine._comms_outages["drone_count"] == [1, 10]
 
 
 def test_wind_switch_adds_to_the_running_simulation() -> None:

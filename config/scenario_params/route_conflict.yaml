@@ -1,20 +1,15 @@
 scenario: s04_route_conflict_resolution
-description: "경로 충돌 해소 시나리오 — TCAS-like 알고리즘 정확성"
+description: "경로 충돌 해소 — 정면·직각·합류·추월로 만나는 24쌍의 회피 성공 여부"
 
-conflict_geometries:
-  - type: head_on
-    count: 100
-    noise_std_m: 2.0
-  - type: crossing_90deg
-    count: 100
-    noise_std_m: 2.0
-  - type: overtake
-    count: 100
-    noise_std_m: 2.0
-  - type: converging_multi
-    count: 100
-    noise_std_m: 2.0
-
-separation_at_start_m: 200.0
-closing_speed_ms: 10.0
+# 두 기체가 40초 뒤 같은 지점에 동시에 도착하도록 순항 상태로 배치한다.
+# 회피하지 않으면 24쌍 모두 충돌한다.
+drone_count: 48
+encounters:
+  geometries: [head_on, crossing, converging, overtake]
+  time_to_meeting_s: 40.0
+  position_noise_m: 2.0
 simulation_duration_s: 120
+
+success_criteria:
+  collision_rate_per_1000h: 0.0
+  near_miss_rate_per_100h: 0.0

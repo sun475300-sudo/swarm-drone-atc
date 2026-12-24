@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from collections.abc import Callable
 
 import numpy as np
 
@@ -62,6 +63,7 @@ class AdvisoryGenerator:
         cpa_t_s: float,
         now: float = 0.0,
         now_s: float | None = None,
+        level_free: Callable[[float], bool] | None = None,
     ):
         """
         기하학적 분류로 어드바이저리 유형 및 크기 결정.
@@ -74,12 +76,13 @@ class AdvisoryGenerator:
         cpa_t_s:    CPA까지 남은 시간 (s)
         now:        현재 시각 (기본 파라미터)
         now_s:      현재 시각 (별칭, now보다 우선)
+        level_free: 그 고도로 피해도 제3의 기체와 만나지 않는지 알려 주는 함수 (없으면 확인하지 않음)
         """
         from src.airspace_control.comms.message_types import ResolutionAdvisory
 
         current_time = now_s if now_s is not None else now
 
-        adv_type, magnitude = self._classify(target, threat, cpa_t_s)
+        adv_type, magnitude = self._classify(target, threat, cpa_t_s, level_free)
 
         # 긴박도에 따른 유효 시간 조정
         if cpa_t_s < 10.0:
@@ -155,7 +158,9 @@ class AdvisoryGenerator:
 
     # ── 내부 분류 로직 ────────────────────────────────────────
 
-    def _classify(self, target, threat, cpa_t_s: float) -> tuple[str, float]:
+    def _classify(
+        self, target, threat, cpa_t_s: float, level_free: Callable[[float], bool] | None = None,
+    ) -> tuple[str, float]:
         """
         3D 기하학 기반 어드바이저리 분류 (개선 v2).
 
@@ -189,11 +194,14 @@ class AdvisoryGenerator:
             # 고도 기동량: 분리 기준의 1.5배 (안전 여유)
             climb_mag = self.sep_vert * 1.5
 
-            # 위협이 위 → 하강 (내려갈 공간이 있을 때), 그 밖에는 상승
-            if dz >= 0.0 and float(target.position[2]) - climb_mag >= self.min_alt:
-                return self.DESCEND, climb_mag
-            else:
-                return self.CLIMB, climb_mag
+            # 위협이 위 → 하강부터 (내려갈 공간이 있을 때), 아래 → 상승부터. 다른 기체가 쓰는 고도는 피한다
+            altitude = float(target.position[2])
+            options = [(self.CLIMB, altitude + climb_mag)]
+            if altitude - climb_mag >= self.min_alt:
+                options.insert(0 if dz >= 0.0 else 1, (self.DESCEND, altitude - climb_mag))
+            for kind, level in options:
+                if level_free is None or level_free(level):
+                    return kind, climb_mag
 
         # ── 수평 기동: 360° 정밀 방위 분류 ──
         target_speed = float(np.linalg.norm(target.velocity[:2]))

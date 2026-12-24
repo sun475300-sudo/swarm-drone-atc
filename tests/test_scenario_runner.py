@@ -65,9 +65,13 @@ class TestTranslateScenario:
         assert cfg["scenario"]["drones"]["n_rogue"] == 3
 
     def test_comms_loss(self):
-        raw = {"comms_loss": {"trigger_time_range": [30, 300]}}
+        raw = {"comms_loss": {
+            "trigger_time_range": [30, 300], "affected_drone_count_range": [1, 10], "duration_range_s": [30, 180],
+        }}
         cfg = _translate_scenario(raw)
-        assert cfg["failure_injection"]["comms_loss_rate"] == 0.05
+        assert cfg["failure_injection"]["comms_outages"] == {
+            "drone_count": [1, 10], "start_s": [30, 300], "duration_s": [30, 180],
+        }
 
     def test_failure_injection(self):
         raw = {"failure_injection": {"failure_rate_pct": 5.0}}
@@ -75,9 +79,9 @@ class TestTranslateScenario:
         assert cfg["failure_injection"]["drone_failure_rate"] == pytest.approx(0.05)
 
     def test_lost_link_protocol(self):
-        raw = {"lost_link_protocol": {"hold_s": 30, "climb_alt_m": 80}}
+        raw = {"lost_link_protocol": {"phase1_loiter_s": 30, "phase2_rtl_altitude_m": 80}}
         cfg = _translate_scenario(raw)
-        assert cfg["lost_link_protocol"]["hold_s"] == 30
+        assert cfg["lost_link_protocol"]["phase1_loiter_s"] == 30
 
     def test_empty_returns_empty(self):
         cfg = _translate_scenario({})

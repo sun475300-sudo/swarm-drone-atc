@@ -1,16 +1,6 @@
 scenario: s03_mass_takeoff_landing
-description: "대규모 동시 이착륙 — 출발/도착 시퀀싱 검증"
+description: "대규모 동시 이륙 — 5개 이착륙장에서 100기가 한꺼번에 떠나고 비슷한 시각에 도착"
 
+# 출발 간격(arrival_rate_per_min)을 두지 않아 100기의 이륙 요청이 처음 1분에 몰린다.
 drone_count: 100
-takeoff_pads: 5
-landing_pads: 5
-
-takeoff:
-  simultaneous_requests: 100
-  trigger_time_s: 0
-
-landing:
-  simultaneous_requests: 100
-  trigger_time_s: 300
-
 simulation_duration_s: 600

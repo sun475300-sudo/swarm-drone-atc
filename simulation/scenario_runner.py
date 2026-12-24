@@ -45,18 +45,64 @@ _SIM_CONFIG   = str(Path(_ROOT) / "config" / "default_simulation.yaml")
 
 # ── 시나리오 YAML → simulator 오버라이드 변환 ─────────────────────────────
 
+# 시나리오 파일에 쓸 수 있는 항목. 값이 None이 아니면 그 아래 항목 이름까지 확인한다
+_SETTINGS: dict[str, set[str] | None] = {
+    "scenario": None, "description": None, "success_criteria": None,
+    "drone_count": None, "base_drone_count": None, "base_traffic": {"drone_count"},
+    "simulation_duration_s": None, "simulation_duration_min": None,
+    "area_km2": None, "arrival_rate_per_min": None, "drone_profile_distribution": None, "plan_routes": None,
+    "weather": {"wind_models"},
+    "separation_standards": None,
+    "intrusion": {"count", "start_time_min"},
+    "comms_loss": {"trigger_time_range", "affected_drone_count_range", "duration_range_s"},
+    "lost_link_protocol": {"phase1_loiter_s", "phase2_rtl_altitude_m"},
+    "failure_injection": {"start_time_min", "end_time_min", "failure_rate_pct", "failure_types"},
+    "encounters": {"geometries", "time_to_meeting_s", "position_noise_m"},
+}
+
+
+def _reject_unknown_settings(raw: dict[str, Any]) -> None:
+    """아무 효과 없이 무시될 항목이 있으면 실행하지 않는다."""
+    unknown = [key for key in raw if key not in _SETTINGS]
+    for key, allowed in _SETTINGS.items():
+        if allowed is not None and key in raw:
+            unknown += [f"{key}.{sub}" for sub in raw[key] if sub not in allowed]
+    if unknown:
+        raise ValueError(f"지원하지 않는 시나리오 항목: {', '.join(unknown)}")
+
+
+def square_airspace(area_km2: float) -> dict[str, Any]:
+    """면적이 주어진 정사각형 공역의 airspace 설정."""
+    if not math.isfinite(area_km2) or area_km2 <= 0:
+        raise ValueError("area_km2 must be finite and positive")
+    half_side_km = math.sqrt(area_km2) / 2
+    return {"area_km2": area_km2, "bounds_km": {axis: [-half_side_km, half_side_km] for axis in ("x", "y")}}
+
+
 def _translate_scenario(raw: dict[str, Any]) -> dict[str, Any]:
     """
     scenario_params YAML 형식 → SwarmSimulator scenario_cfg 형식으로 변환.
     """
+    _reject_unknown_settings(raw)
     cfg: dict[str, Any] = {}
+    drones: dict[str, Any] = {}
 
-    # 드론 수
+    # 드론 수와 교통량
     count = (raw.get("drone_count")
              or raw.get("base_drone_count")
              or raw.get("base_traffic", {}).get("drone_count"))
     if count is not None:
-        cfg.setdefault("drones", {})["default_count"] = int(count)
+        drones["default_count"] = int(count)
+    if "arrival_rate_per_min" in raw:
+        drones["arrival_rate_per_min"] = float(raw["arrival_rate_per_min"])
+    if "drone_profile_distribution" in raw:
+        drones["profile_weights"] = raw["drone_profile_distribution"]
+    if drones:
+        cfg["drones"] = drones
+    if "area_km2" in raw:
+        cfg["airspace"] = square_airspace(float(raw["area_km2"]))
+    if "plan_routes" in raw:
+        cfg["controller"] = {"plan_routes": bool(raw["plan_routes"])}
 
     # 시뮬레이션 시간
     dur_s = raw.get("simulation_duration_s")
@@ -66,38 +112,44 @@ def _translate_scenario(raw: dict[str, Any]) -> dict[str, Any]:
     if dur_s is not None:
         cfg["_duration_s"] = float(dur_s)
 
-    # 기상 모델
-    weather = raw.get("weather")
-    if weather:
-        cfg["weather"] = weather
-
     # 침입 드론
     intrusion = raw.get("intrusion")
     if intrusion:
-        count_i = int(intrusion.get("count", 1))
-        cfg.setdefault("scenario", {}).setdefault("drones", {})["n_rogue"] = count_i
+        cfg["scenario"] = {"drones": {
+            "n_rogue": int(intrusion.get("count", 1)),
+            "rogue_start_s": float(intrusion.get("start_time_min", 0.0)) * 60.0,
+        }}
 
     # 통신 두절
-    comms = raw.get("comms_loss", {})
+    failures: dict[str, Any] = {}
+    comms = raw.get("comms_loss")
     if comms:
-        cfg.setdefault("failure_injection", {})["comms_loss_rate"] = 0.05
+        failures["comms_outages"] = {
+            "drone_count": comms["affected_drone_count_range"],
+            "start_s": comms["trigger_time_range"],
+            "duration_s": comms["duration_range_s"],
+        }
 
-    # 드론 장애
-    fi = raw.get("failure_injection", {})
+    # 드론 장애. 비율은 구간 동안 고장 나는 비율이고, 구간이 없으면 분당 비율이다
+    fi = raw.get("failure_injection")
     if fi:
-        cfg.setdefault("failure_injection", {}).update({
-            "drone_failure_rate": float(fi.get("failure_rate_pct", 0.0)) / 100.0,
-        })
+        rate = float(fi.get("failure_rate_pct", 0.0)) / 100.0
+        if "end_time_min" in fi:
+            start_min, end_min = float(fi.get("start_time_min", 0.0)), float(fi["end_time_min"])
+            if end_min <= start_min:
+                raise ValueError("failure_injection.end_time_min must be later than start_time_min")
+            rate /= end_min - start_min
+            failures.update(start_s=start_min * 60.0, end_s=end_min * 60.0)
+        failures["drone_failure_rate"] = rate
+        if "failure_types" in fi:
+            failures["failure_types"] = fi["failure_types"]
+    if failures:
+        cfg["failure_injection"] = failures
 
-    # lost-link 프로토콜 파라미터
-    llp = raw.get("lost_link_protocol", {})
-    if llp:
-        cfg["lost_link_protocol"] = llp
-
-    # 분리 기준 오버라이드 (강풍 시나리오 등)
-    sep = raw.get("separation_standards", {})
-    if sep:
-        cfg["separation_standards"] = sep
+    # 바람, 통신 두절 절차, 분리 기준, 조우 배치는 시뮬레이터 설정과 형식이 같다
+    for key in ("weather", "lost_link_protocol", "separation_standards", "encounters"):
+        if raw.get(key):
+            cfg[key] = raw[key]
 
     return cfg
 
@@ -140,6 +192,7 @@ def run_scenario(
     raw = _load_scenario(scenario_name)
     scenario_cfg = _translate_scenario(raw)
     configured_duration = scenario_cfg.pop("_duration_s", 600.0)
+    criteria = raw.get("success_criteria", {})
     duration_s = float(configured_duration if duration_override_s is None else duration_override_s)
     if n_runs < 1 or not math.isfinite(duration_s) or duration_s <= 0:
         raise ValueError("runs and duration must be finite and positive")
@@ -168,6 +221,8 @@ def run_scenario(
             row = result.to_dict()
             row["run_idx"]  = i
             row["scenario"] = scenario_name
+            if criteria:
+                row["acceptance"] = result.check_acceptance(criteria)
             elapsed = time.monotonic() - t0
 
             if verbose:
@@ -202,6 +257,8 @@ def _print_run(idx: int, total: int, row: dict, elapsed: float) -> None:
           f"collision={col}  near_miss={nm}  "
           f"eff={efficiency}  non_collision_share={ratio}  "
           f"[{elapsed:.1f}s]")
+    for name, passed in row.get("acceptance", {}).items():
+        print(f"      {name}: {'판정 불가' if passed is None else '충족' if passed else '미달'}")
 
 
 def _print_aggregate(results: list[dict]) -> None:

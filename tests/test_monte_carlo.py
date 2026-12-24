@@ -134,7 +134,7 @@ def test_invalid_area_is_rejected_before_simulation(area, monkeypatch):
     from simulation.simulator import SwarmSimulator
 
     monkeypatch.setattr(SwarmSimulator, "run", lambda *a, **kw: pytest.fail("invalid area was accepted"))
-    with pytest.raises(ValueError, match="area_size_km2"):
+    with pytest.raises(ValueError, match="area_km2"):
         _run_single(({"area_size_km2": area}, 42))
 
 

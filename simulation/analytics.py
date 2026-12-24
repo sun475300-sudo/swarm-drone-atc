@@ -70,6 +70,9 @@ class SimulationResult:
     advisory_latency_samples: int = 0
     departures: int = 0
     clearance_timeouts: int = 0
+    intrusions: int = 0
+    intrusions_detected: int = 0
+    intrusion_detection_p90_s: float = 0.0  # 이륙부터 침입 경보까지 걸린 시간
 
     def to_dict(self) -> dict[str, Any]:
         """현재 상태를 사전으로 변환한다."""
@@ -148,12 +151,16 @@ class SimulationResult:
             elif key == "controller_throughput_min_per_h":
                 decisions = self.clearances_approved + self.clearances_denied
                 checks[key] = decisions * 3600 / self.duration_s >= limit if self.duration_s > 0 else None
+            elif key == "intrusion_detection_p90_s":
+                checks[key] = (
+                    self.intrusions_detected == self.intrusions and self.intrusion_detection_p90_s <= limit
+                    if self.intrusions else None
+                )
             elif key in ("advisory_latency_p50_s", "advisory_latency_p99_s"):
                 observed = getattr(self, key.removesuffix("_s"))
                 checks[key] = observed <= limit if self.advisory_latency_samples else None
             elif key not in checks:
-                # Emergency response and intrusion detection are separate from
-                # advisory latency. No matching measurement means no pass.
+                # No matching measurement (e.g. emergency response time) means no pass.
                 checks[key] = None
         return checks
 
@@ -172,6 +179,8 @@ def report_values(row: dict[str, Any]) -> dict[str, Any]:
         for key in ("advisory_latency_p50", "advisory_latency_p99"):
             if key in row:
                 out[key] = None
+    if row.get("intrusions_detected") == 0:
+        out["intrusion_detection_p90_s"] = None
     return out
 
 
@@ -193,6 +202,8 @@ class SimulationAnalytics:
         self._events:      list[dict] = []
         self._snapshots:   list[dict] = []
         self._adv_latencies: list[float] = []
+        self._intrusion_start: dict[str, float] = {}
+        self._intrusion_latencies: list[float] = []
         self._event_counts: Counter[str] = Counter()
 
         self._dist_actual:  dict[str, float] = {}  # drone_id → actual m
@@ -218,6 +229,10 @@ class SimulationAnalytics:
     def record_event(self, event_type: str, t: float, **kwargs) -> None:
         """Count every event even if its detailed record cannot be kept."""
         self._event_counts[event_type] += 1
+        if event_type == "INTRUSION_STARTED":
+            self._intrusion_start[kwargs["intruder_id"]] = t
+        elif event_type == "INTRUSION_DETECTED" and kwargs.get("intruder_id") in self._intrusion_start:
+            self._intrusion_latencies.append(t - self._intrusion_start[kwargs["intruder_id"]])
         if self._save_events and len(self._events) < self.MAX_EVENTS:
             self._events.append({**kwargs, "type": event_type, "t": t})
 
@@ -383,6 +398,11 @@ class SimulationAnalytics:
             advisory_latency_samples=len(lats),
             departures=counts["DEPARTURE"],
             clearance_timeouts=counts["CLEARANCE_TIMEOUT"],
+            intrusions=len(self._intrusion_start),
+            intrusions_detected=len(self._intrusion_latencies),
+            intrusion_detection_p90_s=(
+                float(np.percentile(self._intrusion_latencies, 90)) if self._intrusion_latencies else 0.0
+            ),
             clearances_approved=counts["CLEARANCE_APPROVED"],
             clearances_denied=counts["CLEARANCE_DENIED"],
             clearances_per_sec=self._ctrl_cps,

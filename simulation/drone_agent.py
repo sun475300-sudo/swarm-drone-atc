@@ -105,6 +105,7 @@ class DroneAgent:
     CRUISE_ALT = 60.0
     TAKEOFF_RATE = 3.5
     LAND_RATE = 2.5
+    FAIL_RATE = 1.5
     WAYPOINT_TOL = 80.0
     BATTERY_TICK_INTERVAL = 5
     BATTERY_CRITICAL_PCT = 5.0
@@ -118,6 +119,7 @@ class DroneAgent:
         drone: DroneState,
         sim: SwarmSimulator,
         dt: float,
+        not_before_s: float = 0.0,
     ) -> None:
         """인스턴스를 초기화한다."""
         self.env = env
@@ -125,7 +127,7 @@ class DroneAgent:
         self.sim = sim
         self.dt = dt
         self._pending_since: float | None = None
-        self._retry_after = 0.0
+        self._retry_after = not_before_s
         self._clearance_timeout = float(sim.cfg.get("controller", {}).get("clearance_timeout_s", 300))
         if not np.isfinite(self._clearance_timeout) or self._clearance_timeout <= 0:
             raise ValueError("clearance_timeout_s must be finite and positive")
@@ -308,7 +310,11 @@ class DroneAgent:
             ):
                 if drone.flight_phase != FlightPhase.HOLDING:
                     drone.velocity[:2] += wind[:2]
-                drone.velocity = sim.planner.keep_out(drone.position, drone.velocity)
+                if drone.profile_name != "ROGUE":  # 침입 기체는 금지구역을 지키지 않는다
+                    drone.velocity = sim.planner.keep_out(
+                        drone.position, drone.velocity,
+                        go_around=drone.flight_phase in (FlightPhase.ENROUTE, FlightPhase.RTL),
+                    )
                 if drone.flight_phase == FlightPhase.EVADING and wind_speed > 10.0:
                     drone.velocity = _clamp_speed(drone.velocity, profile.max_speed_ms, wind_speed)
                 else:
@@ -406,6 +412,12 @@ class DroneAgent:
                     "CLEARANCE_TIMEOUT", t, drone_id=drone.drone_id, request_timestamp_s=self._pending_since,
                 )
                 self._pending_since = None
+            if drone.profile_name == "ROGUE":  # 허가를 받지 않고 곧장 목적지로 뜬다
+                if t >= self._retry_after and self._can_depart():
+                    drone.waypoints = []
+                    drone.flight_phase = FlightPhase.TAKEOFF
+                    sim.analytics.record_event("INTRUSION_STARTED", t, intruder_id=drone.drone_id)
+                return
             if t >= self._retry_after and self._can_depart() and sim.rng.random() < 0.012:
                 self._pending_since = t
                 drone.waypoints = []
@@ -476,8 +488,8 @@ class DroneAgent:
 
         elif phase == FlightPhase.FAILED:
             if drone.position[2] > 0.0:
-                drone.position[2] = max(0.0, drone.position[2] - 1.5 * dt)
-                drone.velocity = np.zeros(3)
+                drone.position[2] = max(0.0, drone.position[2] - self.FAIL_RATE * dt)
+                drone.velocity = np.array([0.0, 0.0, -self.FAIL_RATE])
             else:
                 drone.position[2] = 0.0
                 drone.velocity = np.zeros(3)

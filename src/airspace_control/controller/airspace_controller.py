@@ -74,6 +74,7 @@ class AirspaceController:
     MAX_EXTRAPOLATION_S = 2.0     # 이보다 오래 소식이 없으면 두절 절차대로 제자리에 있다고 본다
     ADVISORY_SETTLE_S = 6.0       # 권고가 효과를 낼 시간. 그 뒤에도 위험한 쌍은 다시 권고한다
     LOST_LINK_TIMEOUT_S = 10.0
+    DEPARTURE_CLIMB_S = 25.0      # 순항 고도까지 오르는 약 17초에 여유를 더한 시간
     REROUTE = "reroute_nfz"       # 비행 중 경로 변경을 뜻하는 ClearanceResponse.reason
     MANOEUVRABLE = (FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING)
 
@@ -444,7 +445,22 @@ class AirspaceController:
         for other in eligible:
             if np.linalg.norm(req.origin[:2] - other.origin[:2]) < self._lat_min:
                 return f"departure_occupied:{other.drone_id}", ""
+        approaching = self._traffic_over(req.origin, req.drone_id)
+        if approaching:
+            return f"departure_traffic:{approaching}", ""
         return "", ""
+
+    def _traffic_over(self, point: np.ndarray, drone_id: str) -> str:
+        """이륙해 순항 고도에 오르는 동안 출발 지점 위로 들어올 기체를 찾는다."""
+        for did, drone in self._active_drones.items():
+            if did == drone_id or not drone.is_airborne:
+                continue
+            vel = drone.velocity[:2]
+            rel = drone.position[:2] - point[:2]
+            s = min(max(-float(rel @ vel) / max(float(vel @ vel), 1e-9), 0.0), self.DEPARTURE_CLIMB_S)
+            if float(np.linalg.norm(rel + vel * s)) < self._lat_min:
+                return did
+        return ""
 
     def _eligible_batch_paths(self, batch: list[ClearanceRequest], t: float) -> dict[str, list]:
         if self._disable_cbs or not self._plan_routes or len(batch) < 3:

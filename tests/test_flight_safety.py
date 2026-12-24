@@ -90,6 +90,20 @@ def test_aircraft_taking_off_is_not_told_to_evade() -> None:
     assert targets == {cruising.drone_id}
 
 
+@pytest.mark.parametrize("seed", range(6))
+def test_departure_waits_while_another_aircraft_comes_in_to_the_same_spot(seed: int) -> None:
+    sim = _sim(2, seed=seed)
+    arriving, waiting = sim._drones.values()
+    waiting.position = MEETING * [1, 1, 0]
+    waiting.goal = MEETING + [0, 1500.0, 0]
+    _fly(arriving, MEETING - [250.0, 0, 0], MEETING + [79.0, 0, 0])  # 목표 80 m 앞에서 내려오기 시작한다
+    closest = np.inf
+    for _ in _step(sim, 60):
+        if waiting.is_active and arriving.is_active:
+            closest = min(closest, float(np.linalg.norm(waiting.position - arriving.position)))
+    assert closest >= 15.0
+
+
 def test_descent_is_only_ordered_with_room_below() -> None:
     def cruising(drone_id: str, x: float, vx: float, z: float) -> DroneState:
         return DroneState(drone_id, np.array([x, 0.0, z]), np.array([vx, 0.0, 0.0]), flight_phase=FlightPhase.ENROUTE)

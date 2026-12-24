@@ -76,6 +76,9 @@ def test_astar_optimized_equals_per_call_reference():
         g = GridNode(int(rng.integers(-4000, 4000) / grid), int(rng.integers(-4000, 4000) / grid),
                      int(60 / grid))
 
+        if (s.x, s.y) in planner._build_blocked():
+            continue  # 구역 안 출발은 새 규칙(중심에서 멀어지는 이동)을 따르므로 비교 대상이 아니다
+
         # (a) 최적화 경로
         path_opt = planner._astar_2d(s, g)
 
@@ -88,7 +91,7 @@ def test_astar_optimized_equals_per_call_reference():
             f"경로 불일치 (NFZ={n_nfz}, s=({s.x},{s.y}), g=({g.x},{g.y}))"
         )
         cases += 1
-    assert cases == 40
+    assert cases >= 30
 
 
 def test_returned_path_avoids_blocked_cells():

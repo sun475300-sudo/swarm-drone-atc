@@ -90,11 +90,24 @@ class TestEstimateCost:
         assert cost.distance_m >= 0.0
 
 
-class TestReplanAvoiding:
-    def test_replan_returns_route(self, planner_no_nfz):
-        from simulation.cbs_planner.cbs import GridNode
-        origin = np.array([-500.0, 0.0, 0.0])
-        dest   = np.array([ 500.0, 0.0, 0.0])
-        blocked = GridNode(0, 0, 1)
-        route = planner_no_nfz.replan_avoiding("D0", origin, dest, blocked)
-        assert len(route.waypoints) >= 2
+class TestNoFlyZone:
+    def test_route_leaves_a_zone_outward_and_never_enters_it(self, planner_with_nfz):
+        """금지구역 안에서 출발해도 중심에서 멀어지며 빠져나오고, 다시 들어가지 않는다."""
+        origin, dest = np.array([-100.0, 50.0, 0.0]), np.array([1500.0, -200.0, 0.0])
+        assert planner_with_nfz.in_no_fly_zone(origin)
+        route = planner_with_nfz.plan_route("D0", origin, dest)
+        points = np.array([wp.position[:2] for wp in route.waypoints])
+        path = np.concatenate([np.linspace(a, b, 50) for a, b in zip(points, points[1:])])
+        distance = np.linalg.norm(path, axis=1)
+        out = int(np.argmax(distance >= 200.0))
+        assert (distance[out:] >= 200.0).all()
+        assert (np.diff(distance[:out]) >= -5.0).all()
+
+    def test_destination_beside_a_zone_is_reached_without_crossing_it(self, planner_with_nfz):
+        """구역 여유 폭 안(반경 200m, 격자 50m)의 목적지도 구역을 가로지르지 않고 도착한다."""
+        origin, dest = np.array([-1500.0, 0.0, 0.0]), np.array([225.0, 0.0, 0.0])
+        route = planner_with_nfz.plan_route("D0", origin, dest)
+        points = np.array([wp.position[:2] for wp in route.waypoints])
+        path = np.concatenate([np.linspace(a, b, 50) for a, b in zip(points, points[1:])])
+        assert np.linalg.norm(path, axis=1).min() >= 199.0
+        assert np.allclose(points[-1], dest[:2])

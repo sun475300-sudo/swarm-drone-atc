@@ -12,6 +12,7 @@ CBS (Conflict-Based Search) 다중 에이전트 경로 계획
 from __future__ import annotations
 
 import heapq
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import count
 
@@ -43,9 +44,11 @@ class GridNode:
 
 @dataclass(order=True)
 class AStarNode:
-    """A* 탐색 노드"""
+    """A* 탐색 노드. f가 같으면 목표에 가까운 쪽, 그다음은 출발-목표 직선에 가까운 쪽부터 펼친다."""
 
     f: float
+    h: float
+    drift: float
     g: float = field(compare=False)
     node: GridNode = field(compare=False)
     t: int = field(compare=False)  # 시간 스텝
@@ -111,14 +114,19 @@ def low_level_astar(
     bounds: dict,
     max_time: int = 200,
     max_iterations: int = 10000,
+    passable: Callable[[GridNode, GridNode], bool] | None = None,
 ) -> list[GridNode]:
     """
     제약 조건을 고려한 시공간 A* (Low Level CBS)
+
+    passable(현재 칸, 다음 칸)이 False면 그 이동을 쓰지 않는다 (비행금지구역).
     """
     constraint_set = {(c.node, c.t) for c in constraints if c.drone_id == drone_id}
+    line_x, line_y = start.x - goal.x, start.y - goal.y
 
     open_heap: list[AStarNode] = []
-    start_node = AStarNode(f=heuristic(start, goal), g=0, node=start, t=0)
+    h_start = heuristic(start, goal)
+    start_node = AStarNode(f=h_start, h=h_start, drift=0, g=0, node=start, t=0)
     heapq.heappush(open_heap, start_node)
 
     visited = {}
@@ -152,17 +160,22 @@ def low_level_astar(
             next_t = current.t + 1
             if (neighbor, next_t) in constraint_set:
                 continue  # 제약 조건 위반
+            if passable is not None and not passable(current.node, neighbor):
+                continue
 
             g_new = current.g + 1
-            f_new = g_new + heuristic(neighbor, goal)
-            next_node = AStarNode(f=f_new, g=g_new, node=neighbor, t=next_t, parent=current)
+            h_new = heuristic(neighbor, goal)
+            drift = abs((neighbor.x - goal.x) * line_y - (neighbor.y - goal.y) * line_x)
+            next_node = AStarNode(
+                f=g_new + h_new, h=h_new, drift=drift, g=g_new, node=neighbor, t=next_t, parent=current
+            )
             heapq.heappush(open_heap, next_node)
 
     return []  # 경로 없음
 
 
-def detect_conflict(paths: dict[str, list[GridNode]]) -> Conflict | None:
-    """모든 드론 쌍에서 첫 번째 충돌 탐지"""
+def detect_conflict(paths: dict[str, list[GridNode]], stay_at_goal: bool = True) -> Conflict | None:
+    """모든 드론 쌍에서 첫 번째 충돌 탐지. stay_at_goal=False면 도착한 드론은 착륙해 격자에서 빠진다."""
     drone_ids = list(paths.keys())
     if not paths:
         return None
@@ -173,7 +186,7 @@ def detect_conflict(paths: dict[str, list[GridNode]]) -> Conflict | None:
             id_a, id_b = drone_ids[i], drone_ids[j]
             path_a, path_b = paths[id_a], paths[id_b]
 
-            for t in range(max_t):
+            for t in range(max_t if stay_at_goal else min(len(path_a), len(path_b))):
                 node_a = path_a[min(t, len(path_a) - 1)]
                 node_b = path_b[min(t, len(path_b) - 1)]
 
@@ -196,6 +209,10 @@ def cbs_plan(
     bounds: dict,
     max_ct_nodes: int = 1000,
     max_astars: int = 50,
+    max_time: int = 200,
+    max_iterations: int = 10000,
+    passable: Callable[[GridNode, GridNode], bool] | None = None,
+    stay_at_goal: bool = True,
 ) -> dict[str, list[GridNode]]:
     """
     CBS 메인 알고리즘
@@ -207,17 +224,21 @@ def cbs_plan(
         bounds:  {"x": [min, max], "y": [...], "z": [...]}
         max_ct_nodes: CBS 트리 최대 노드 수
         max_astars: A* 호출 최대 횟수 (시간 제한)
+        max_time, max_iterations, passable: low_level_astar 참고
+        stay_at_goal: detect_conflict 참고
 
     Returns:
-        {drone_id: [GridNode, ...]} 충돌 없는 경로
+        {drone_id: [GridNode, ...]} 충돌 없는 경로. 예산을 넘기면 그때까지의 미완성 경로를
+        돌려주므로, 호출자는 목표 도달과 detect_conflict를 확인한 뒤 써야 한다.
     """
     drone_ids = list(starts.keys())
+    limits = {"max_time": max_time, "max_iterations": max_iterations, "passable": passable}
 
     # 초기 경로 계산 (제약 조건 없음)
     initial_paths = {}
     astar_calls = 0
     for did in drone_ids:
-        path = low_level_astar(starts[did], goals[did], [], did, bounds)
+        path = low_level_astar(starts[did], goals[did], [], did, bounds, **limits)
         astar_calls += 1
         if astar_calls > max_astars:
             break
@@ -244,7 +265,7 @@ def cbs_plan(
         _, _, current_ct = heapq.heappop(open_list)
         explored += 1
 
-        conflict = detect_conflict(current_ct.paths)
+        conflict = detect_conflict(current_ct.paths, stay_at_goal)
         if conflict is None:
             return current_ct.paths  # 충돌 없음 → 완료
 
@@ -255,7 +276,7 @@ def cbs_plan(
 
             new_paths = dict(current_ct.paths)
             new_path = low_level_astar(
-                starts[constrained_id], goals[constrained_id], new_constraints, constrained_id, bounds
+                starts[constrained_id], goals[constrained_id], new_constraints, constrained_id, bounds, **limits
             )
             astar_calls += 1
             if new_path:

@@ -73,3 +73,30 @@ def test_equal_cost_branches_ignore_object_addresses(monkeypatch):
     baseline = cbs.cbs_plan(starts, goals, bounds, max_ct_nodes=0)
     assert set(baseline) == set(starts)
     assert cbs.detect_conflict(baseline) is not None
+
+
+def test_joint_plan_avoids_the_no_fly_zone_and_reaches_every_goal():
+    """공역 반대편으로 가는 여러 대를 함께 계획해도 금지구역을 지나지 않는다."""
+    from simulation.cbs_planner.cbs import cbs_plan, detect_conflict
+    from src.airspace_control.planning.flight_path_planner import FlightPathPlanner
+
+    zone = {"center": np.array([0.0, 0.0, 60.0]), "radius_m": 600.0}
+    planner = FlightPathPlanner({"x": [-5000, 5000], "y": [-5000, 5000], "z": [0, 120]}, [zone])
+    starts = {"A": GridNode(-60, -60, 0), "B": GridNode(60, 60, 0), "C": GridNode(-60, 60, 0)}
+    goals = {"A": GridNode(60, 60, 1), "B": GridNode(-60, -60, 1), "C": GridNode(60, 60, 1)}
+    paths = cbs_plan(starts, goals, {"x": [-100, 100], "y": [-100, 100], "z": [0, 2]},
+                     max_time=500, passable=planner.passable, stay_at_goal=False)
+    assert all(paths[d][-1] == goals[d] for d in goals)
+    assert detect_conflict(paths, stay_at_goal=False) is None
+    assert min(np.hypot(n.x, n.y) * GRID_RESOLUTION for p in paths.values() for n in p) >= 600.0
+
+
+def test_landed_aircraft_frees_its_goal_cell():
+    from simulation.cbs_planner.cbs import detect_conflict
+
+    goal = GridNode(3, 0, 0)
+    early = [GridNode(x, 0, 0) for x in range(1, 4)]
+    late = [GridNode(3, y, 0) for y in range(5, -1, -1)]
+    assert late[-1] == early[-1] == goal
+    assert detect_conflict({"A": early, "B": late}) is not None
+    assert detect_conflict({"A": early, "B": late}, stay_at_goal=False) is None

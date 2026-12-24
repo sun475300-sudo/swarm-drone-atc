@@ -145,6 +145,7 @@ def compute_total_force(
     obstacles: list[np.ndarray],
     params: dict | None = None,
     wind_speed: float = 0.0,
+    repulsion_scale: float = 1.0,
 ) -> np.ndarray:
     """
     드론 1기의 합력 계산 (분산 제어 - 이웃 정보만 사용)
@@ -156,6 +157,8 @@ def compute_total_force(
         obstacles: 장애물 위치 리스트
         params:    APF 파라미터 딕셔너리 (None이면 바람 조건에 따라 자동 선택)
         wind_speed: 현재 바람 속도 (m/s) - 파라미터 자동 선택에 사용
+        repulsion_scale: 드론 간 척력 게인의 단위 환산값. 게인은 격자 한 칸을 거리 1로 두고
+                   조정했으므로, 한 칸이 L m인 공역에서 미터로 계산할 때는 L³을 준다.
 
     Returns:
         합력 벡터 [fx, fy, fz] (m/s²)
@@ -185,7 +188,8 @@ def compute_total_force(
     # 2. 드론 간 척력
     for neighbor in neighbors:
         F_total += repulsive_force_drone(
-            own.position, neighbor.position, own.velocity, neighbor.velocity, params["k_rep_drone"], params["d0_drone"]
+            own.position, neighbor.position, own.velocity, neighbor.velocity,
+            params["k_rep_drone"] * repulsion_scale, params["d0_drone"],
         )
 
     # 3. 장애물 척력
@@ -250,6 +254,7 @@ def batch_compute_forces(
     params: dict | None = None,
     wind_speeds: dict[str, float] | None = None,
     neighbor_states: list[APFState] | None = None,
+    repulsion_scale: float = 1.0,
 ) -> dict[str, np.ndarray]:
     """
     전체 드론에 대한 APF 합력 배치 계산 (NumPy 벡터화)
@@ -259,6 +264,7 @@ def batch_compute_forces(
         neighbor_states: 이웃 탐색 풀 (None이면 states 자체를 사용).
                          EVADING 드론만 states에 전달할 때 전체 활성 드론을 이웃 풀로
                          지정하여 비-EVADING 드론도 장애물로 인식하게 한다.
+        repulsion_scale: compute_total_force 참고
 
     Returns:
         {drone_id: force_vector} 딕셔너리
@@ -291,6 +297,8 @@ def batch_compute_forces(
         # 바람 속도 가져오기
         wind_speed = wind_speeds.get(own.drone_id, 0.0)
 
-        forces[own.drone_id] = compute_total_force(own, goal, neighbors, obstacles, params, wind_speed)
+        forces[own.drone_id] = compute_total_force(
+            own, goal, neighbors, obstacles, params, wind_speed, repulsion_scale
+        )
 
     return forces

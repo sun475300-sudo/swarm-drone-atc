@@ -67,6 +67,13 @@ class CommunicationBus:
         """메시지 수신 콜백 등록"""
         self._subscribers[drone_id].append(callback)
 
+    def unsubscribe(self, drone_id: str, callback: Callable) -> None:
+        """콜백 등록 해제. 남은 콜백이 없으면 위치도 지워 이웃 탐색에서 뺀다."""
+        self._subscribers[drone_id].remove(callback)
+        if not self._subscribers[drone_id]:
+            del self._subscribers[drone_id]
+            self._positions.pop(drone_id, None)
+
     def send(self, msg: CommMessage) -> None:
         """메시지 발송 (비동기, SimPy 프로세스로 지연 처리)"""
         self.stats["sent"] += 1

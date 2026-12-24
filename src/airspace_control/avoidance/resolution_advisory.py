@@ -23,6 +23,7 @@ class AdvisoryGenerator:
     ----------
     separation_lateral_m:  수평 최소 분리 기준 (m)
     separation_vertical_m: 수직 최소 분리 기준 (m)
+    min_altitude_m:        순항 최저 고도 (m). 하강 권고는 이 고도 아래로 내려가지 않는다.
     """
 
     CLIMB       = "CLIMB"
@@ -44,10 +45,12 @@ class AdvisoryGenerator:
         self,
         separation_lateral_m: float = 50.0,
         separation_vertical_m: float = 15.0,
+        min_altitude_m: float = 30.0,
     ) -> None:
         """인스턴스를 초기화한다."""
         self.sep_lat  = separation_lateral_m
         self.sep_vert = separation_vertical_m
+        self.min_alt  = min_altitude_m
 
     # ── 공개 API ──────────────────────────────────────────────
 
@@ -186,8 +189,8 @@ class AdvisoryGenerator:
             # 고도 기동량: 분리 기준의 1.5배 (안전 여유)
             climb_mag = self.sep_vert * 1.5
 
-            # 위협이 위 → 하강, 위협이 아래 → 상승
-            if dz >= 0.0:
+            # 위협이 위 → 하강 (내려갈 공간이 있을 때), 그 밖에는 상승
+            if dz >= 0.0 and float(target.position[2]) - climb_mag >= self.min_alt:
                 return self.DESCEND, climb_mag
             else:
                 return self.CLIMB, climb_mag

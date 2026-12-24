@@ -22,10 +22,12 @@ from src.airspace_control.agents.drone_state import (
     FailureType,
     FlightPhase,
 )
+from src.airspace_control.avoidance.resolution_advisory import AdvisoryGenerator
 from src.airspace_control.comms.communication_bus import CommMessage
 from src.airspace_control.comms.message_types import (
     ClearanceResponse,
     ResolutionAdvisory,
+    TelemetryMessage,
 )
 
 if TYPE_CHECKING:
@@ -108,6 +110,7 @@ class DroneAgent:
     BATTERY_CRITICAL_PCT = 5.0
     TELEMETRY_INTERVAL = 5
     EMERGENCY_WIND_SPEED = 10.0
+    HOLD_S = 5.0
 
     def __init__(
         self,
@@ -126,6 +129,17 @@ class DroneAgent:
         self._clearance_timeout = float(sim.cfg.get("controller", {}).get("clearance_timeout_s", 300))
         if not np.isfinite(self._clearance_timeout) or self._clearance_timeout <= 0:
             raise ValueError("clearance_timeout_s must be finite and positive")
+        limits = sim.cfg.get("drones", {})
+        self._min_alt = float(limits.get("min_altitude_m", 30.0))
+        self._max_alt = float(limits.get("max_altitude_m", 120.0))
+        lost_link = sim.cfg.get("lost_link_protocol", {})
+        self._loiter_s = float(lost_link.get("phase1_loiter_s", 30.0))
+        self._rtl_alt = float(lost_link.get("phase2_rtl_altitude_m", 80.0))
+
+        self._air_velocity = drone.velocity.copy()  # 바람을 뺀 속도
+        self._maneuver = AdvisoryGenerator.EVADE_APF
+        self._evade_alt = self.CRUISE_ALT
+        self._turn_rad = 0.0
 
         sim.comm_bus.subscribe(drone.drone_id, self._on_message)
 
@@ -133,29 +147,44 @@ class DroneAgent:
         """CommBus 구독 콜백 — ResolutionAdvisory·ClearanceGrant·IntrusionAlert 처리"""
         payload = msg.payload
         drone = self.drone
+        if drone.comms_status == CommsStatus.LOST:
+            return
 
         if isinstance(payload, ResolutionAdvisory):
+            now = float(self.env.now)
             # 어드바이저리 종단 전달 지연(컨트롤러 발신→드론 수신) 기록.
             if self.sim.analytics is not None:
-                self.sim.analytics.record_advisory_latency(
-                    max(0.0, float(self.env.now) - float(msg.sent_time))
-                )
-            if drone.flight_phase in (FlightPhase.ENROUTE, FlightPhase.HOLDING, FlightPhase.EVADING):
-                if float(self.env.now) >= payload.timestamp_s + payload.duration_s:
-                    return
-                if payload.advisory_type in ("EVADE_APF", "CLIMB", "DESCEND", "TURN_LEFT", "TURN_RIGHT"):
-                    drone.flight_phase = FlightPhase.EVADING
-                    new_end = payload.timestamp_s + payload.duration_s
-                    if drone.evade_end_s is None or new_end > drone.evade_end_s:
-                        drone.evade_end_s = new_end
-                elif payload.advisory_type == "HOLD":
-                    drone.flight_phase = FlightPhase.HOLDING
-                    drone.hold_start_s = None
-                    drone.evade_end_s = None
+                self.sim.analytics.record_advisory_latency(max(0.0, now - float(msg.sent_time)))
+            # 아직 시작 시각이 되지 않았거나 이미 끝난 권고는 따르지 않는다
+            if not payload.timestamp_s <= now < payload.timestamp_s + payload.duration_s:
+                return
+            if drone.flight_phase not in (FlightPhase.ENROUTE, FlightPhase.HOLDING, FlightPhase.EVADING):
+                return
+            if payload.advisory_type in AdvisoryGenerator.EVASION_TYPES:
+                self._begin_evasion(payload)
+            elif payload.advisory_type == AdvisoryGenerator.HOLD:
+                drone.flight_phase = FlightPhase.HOLDING
+                drone.hold_start_s = None
+                drone.evade_end_s = None
+            elif payload.advisory_type == AdvisoryGenerator.RTL:
+                drone.flight_phase = FlightPhase.RTL
 
         elif isinstance(payload, ClearanceResponse):
             if msg.sender_id == "CONTROLLER" and msg.channel == "clearance" and payload.drone_id == drone.drone_id:
                 self._handle_clearance(payload)
+
+    def _begin_evasion(self, advisory: ResolutionAdvisory) -> None:
+        """권고 종류와 크기를 기체의 목표 고도와 방향으로 바꾼다."""
+        drone = self.drone
+        kind, magnitude = advisory.advisory_type, float(advisory.magnitude)
+        drone.flight_phase = FlightPhase.EVADING
+        drone.evade_end_s = max(drone.evade_end_s or 0.0, advisory.timestamp_s + advisory.duration_s)
+        self._maneuver = kind
+        climb = {AdvisoryGenerator.CLIMB: magnitude, AdvisoryGenerator.DESCEND: -magnitude}.get(kind, 0.0)
+        self._evade_alt = float(np.clip(drone.position[2] + climb, self._min_alt, self._max_alt))
+        # 방위각은 x축에서 y축 쪽으로 커진다 (x 북, y 동 기준 시계 방향 = 우선회)
+        turn = {AdvisoryGenerator.TURN_RIGHT: magnitude, AdvisoryGenerator.TURN_LEFT: -magnitude}.get(kind, 0.0)
+        self._turn_rad = float(np.radians(turn))
 
     def _can_depart(self) -> bool:
         d = self.drone
@@ -177,9 +206,11 @@ class DroneAgent:
             return
         if not 0 <= issued <= now:
             return
-        reroute = response.reason == "reroute_conflict_avoidance"
+        reroute = response.reason == self.sim.controller.REROUTE
         if reroute:
-            if d.flight_phase not in (FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING):
+            if d.flight_phase not in (
+                FlightPhase.TAKEOFF, FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING,
+            ):
                 return
         else:
             if requested is None or response.request_timestamp_s != requested:
@@ -220,6 +251,13 @@ class DroneAgent:
         while True:
             yield self.env.timeout(dt)
             t = float(self.env.now)
+            if sim._drones.get(drone.drone_id) is not drone:
+                # 제거된 드론. 보내 둔 텔레메트리가 도착할 시간이 지났으므로 관제 목록에서도 지운다
+                sim.comm_bus.unsubscribe(drone.drone_id, self._on_message)
+                sim.controller.forget(drone.drone_id)
+                return
+            wind = sim.wind_at(drone.position, t)
+            wind_speed = float(np.linalg.norm(wind))
 
             # 1. 배터리 (2Hz: 매 5틱마다 계산)
             tick_count = int(round(t / dt))
@@ -227,11 +265,7 @@ class DroneAgent:
                 dt_bat = dt * 5
                 alt = float(drone.position[2]) if len(drone.position) > 2 else 60.0
                 climb_rate = float(drone.velocity[2]) if len(drone.velocity) > 2 else 0.0
-                headwind = 0.0
-                if hasattr(sim, "_wind_cache") and drone.speed > 0.1:
-                    wind_v = sim._wind_cache
-                    move_dir = drone.velocity / max(drone.speed, 0.1)
-                    headwind = -float(np.dot(wind_v, move_dir))
+                headwind = -float(np.dot(wind, drone.velocity / drone.speed)) if drone.speed > 0.1 else 0.0
                 pw = _estimate_power_w(
                     drone.speed,
                     profile,
@@ -253,40 +287,28 @@ class DroneAgent:
             # 3. 고장 처리
             self._handle_failure(drone, t)
 
-            # 4. 바람 (tick 캐시: 동일 tick에서 재계산 방지)
-            cache_key = round(t, 1)
-            # defensive: _wind_cache_tick getattr 폴백 — 향후 외부에서 _wind_cache 만 설정하는 경로가
-            # 생기더라도 AttributeError 방지 (현재 코드 경로엔 둘 다 함께 설정되지만 견고화 가치 ↑).
-            if getattr(sim, "_wind_cache_tick", None) != cache_key:
-                sim._wind_cache = sum(
-                    (m.get_wind_vector(np.zeros(3), t) for m in sim.wind_models),
-                    np.zeros(3),
-                )
-                sim._wind_cache_tick = cache_key
-            wind = sim._wind_cache.copy()
-            wind_speed = float(np.linalg.norm(wind))
-
-            # 5. APF (EVADING/RTL 모드)
+            # 4. APF (EVADING/RTL 모드)
             if drone.flight_phase in (FlightPhase.EVADING, FlightPhase.RTL):
                 force = sim.apf_forces.get(drone.drone_id, np.zeros(3))
             else:
                 force = np.zeros(3)
 
-            # 6. 비행 단계 상태 머신
+            # 5. 비행 단계 상태 머신 — 공기에 대한 속도를 정한다
             prev_position = drone.position.copy()
             phase_before = drone.flight_phase
-            self._state_machine(drone, dt, profile, force, wind, t, sim)
+            self._state_machine(drone, dt, profile, force, t, sim)
+            self._air_velocity = drone.velocity.copy()
 
-            # 7. 위치 적분
+            # 6. 위치 적분 — 바람은 여기서 한 번만 더한다. 대기 중인 기체는 바람을 버티고 제자리를 지킨다
             if drone.flight_phase not in (
                 FlightPhase.GROUNDED,
                 FlightPhase.FAILED,
                 FlightPhase.TAKEOFF,
                 FlightPhase.LANDING,
             ):
-                if drone.flight_phase in (FlightPhase.EVADING, FlightPhase.RTL):
-                    drone.velocity += force * dt
-                drone.velocity[:2] += wind[:2]
+                if drone.flight_phase != FlightPhase.HOLDING:
+                    drone.velocity[:2] += wind[:2]
+                drone.velocity = sim.planner.keep_out(drone.position, drone.velocity)
                 if drone.flight_phase == FlightPhase.EVADING and wind_speed > 10.0:
                     drone.velocity = _clamp_speed(drone.velocity, profile.max_speed_ms, wind_speed)
                 else:
@@ -301,7 +323,6 @@ class DroneAgent:
                     or abs(drone.position[1]) > geofence_margin
                 ) and drone.flight_phase in (FlightPhase.ENROUTE, FlightPhase.EVADING):
                     drone.flight_phase = FlightPhase.RTL
-                    drone.goal = None
 
             if phase_before not in (FlightPhase.GROUNDED, FlightPhase.FAILED) or drone.flight_phase not in (
                 FlightPhase.GROUNDED,
@@ -315,10 +336,8 @@ class DroneAgent:
 
             sim.comm_bus.update_position(drone.drone_id, drone.position.copy())
 
-            # 8. 텔레메트리 송신 (5틱마다 ≈ 0.5s)
-            tick = int(round(t / dt))
-            if tick % 5 == 0:
-                from src.airspace_control.comms.message_types import TelemetryMessage
+            # 7. 텔레메트리 송신 (5틱마다 ≈ 0.5s)
+            if tick_count % 5 == 0 and drone.comms_status != CommsStatus.LOST:
                 sim.comm_bus.send(
                     CommMessage(
                         sender_id=drone.drone_id,
@@ -338,13 +357,44 @@ class DroneAgent:
                     )
                 )
 
-            # 9. 분석 스냅샷
-            if drone.flight_phase == FlightPhase.EVADING or getattr(sim, "_debug_snapshot", False):
-                sim.analytics.record_snapshot({drone.drone_id: drone}, t)
+    # ── 속도 결정 ──────────────────────────────────────────────
+
+    def _next_target(self, drone: DroneState) -> np.ndarray | None:
+        """지나온 경유점(이륙 구간의 출발점 중복 포함)을 건너뛰고 다음 목표점을 돌려준다."""
+        points = drone.waypoints
+        while drone.current_waypoint_idx < len(points):
+            i = drone.current_waypoint_idx
+            point, here = np.asarray(points[i], dtype=float)[:2], drone.position[:2]
+            reached = float(np.linalg.norm(point - here)) < self.WAYPOINT_TOL
+            # 회피하느라 비켜 지나간 경유점으로 되돌아가지 않는다
+            passed = i > 0 and float(np.dot(here - point, point - np.asarray(points[i - 1], dtype=float)[:2])) > 0
+            if not (reached or passed):
+                break
+            drone.current_waypoint_idx += 1
+        return drone.target
+
+    def _cruise_velocity(self, drone, profile, toward, altitude: float, turn_rad: float = 0.0) -> np.ndarray:
+        """목표점을 향해 순항 속도로 날면서 상승률 한도 안에서 고도를 맞춘다."""
+        course = float(np.arctan2(toward[1] - drone.position[1], toward[0] - drone.position[0])) + turn_rad
+        climb = profile.climb_rate_ms
+        return np.array([
+            profile.cruise_speed_ms * np.cos(course),
+            profile.cruise_speed_ms * np.sin(course),
+            float(np.clip((altitude - drone.position[2]) * 0.4, -climb, climb)),
+        ])
+
+    def _evasive_velocity(self, drone, profile, force: np.ndarray, dt: float) -> np.ndarray:
+        """EVADE_APF는 척력으로 가속하고, 나머지 권고는 경로를 따라가며 고도나 방향을 바꾼다."""
+        target = self._next_target(drone)
+        if self._maneuver != AdvisoryGenerator.EVADE_APF and target is not None:
+            return self._cruise_velocity(drone, profile, target, self._evade_alt, self._turn_rad)
+        velocity = _clamp_speed(self._air_velocity + force * dt, profile.max_speed_ms)
+        velocity[2] = np.clip(velocity[2], -profile.climb_rate_ms, profile.climb_rate_ms)
+        return velocity
 
     # ── 상태 머신 ──────────────────────────────────────────────
 
-    def _state_machine(self, drone, dt, profile, force, wind, t, sim):
+    def _state_machine(self, drone, dt, profile, force, t, sim):
         """비행 FSM 전이 처리 — GROUNDED/TAKEOFF/ENROUTE/EVADING/HOLDING/LANDING/RTL/FAILED 상태 갱신"""
         phase = drone.flight_phase
 
@@ -377,17 +427,7 @@ class DroneAgent:
                     sim.analytics.record_event("ENROUTE_NO_GOAL_LANDING", t, drone_id=drone.drone_id)
                 drone.flight_phase = FlightPhase.LANDING
                 return
-            # 웨이포인트 추종: 이미 도달한 웨이포인트(이륙 구간의 출발점 중복 포함)는
-            # 한 틱에 모두 건너뛴다. 동일좌표 waypoint로 인한 leg 조기완료를 방지.
-            target = drone.goal
-            if drone.waypoints:
-                while drone.current_waypoint_idx < len(drone.waypoints):
-                    wp = np.asarray(drone.waypoints[drone.current_waypoint_idx], dtype=float)
-                    if float(np.linalg.norm(wp[:2] - drone.position[:2])) < self.WAYPOINT_TOL:
-                        drone.current_waypoint_idx += 1
-                    else:
-                        target = wp
-                        break
+            target = self._next_target(drone)
             # leg 완료 판정은 '목표(goal) 도달' 기준으로만 한다.
             # (중간/동일좌표 waypoint 도달을 leg 완료로 오인하지 않도록)
             dist_goal_xy = float(np.linalg.norm((drone.goal - drone.position)[:2]))
@@ -400,29 +440,26 @@ class DroneAgent:
                     )
                 drone.flight_phase = FlightPhase.LANDING
                 return
-            diff = target - drone.position
-            spd = profile.cruise_speed_ms
-            norm = np.linalg.norm(diff) + 1e-6
-            drone.velocity = diff / norm * spd
-            drone.velocity[2] = (self.CRUISE_ALT - drone.position[2]) * 0.4
+            drone.velocity = self._cruise_velocity(drone, profile, target, self.CRUISE_ALT)
 
         elif phase == FlightPhase.EVADING:
-            should_exit = False
-            if drone.evade_end_s is not None and t >= drone.evade_end_s:
-                should_exit = True
+            if drone.evade_end_s is None or t >= drone.evade_end_s:
                 drone.evade_end_s = None
-            elif drone.evade_end_s is None and sim.rng.random() < 0.03:
-                should_exit = True
-            if should_exit:
                 drone.flight_phase = FlightPhase.LANDING if drone.goal is None else FlightPhase.ENROUTE
+            else:
+                drone.velocity = self._evasive_velocity(drone, profile, force, dt)
 
         elif phase == FlightPhase.HOLDING:
             drone.velocity = np.zeros(3)
             if drone.hold_start_s is None:
                 drone.hold_start_s = t
-            if t > drone.hold_start_s + 5.0:
+            lost = drone.comms_status == CommsStatus.LOST
+            if t > drone.hold_start_s + (self._loiter_s if lost else self.HOLD_S):
                 drone.hold_start_s = None
-                drone.flight_phase = FlightPhase.ENROUTE
+                if drone.failure_type == FailureType.GPS_LOSS:
+                    drone.flight_phase = FlightPhase.LANDING  # 위치를 모르므로 그 자리에 내린다
+                else:
+                    drone.flight_phase = FlightPhase.RTL if lost else FlightPhase.ENROUTE
 
         elif phase == FlightPhase.LANDING:
             if drone.position[2] > 1.5:
@@ -447,20 +484,18 @@ class DroneAgent:
                 drone.flight_phase = FlightPhase.GROUNDED
 
         elif phase == FlightPhase.RTL:
-            rtl_alt = 80.0
-            if drone.position[2] < rtl_alt - 2.0:
+            pads = list(sim.landing_pads.values())
+            pads = [p for p in pads if not sim.planner.in_no_fly_zone(p)] or pads
+            home = min(pads, key=lambda p: float(np.linalg.norm(p[:2] - drone.position[:2])))
+            drone.goal = np.array([home[0], home[1], self._rtl_alt])
+            drone.waypoints = []
+            if drone.position[2] < self._rtl_alt - 2.0:
                 drone.velocity = np.array([0.0, 0.0, self.TAKEOFF_RATE])
+            elif float(np.linalg.norm((home - drone.position)[:2])) < 100.0:
+                drone.flight_phase = FlightPhase.LANDING
             else:
-                drone.position[2] = rtl_alt
-                pads = list(sim.landing_pads.values())
-                home = min(pads, key=lambda p: float(np.linalg.norm(p[:2] - drone.position[:2])))
-                diff = home - drone.position
-                if float(np.linalg.norm(diff[:2])) < 100.0:
-                    drone.flight_phase = FlightPhase.LANDING
-                else:
-                    spd = profile.cruise_speed_ms
-                    norm = np.linalg.norm(diff) + 1e-6
-                    drone.velocity = diff / norm * spd
+                drone.velocity = self._cruise_velocity(drone, profile, home, self._rtl_alt)
+                drone.velocity[:2] += force[:2] * dt
 
     def _handle_comms(self, drone, t, profile):
         """통신 단절(LOST) 드론을 HOLDING 상태로 전환 (RTL/LANDING/FAILED/GROUNDED 상태는 유지)"""
@@ -475,11 +510,14 @@ class DroneAgent:
             drone.hold_start_s = None
 
     def _handle_failure(self, drone, t):
-        """장애 유형별 처리 — MOTOR_FAILURE: FAILED 전환, GPS_LOSS: 속도 영벡터"""
+        """장애 유형별 처리 — MOTOR_FAILURE: FAILED 전환, GPS_LOSS: 제자리 대기 후 착륙"""
         if drone.failure_type == FailureType.MOTOR_FAILURE:
             drone.flight_phase = FlightPhase.FAILED
-        elif drone.failure_type == FailureType.GPS_LOSS:
-            drone.velocity = np.zeros(3)
+        elif drone.failure_type == FailureType.GPS_LOSS and drone.flight_phase in (
+            FlightPhase.TAKEOFF, FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.RTL,
+        ):
+            drone.flight_phase = FlightPhase.HOLDING
+            drone.hold_start_s = None
 
 
 # 하위 호환 별칭 — 기존 코드가 _DroneAgent를 직접 import하는 경우를 위해 (compat alias)

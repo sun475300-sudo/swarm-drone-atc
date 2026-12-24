@@ -3,7 +3,7 @@
 
 책임:
   - ClearanceRequest 처리 (우선순위 큐 → A* 경로 → ClearanceResponse)
-  - 충돌 예측 스캔 (O(N²) CPA → AdvisoryGenerator → ResolutionAdvisory)
+  - 충돌 예측 스캔 (KDTree → CPA → AdvisoryGenerator → ResolutionAdvisory)
   - 침입 드론 탐지 (is_registered=False → IntrusionAlert)
   - Voronoi 공역 분할 10 s 주기 갱신
   - 어드바이저리 만료 관리
@@ -18,13 +18,14 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import simpy
+from scipy.spatial import KDTree
 
 from simulation.cbs_planner.cbs import (
     GRID_RESOLUTION,
     cbs_plan,
+    detect_conflict,
     position_to_grid,
 )
-from simulation.spatial_hash import SpatialHash
 from simulation.voronoi_airspace.voronoi_partition import compute_voronoi_partition
 from src.airspace_control.agents.drone_profiles import DRONE_PROFILES
 from src.airspace_control.agents.drone_state import DroneState, FlightPhase
@@ -39,7 +40,7 @@ from src.airspace_control.comms.message_types import (
 )
 from src.airspace_control.controller.priority_queue import FlightPriorityQueue
 from src.airspace_control.planning.flight_path_planner import FlightPathPlanner
-from src.airspace_control.utils.geo_math import closest_approach, distance_3d
+from src.airspace_control.utils.geo_math import distance_3d
 
 if TYPE_CHECKING:
     from simulation.analytics import SimulationAnalytics
@@ -68,6 +69,13 @@ class AirspaceController:
     # 실제 충돌 위험은 극히 낮음. 성능상 10s 유지.
     VORONOI_INTERVAL_S = 10.0
 
+    MIN_LOOKAHEAD_S = 30.0        # 접근 속도가 빨라도 최소한 이 시간만큼 앞을 본다
+    MAX_EXTRAPOLATION_S = 2.0     # 이보다 오래 소식이 없으면 두절 절차대로 제자리에 있다고 본다
+    ADVISORY_SETTLE_S = 6.0       # 권고가 효과를 낼 시간. 그 뒤에도 위험한 쌍은 다시 권고한다
+    LOST_LINK_TIMEOUT_S = 10.0
+    REROUTE = "reroute_nfz"       # 비행 중 경로 변경을 뜻하는 ClearanceResponse.reason
+    MANOEUVRABLE = (FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING)
+
     def __init__(
         self,
         env: simpy.Environment,
@@ -88,12 +96,12 @@ class AirspaceController:
         self.analytics = analytics
 
         self._active_drones: dict[str, DroneState] = {}
-        self._active_routes: dict[str, object] = {}  # drone_id → Route
+        self._active_routes: dict[str, list[np.ndarray]] = {}  # drone_id → 배정한 경유점
         self._pending: list[ClearanceRequest] = []
         self._advisories: dict[str, ResolutionAdvisory] = {}  # adv_id → adv
         self._intruders: set[str] = set()
         self._voronoi_cells: dict = {}
-        self._spatial_hash = SpatialHash(cell_size=50.0)
+        self._lost_links: set[str] = set()
         self._holding_queue: list[tuple[float, str]] = []  # (entry_time, drone_id)
         self.MAX_HOLDING_QUEUE = 100  # HOLDING 큐 최대 크기
 
@@ -119,6 +127,12 @@ class AirspaceController:
         self._cbs_max_astars = int(cbs_cfg.get("max_astars", 50))
         self._cbs_max_batch_size = int(cbs_cfg.get("max_batch_size", 6))
         self._cbs_adaptive = bool(cbs_cfg.get("adaptive_timeout", True))
+        self._cbs_max_time = int(cbs_cfg.get("astar_max_time", 500))
+        self._cbs_max_iterations = int(cbs_cfg.get("astar_max_iterations", 10000))
+
+        lost_link = config.get("lost_link_protocol", {})
+        self._loiter_s = float(lost_link.get("phase1_loiter_s", 30.0))
+        self._rtl_alt_m = float(lost_link.get("phase2_rtl_altitude_m", 80.0))
 
         # Ablation 토글 (Phase 286): CBS 계층 비활성 시 per-drone A* 폴백만 사용.
         # 미설정 시 기존 동작과 완전 동일.
@@ -296,8 +310,16 @@ class AirspaceController:
             drone.velocity = vel.copy()
         drone.battery_pct = battery
         drone.profile_name = profile
+        if drone.is_active and phase == FlightPhase.GROUNDED:  # 착륙
+            self._active_routes.pop(tm.drone_id, None)
         drone.flight_phase = phase
         drone.last_update_s = timestamp
+
+    def forget(self, drone_id: str) -> None:
+        """시뮬레이션에서 제거된 드론을 관제 목록에서 지운다."""
+        self._active_drones.pop(drone_id, None)
+        self._active_routes.pop(drone_id, None)
+        self._lost_links.discard(drone_id)
 
     # ── 허가 처리 ────────────────────────────────────────────
 
@@ -362,18 +384,12 @@ class AirspaceController:
         for req, reason, voronoi_conflict in decisions:
             waypoints = []
             if not reason:
-                route = self.planner.plan_route(
-                    drone_id=req.drone_id,
-                    origin=req.origin,
-                    destination=req.destination,
-                    priority=req.priority,
-                )
                 waypoints = cbs_waypoints.get(req.drone_id, [])
                 if not waypoints:
                     self._astar_count += 1
-                    waypoints = [wp.position for wp in route.waypoints]
+                    waypoints = self._astar_waypoints(req.drone_id, req.origin, req.destination)
                 if waypoints:
-                    self._active_routes[req.drone_id] = route
+                    self._active_routes[req.drone_id] = waypoints
                 else:
                     reason = "empty_route"
             approved = not reason
@@ -403,6 +419,10 @@ class AirspaceController:
                     event, t, drone_id=req.drone_id, voronoi_conflict=voronoi_conflict,
                     request_timestamp_s=req.timestamp_s, reason=reason,
                 )
+
+    def _astar_waypoints(self, drone_id: str, origin: np.ndarray, destination: np.ndarray) -> list[np.ndarray]:
+        route = self.planner.plan_route(drone_id=drone_id, origin=origin, destination=destination)
+        return [wp.position for wp in route.waypoints]
 
     def _clearance_blocker(
         self, req: ClearanceRequest, t: float, eligible: list[ClearanceRequest],
@@ -472,19 +492,25 @@ class AirspaceController:
         try:
             paths = cbs_plan(starts, goals, grid_bounds,
                              max_ct_nodes=ct_budget,
-                             max_astars=astar_budget)
+                             max_astars=astar_budget,
+                             max_time=self._cbs_max_time,
+                             max_iterations=self._cbs_max_iterations,
+                             passable=self.planner.passable,
+                             stay_at_goal=False)
         except Exception:
             logger.warning("CBS planning failed for batch of %d drones", len(batch))
+            return {}
+        # 예산을 넘긴 미완성 결과는 쓰지 않고 드론별 A*로 넘긴다
+        if any(paths.get(did, [None])[-1] != goal for did, goal in goals.items()) or detect_conflict(paths, False):
             return {}
 
         result: dict[str, list] = {}
         for did, grid_path in paths.items():
-            # GridNode → 연속 좌표 변환 (웨이포인트 간소화: 10스텝마다)
-            wp_list = []
-            for i, node in enumerate(grid_path):
-                if i % 10 == 0 or i == len(grid_path) - 1:
-                    wp_list.append(node.to_position().tolist())
-            result[did] = wp_list
+            # GridNode → 연속 좌표 변환 (10스텝마다, 금지구역을 끼고 도는 구간은 모든 칸)
+            result[did] = [
+                node.to_position() for i, node in enumerate(grid_path)
+                if i % 10 == 0 or i == len(grid_path) - 1 or self.planner.beside_no_fly_zone(node)
+            ]
 
         return result
 
@@ -513,172 +539,85 @@ class AirspaceController:
 
     # ── 충돌 스캔 ────────────────────────────────────────────
 
-    # KDTree 드론 수 임계값: 이 수 이상이면 KDTree 사용
-    # SpatialHash는 균일 분포에서 O(Nk), KDTree는 O(N log N)
-    # 1000대 이상에서 KDTree의 query_pairs가 더 효율적
-    _KDTREE_THRESHOLD = 1000
-
     def _scan_conflicts(self, t: float) -> None:
-        """CPA 기반 충돌 쌍 탐지 — 드론 수에 따라 SpatialHash / KDTree를 적응적으로 선택"""
-        active = {did: d for did, d in self._active_drones.items() if d.is_active}
-        if len(active) < 2:
+        """CPA 기반 충돌 예측 — 예측 시간 안에 만날 수 있는 쌍을 모두 보고 급한 순서로 권고를 보낸다."""
+        drones = [d for d in self._active_drones.values() if d.is_active]
+        if len(drones) < 2:
             return
 
-        # 이미 어드바이저리가 발령된 쌍 추적
-        covered: set[frozenset[str]] = set()
-        for adv in self._advisories.values():
-            if adv.conflict_pair:
-                covered.add(frozenset([adv.target_drone_id, adv.conflict_pair]))
+        # 텔레메트리 지연 보정: 마지막 수신 이후 이동한 만큼 외삽
+        lag = np.array([t - d.last_update_s if d.last_update_s > 0 else 0.0 for d in drones]).clip(min=0.0)
+        vel = np.array([d.velocity for d in drones], dtype=float)
+        vel[lag > self.MAX_EXTRAPOLATION_S] = 0.0
+        pos = np.array([d.position for d in drones], dtype=float) + vel * lag[:, None]
 
-        # 드론 수에 따른 적응형 스캔 반경 (고밀도 시 확대)
-        density_factor = min(len(active) / 50.0, 3.0)  # 50대 기준 최대 3x
-        scan_radius = self._lat_min * max(2.0, 1.5 + density_factor * 0.5)
+        # 탐지 반경 = 분리 기준 + 접근 속도 × 예측 시간 (느린 접근은 아래 lookahead가 분리 기준 3배 거리까지 본다)
+        top_speed = float(np.linalg.norm(vel, axis=1).max())
+        reach = self._lat_min + max(3.0 * self._lat_min, 2.0 * top_speed * self.MIN_LOOKAHEAD_S)
+        pairs = KDTree(pos).query_pairs(reach, output_type="ndarray")
+        if not len(pairs):
+            return
 
-        # 텔레메트리 지연 보정 위치 계산
-        ext_positions: dict[str, np.ndarray] = {}
-        for did, d in active.items():
-            lag = max(0.0, t - d.last_update_s) if d.last_update_s > 0 else 0.0
-            ext_positions[did] = d.position + d.velocity * lag if lag > 0 else d.position
+        rel_pos = pos[pairs[:, 0]] - pos[pairs[:, 1]]
+        rel_vel = vel[pairs[:, 0]] - vel[pairs[:, 1]]
+        closing = np.linalg.norm(rel_vel, axis=1)
+        lookahead = np.maximum(
+            self.MIN_LOOKAHEAD_S, np.minimum(self._lookahead, 3.0 * self._lat_min / np.maximum(closing, 0.5))
+        )
+        cpa_t = np.clip(-(rel_pos * rel_vel).sum(axis=1) / np.maximum(closing**2, 1e-10), 0.0, lookahead)
+        gap = rel_pos + rel_vel * cpa_t[:, None]
+        cpa_dist = np.linalg.norm(gap, axis=1)
+        risky = np.flatnonzero(
+            (cpa_dist < self._lat_min) & (np.abs(gap[:, 2]) < self._vert_min) & (cpa_t < lookahead)
+        )
 
-        # 적응형 공간 인덱스: 200대 이상이면 KDTree, 미만이면 SpatialHash
-        if len(active) >= self._KDTREE_THRESHOLD:
-            nearby_pairs = self._kdtree_query_pairs(ext_positions, scan_radius)
-        else:
-            self._spatial_hash.clear()
-            for did, pos in ext_positions.items():
-                self._spatial_hash.insert(did, pos)
-            nearby_pairs = list(self._spatial_hash.query_pairs_with_dist(scan_radius))
-
-        for id_a, id_b, cur_dist in nearby_pairs:
-            pair = frozenset([id_a, id_b])
-            if pair in covered:
+        covered = {
+            frozenset((adv.target_drone_id, adv.conflict_pair))
+            for adv in self._advisories.values()
+            if adv.conflict_pair and t - adv.timestamp_s < self.ADVISORY_SETTLE_S
+        }
+        ordered: set[str] = set()  # 이번 주기에 이미 권고를 받은 드론
+        for k in risky[np.argsort(cpa_t[risky], kind="stable")]:
+            i, j = pairs[k]
+            da, db = drones[i], drones[j]
+            if frozenset((da.drone_id, db.drone_id)) in covered:
                 continue
-
-            da = active[id_a]
-            db = active[id_b]
-
-            # H-1: 텔레메트리 지연 보정 — 마지막 수신 이후 경과 시간만큼 위치 외삽
-            lag_a = max(0.0, t - da.last_update_s) if da.last_update_s > 0 else 0.0
-            lag_b = max(0.0, t - db.last_update_s) if db.last_update_s > 0 else 0.0
-            pos_a = da.position + da.velocity * lag_a if lag_a > 0 else da.position
-            pos_b = db.position + db.velocity * lag_b if lag_b > 0 else db.position
-
-            # 적응형 CPA lookahead: 상대 접근 속도에 비례 (최소 30s, 최대 120s)
-            rel_vel = np.linalg.norm(da.velocity - db.velocity)
-            adaptive_lookahead = max(
-                30.0,
-                min(
-                    self._lookahead,
-                    self._lat_min * 3.0 / max(float(rel_vel), 0.5),  # 분리기준 3배 거리 / 접근 속도
-                ),
-            )
-
-            cpa_dist, cpa_t = closest_approach(
-                pos_a,
-                da.velocity,
-                pos_b,
-                db.velocity,
-                lookahead_s=adaptive_lookahead,
-            )
-
-            # 근접 경고 로그
-            if cur_dist < self._near_lat and self.analytics:
-                self.analytics.record_event("NEAR_MISS", t, drone_a=id_a, drone_b=id_b, dist_m=cur_dist)
-
-            # 충돌 예측 → 어드바이저리 발령
-            # 2차 점검 #2: closest_approach 가 adaptive_lookahead 윈도우로 계산했으므로
-            # 의사결정도 동일 윈도우 기준이어야 한다. self._lookahead(90s 고정)을 쓰면
-            # 짧은 윈도우에서 잡힌 cpa_t 가 90s 안에 있다는 자명 참 조건이 되어
-            # 임계가 사실상 무효화 → 거짓 양성 conflict 증가.
-            if cpa_dist < self._lat_min and cpa_t < adaptive_lookahead:
-                if self.analytics:
-                    self.analytics.record_event(
-                        "CONFLICT", t, drone_a=id_a, drone_b=id_b, cpa_dist_m=cpa_dist, cpa_t_s=cpa_t
-                    )
-                # 낮은 우선순위 드론에 어드바이저리 발령
-                target = self._pick_target(da, db)
-                threat = db if target.drone_id == id_a else da
-
-                # M-2: ROGUE 드론은 어드바이저리를 수신하지 않으므로 발송 스킵
-                if getattr(target, "profile_name", "") == "ROGUE":
-                    # ROGUE 대신 상대방에게 회피 지시 (등록 드론이면)
-                    if getattr(threat, "profile_name", "") != "ROGUE":
-                        target, threat = threat, target
-                    else:
-                        covered.add(pair)
-                        continue
-
-                adv = self.advisory_gen.generate(target, threat, cpa_dist, cpa_t, t)
-                self._advisories[adv.advisory_id] = adv
-                self.comm_bus.send(
-                    CommMessage(
-                        sender_id="CONTROLLER",
-                        receiver_id=target.drone_id,
-                        payload=adv,
-                        sent_time=t,
-                        channel="advisory",
-                    )
+            if self.analytics:
+                self.analytics.record_event(
+                    "CONFLICT", t, drone_a=da.drone_id, drone_b=db.drone_id,
+                    cpa_dist_m=float(cpa_dist[k]), cpa_t_s=float(cpa_t[k]),
                 )
-                covered.add(pair)
-                if self.analytics:
-                    self.analytics.record_event(
-                        "ADVISORY_ISSUED",
-                        t,
-                        advisory_id=adv.advisory_id,
-                        target=target.drone_id,
-                        advisory_type=adv.advisory_type,
-                    )
+            # 권고를 따를 수 있는 드론(순항·회피·대기 중이고 통신이 살아 있는 등록 기체) 중 우선순위가 낮은 쪽이 피한다
+            able = [
+                d for d, stale in ((da, lag[i]), (db, lag[j]))
+                if d.flight_phase in self.MANOEUVRABLE and d.profile_name != "ROGUE"
+                and stale <= self.MAX_EXTRAPOLATION_S and d.drone_id not in ordered
+            ]
+            if not able:
+                continue
+            target = able[0] if len(able) == 1 else self._pick_target(da, db)
+            adv = self.advisory_gen.generate(
+                target, db if target is da else da, float(cpa_dist[k]), float(cpa_t[k]), t
+            )
+            ordered.add(target.drone_id)
+            self._send_advisory(adv)
+            if self.analytics:
+                self.analytics.record_event(
+                    "ADVISORY_ISSUED", t, advisory_id=adv.advisory_id, target=target.drone_id,
+                    advisory_type=adv.advisory_type,
+                )
 
-                # Dynamic rerouting: 위협 위치를 피해 경로 재계획
-                if target.goal is not None:
-                    blocked = position_to_grid(threat.position)
-                    try:
-                        reroute = self.planner.replan_avoiding(
-                            drone_id=target.drone_id,
-                            current_pos=target.position,
-                            destination=target.goal,
-                            blocked_node=blocked,
-                        )
-                        reroute_wps = [wp.position for wp in reroute.waypoints]
-                        self.comm_bus.send(
-                            CommMessage(
-                                sender_id="CONTROLLER",
-                                receiver_id=target.drone_id,
-                                payload=ClearanceResponse(
-                                    drone_id=target.drone_id,
-                                    approved=True,
-                                    assigned_waypoints=reroute_wps,
-                                    altitude_band=(30.0, 120.0),
-                                    timestamp_s=t,
-                                    reason="reroute_conflict_avoidance",
-                                ),
-                                sent_time=t,
-                                channel="clearance",
-                            )
-                        )
-                    except Exception as e:
-                        logger.warning("Reroute failed for %s: %s", target.drone_id, e)
-                        if self.analytics:
-                            self.analytics.record_event("REROUTE_FAILED", t, drone_id=target.drone_id, error=str(e))
-
-    @staticmethod
-    def _kdtree_query_pairs(positions: dict[str, np.ndarray], radius: float) -> list[tuple[str, str, float]]:
-        """KDTree 기반 근접 쌍 쿼리 — 200대+ 고밀도 환경에서 O(N log N)"""
-        if len(positions) < 2:
-            return []
-
-        from scipy.spatial import KDTree
-
-        ids = list(positions.keys())
-        pts = np.array([positions[did] for did in ids])
-        tree = KDTree(pts)
-        pairs_idx = tree.query_pairs(radius, output_type="ndarray")
-
-        result: list[tuple[str, str, float]] = []
-        for i, j in pairs_idx:
-            dist = float(np.linalg.norm(pts[i] - pts[j]))
-            result.append((ids[i], ids[j], dist))
-        return result
+    def _send_advisory(self, adv: ResolutionAdvisory) -> None:
+        self._advisories[adv.advisory_id] = adv
+        self.comm_bus.send(
+            CommMessage(
+                sender_id="CONTROLLER",
+                receiver_id=adv.target_drone_id,
+                payload=adv,
+                sent_time=float(self.env.now),
+                channel="advisory",
+            )
+        )
 
     def _pick_target(self, da: DroneState, db: DroneState) -> DroneState:
         """어드바이저리를 받을 드론 선택 (낮은 우선순위, 동률 시 ID 기반 타이브레이크)"""
@@ -692,36 +631,22 @@ class AirspaceController:
     # ── Lost-Link 탐지 ───────────────────────────────────────
 
     def _detect_lost_link(self, t: float) -> None:
-        """텔레메트리 타임아웃으로 Lost-Link 감지 → 3-phase RA 시퀀스 발령"""
-        timeout_s = 10.0  # 텔레메트리 타임아웃 (초)
+        """텔레메트리 타임아웃으로 Lost-Link 감지 → 3-phase RA 시퀀스 발령 (두절 한 번에 한 번)
+
+        기체는 두절되면 같은 절차를 스스로 수행한다. 이 시퀀스는 송신만 막힌 기체를 위한 일방 송신이다.
+        """
         for did, drone in self._active_drones.items():
-            if not drone.is_active:
-                continue
-            if drone.flight_phase in (FlightPhase.GROUNDED, FlightPhase.FAILED):
-                continue
             stale = t - drone.last_update_s
-            if stale > timeout_s:
-                # 이미 Lost-Link 어드바이저리 발령 중이면 스킵
-                existing = any(
-                    adv.target_drone_id == did and adv.advisory_type == "HOLD" for adv in self._advisories.values()
-                )
-                if existing:
-                    continue
-                # Lost-Link 3-phase 시퀀스 발령
-                seq = self.advisory_gen.generate_lost_link_sequence(drone, t)
-                for adv in seq:
-                    self._advisories[adv.advisory_id] = adv
-                    self.comm_bus.send(
-                        CommMessage(
-                            sender_id="CONTROLLER",
-                            receiver_id=did,
-                            payload=adv,
-                            sent_time=t,
-                            channel="advisory",
-                        )
-                    )
-                if self.analytics:
-                    self.analytics.record_event("LOST_LINK_DETECTED", t, drone_id=did, stale_s=stale)
+            if not drone.is_active or stale <= self.LOST_LINK_TIMEOUT_S:
+                self._lost_links.discard(did)
+                continue
+            if did in self._lost_links:
+                continue
+            self._lost_links.add(did)
+            for adv in self.advisory_gen.generate_lost_link_sequence(drone, self._loiter_s, self._rtl_alt_m, now=t):
+                self._send_advisory(adv)
+            if self.analytics:
+                self.analytics.record_event("LOST_LINK_DETECTED", t, drone_id=did, stale_s=stale)
 
     # ── 침입 탐지 ────────────────────────────────────────────
 
@@ -845,46 +770,52 @@ class AirspaceController:
         t: float,
     ) -> int:
         """
-        런타임 중 비행금지구역 추가 → NFZ 내부 드론 자동 재경로.
+        런타임 중 비행금지구역 추가 → 구역에 있거나 지나갈 드론의 경로 변경.
+
+        목적지가 새 구역 안이거나 배정한 경로를 모르는 드론은 귀환시킨다.
 
         Returns
         -------
         int : 재경로 지시를 받은 드론 수
         """
-        nfz = {"center": np.array(center, dtype=float), "radius_m": float(radius_m), "id": nfz_id}
-        self.planner.nfz_list.append(nfz)
+        zone = np.array(center, dtype=float)
+        self.planner.nfz_list.append({"center": zone, "radius_m": float(radius_m), "id": nfz_id})
         logger.info("동적 NFZ 추가: %s (%.0fm 반경, center=%s)", nfz_id, radius_m, center[:2])
 
         if self.analytics:
             self.analytics.record_event("NFZ_ADDED", t, nfz_id=nfz_id, radius_m=radius_m)
 
-        # NFZ 내부 활성 드론에 EVADE_APF 어드바이저리 발령
         rerouted = 0
         for did, drone in self._active_drones.items():
-            if not drone.is_active or drone.flight_phase in (FlightPhase.GROUNDED, FlightPhase.FAILED):
+            if not drone.is_active:
                 continue
-            dist = float(np.linalg.norm(drone.position[:2] - center[:2]))
-            if dist < radius_m * 1.2:  # NFZ 반경 + 20% 마진
-                adv = ResolutionAdvisory(
+            route = self._active_routes.get(did, [])
+            if _distance_to_path(zone, [drone.position, *route]) >= radius_m * 1.2:  # 반경 + 20% 여유
+                continue
+            rerouted += 1
+            if not route or self.planner.in_no_fly_zone(route[-1]):
+                self._send_advisory(ResolutionAdvisory(
                     advisory_id=f"NFZ-{uuid.uuid4().hex[:6].upper()}",
                     target_drone_id=did,
-                    advisory_type="EVADE_APF",
+                    advisory_type="RTL",
                     magnitude=0.0,
                     duration_s=30.0,
                     timestamp_s=t,
                     conflict_pair=None,
-                )
-                self._advisories[adv.advisory_id] = adv
-                self.comm_bus.send(
-                    CommMessage(
-                        sender_id="CONTROLLER",
-                        receiver_id=did,
-                        payload=adv,
-                        sent_time=t,
-                        channel="advisory",
-                    )
-                )
-                rerouted += 1
+                ))
+                continue
+            waypoints = self._astar_waypoints(did, drone.position, route[-1])
+            self._active_routes[did] = waypoints
+            self.comm_bus.send(CommMessage(
+                sender_id="CONTROLLER",
+                receiver_id=did,
+                payload=ClearanceResponse(
+                    drone_id=did, approved=True, assigned_waypoints=waypoints,
+                    altitude_band=(30.0, 120.0), timestamp_s=t, reason=self.REROUTE,
+                ),
+                sent_time=t,
+                channel="clearance",
+            ))
         return rerouted
 
     def remove_dynamic_nfz(self, nfz_id: str, t: float) -> bool:
@@ -900,6 +831,16 @@ class AirspaceController:
 
 
 # ── 모듈 수준 유틸리티 ─────────────────────────────────────────
+
+
+def _distance_to_path(point: np.ndarray, path: list) -> float:
+    """수평면에서 한 점과 꺾은선 사이의 최단 거리."""
+    p = np.asarray(path, dtype=float)[:, :2]
+    start, step = p[:-1], np.diff(p, axis=0)
+    if not len(step):
+        return float(np.linalg.norm(p[0] - point[:2]))
+    s = np.clip(((point[:2] - start) * step).sum(axis=1) / np.maximum((step**2).sum(axis=1), 1e-9), 0.0, 1.0)
+    return float(np.linalg.norm(start + step * s[:, None] - point[:2], axis=1).min())
 
 
 def _point_in_polygon(point: np.ndarray, vertices) -> bool:

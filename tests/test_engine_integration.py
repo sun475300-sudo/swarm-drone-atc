@@ -9,7 +9,6 @@
 """
 from __future__ import annotations
 
-import json
 import os
 import sys
 import types
@@ -221,7 +220,6 @@ class TestMainCmdSimulate:
         import simulation.simulator as sim_mod
         monkeypatch.setattr(sim_mod, "SwarmSimulator", MockSim)
 
-        import types
 
         import main as main_mod
 
@@ -308,7 +306,7 @@ def test_current_clearance_is_required_and_consumed_once():
         )
         callback(CommMessage(sender, "DR000", response, 40, "clearance"))
 
-    respond(None, reason="reroute_conflict_avoidance")
+    respond(None, reason="reroute_nfz")
     respond(req.timestamp_s - 1)
     respond(req.timestamp_s, name="DR001")
     respond(req.timestamp_s, issued=None)
@@ -378,17 +376,17 @@ def test_incremental_and_batch_runs_have_same_counters_and_positions():
         stream.start()
 
 
-def test_timed_state_cannot_end_randomly_before_deadline():
-    from types import SimpleNamespace
+def test_evasion_lasts_until_its_deadline():
+    from simulation.simulator import SwarmSimulator
+    from src.airspace_control.agents.drone_state import FlightPhase
 
-    from simulation.drone_agent import DroneAgent
-    from src.airspace_control.agents.drone_state import DroneState, FlightPhase
-
-    d = DroneState("D", np.zeros(3), np.zeros(3), goal=np.ones(3), flight_phase=FlightPhase.EVADING)
-    d.evade_end_s = 10.0
-    sim = SimpleNamespace(rng=SimpleNamespace(random=lambda: 0.0))
-    agent = DroneAgent.__new__(DroneAgent)
-    agent._state_machine(d, 0.1, None, np.zeros(3), np.zeros(3), 9.9, sim)
-    assert d.flight_phase == FlightPhase.EVADING
-    agent._state_machine(d, 0.1, None, np.zeros(3), np.zeros(3), 10.0, sim)
-    assert d.flight_phase == FlightPhase.ENROUTE
+    sim = SwarmSimulator(seed=1, scenario_cfg={"drones": {"default_count": 1}})
+    sim.start()
+    drone, = sim._drones.values()
+    drone.position = np.array([-2000.0, 2000.0, 60.0])
+    drone.flight_phase = FlightPhase.EVADING
+    drone.evade_end_s = 10.0
+    sim.env.run(until=9.95)
+    assert drone.flight_phase == FlightPhase.EVADING
+    sim.env.run(until=10.15)
+    assert drone.flight_phase == FlightPhase.ENROUTE

@@ -87,23 +87,43 @@ class FlightPathPlanner:
         return RouteCost(distance_m=dist, duration_s=duration,
                          energy_wh=energy, risk_score=risk)
 
-    def replan_avoiding(
-        self,
-        drone_id: str,
-        current_pos: np.ndarray,
-        destination: np.ndarray,
-        blocked_node: GridNode,
-        priority: int = 3,
-        route_id: str | None = None,
-    ) -> Route:
-        """임시 장애물을 추가해 재계획"""
-        extra = frozenset([(blocked_node.x, blocked_node.y)])
-        old_blocked = self._blocked
-        self._blocked = (self._blocked or frozenset()) | extra
-        route = self.plan_route(drone_id, current_pos, destination,
-                                priority, route_id)
-        self._blocked = old_blocked
-        return route
+    def in_no_fly_zone(self, point: np.ndarray) -> bool:
+        """수평 위치가 비행금지구역 안인지 판정한다."""
+        return any(
+            float(np.linalg.norm(point[:2] - nfz['center'][:2])) < nfz['radius_m'] for nfz in self.nfz_list
+        )
+
+    def keep_out(self, position: np.ndarray, velocity: np.ndarray, lookahead_s: float = 5.0) -> np.ndarray:
+        """곧 금지구역에 들어갈 속도라면 중심 쪽 성분을 없애 경계를 따라가게 한다. 안에서 나오는 중이면 그대로 둔다."""
+        for nfz in self.nfz_list:
+            offset = position[:2] - nfz['center'][:2]
+            distance = float(np.linalg.norm(offset))
+            ahead = float(np.linalg.norm(offset + velocity[:2] * lookahead_s))
+            if ahead < nfz['radius_m'] <= distance:
+                outward = offset / distance
+                velocity = velocity.copy()
+                velocity[:2] -= min(0.0, float(velocity[:2] @ outward)) * outward
+        return velocity
+
+    def passable(self, cur: GridNode, nxt: GridNode) -> bool:
+        """금지구역으로 들어가는 이동은 막고, 안에서 출발했다면 중심에서 멀어지는 이동만 허용한다."""
+        blocked = self._build_blocked()
+        if (nxt.x, nxt.y) not in blocked:
+            return True
+        if (cur.x, cur.y) not in blocked:
+            return False
+        res = self.grid_res
+        for nfz in self.nfz_list:
+            cx, cy = float(nfz['center'][0]), float(nfz['center'][1])
+            before = math.hypot(cur.x * res - cx, cur.y * res - cy)
+            if before < nfz['radius_m'] + res and math.hypot(nxt.x * res - cx, nxt.y * res - cy) <= before:
+                return False
+        return True
+
+    def beside_no_fly_zone(self, node: GridNode) -> bool:
+        """이웃 칸 중에 금지구역이 있는지 판정한다."""
+        blocked = self._build_blocked()
+        return any((node.x + dx, node.y + dy) in blocked for dx, dy in _NEIGHBOR_OFFSETS_2D)
 
     # ── 내부 구현 ─────────────────────────────────────────────
 
@@ -162,8 +182,10 @@ class FlightPathPlanner:
         result = []
         for dx, dy in _NEIGHBOR_OFFSETS_2D:
             nx, ny = nx0 + dx, ny0 + dy
-            if ix_min <= nx <= ix_max and iy_min <= ny <= iy_max and (nx, ny) not in blocked:
-                result.append(GridNode(nx, ny, z))
+            if ix_min <= nx <= ix_max and iy_min <= ny <= iy_max:
+                neighbor = GridNode(nx, ny, z)
+                if (nx, ny) not in blocked or self.passable(node, neighbor):
+                    result.append(neighbor)
         return result
 
     def _astar_2d(self, start: GridNode, goal: GridNode) -> list[GridNode]:
@@ -241,6 +263,8 @@ class FlightPathPlanner:
         )
 
         grid_path = self._astar_2d(start_g, goal_g)
+        if not grid_path:  # 도착점이 금지구역 여유 폭 안이면 도착점에서 빠져나오는 길을 거꾸로 쓴다
+            grid_path = self._astar_2d(goal_g, start_g)[::-1]
         if not grid_path:
             # 폴백: 직선 경로
             grid_path = [start_g, goal_g]

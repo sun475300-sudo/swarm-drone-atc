@@ -16,6 +16,7 @@ SimPy 기반 이산 이벤트 시뮬레이션.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import sys
@@ -34,6 +35,7 @@ from simulation.apf_engine.apf import (
     APFState,
     batch_compute_forces,
 )
+from simulation.cbs_planner.cbs import GRID_RESOLUTION
 from simulation.drone_agent import DroneAgent as _DroneAgent
 from simulation.spatial_hash import SpatialHash
 from simulation.weather import WindModel, build_wind_models
@@ -146,14 +148,17 @@ class SwarmSimulator:
         }
         self.planner = FlightPathPlanner(
             airspace_bounds=airspace_bounds,
-            no_fly_zones=self.NFZ,
+            no_fly_zones=list(self.NFZ),  # 동적 구역이 다른 시뮬레이션으로 새지 않도록 복사
         )
         self.advisory_gen = AdvisoryGenerator(
             separation_lateral_m=float(self.cfg.get("separation_standards", {}).get("lateral_min_m", 50.0)),
             separation_vertical_m=float(self.cfg.get("separation_standards", {}).get("vertical_min_m", 15.0)),
+            min_altitude_m=float(self.cfg.get("drones", {}).get("min_altitude_m", 30.0)),
         )
         self._sep_lateral = float(
             self.cfg.get("separation_standards", {}).get("lateral_min_m", 50.0))
+        self._sep_vertical = float(
+            self.cfg.get("separation_standards", {}).get("vertical_min_m", 15.0))
         self._near_miss_m = float(
             self.cfg.get("separation_standards", {}).get("near_miss_lateral_m", 10.0))
         self.priority_queue = FlightPriorityQueue()
@@ -188,6 +193,7 @@ class SwarmSimulator:
         self._n_drones = int(self.cfg.get("drones", {}).get("default_count", 30))
         if self._n_drones < 1:
             raise ValueError("default_count must be positive")
+        self._new_ids = (f"DR{i:03d}" for i in itertools.count(self._n_drones))
 
         self._scenario_name = str(self.cfg.get("scenario", {}).get("name", "default"))
 
@@ -312,7 +318,9 @@ class SwarmSimulator:
         """시뮬레이션 중 드론 동적 추가."""
         dt = 1.0 / float(self.cfg.get("simulation", {}).get("time_step_hz", 10))
         if drone_id is None:
-            drone_id = f"DR{len(self._drones):03d}"
+            drone_id = next(i for i in self._new_ids if i not in self._drones)
+        elif drone_id in self._drones:
+            raise ValueError(f"Drone {drone_id} already exists")
         if position is None:
             pad_list = list(self.landing_pads.values())
             position = pad_list[self.rng.integers(len(pad_list))].copy()
@@ -353,11 +361,9 @@ class SwarmSimulator:
                 break
             goal = pad_list[self.rng.integers(len(pad_list))].copy()
         goal[2] = 60.0  # 순항 고도
-        # NFZ 회피: 모든 NFZ에 대해 검증
-        for nfz in self.NFZ:
-            if np.linalg.norm(goal[:2] - nfz["center"][:2]) < nfz["radius_m"]:
-                goal[0] += float(self.rng.choice([-900.0, 900.0]))
-                break
+        # 금지구역 안의 착륙장(기본 설정의 중앙 착륙장)은 구역 밖 지점으로 바꾼다
+        if self.planner.in_no_fly_zone(goal):
+            goal[0] += float(self.rng.choice([-900.0, 900.0]))
         # 범위 클램핑
         goal[0] = float(np.clip(goal[0], -self.bounds_m + 200, self.bounds_m - 200))
         goal[1] = float(np.clip(goal[1], -self.bounds_m + 200, self.bounds_m - 200))
@@ -365,6 +371,10 @@ class SwarmSimulator:
         drone.planned_distance_m = float(np.linalg.norm(goal - drone.position))
         drone.leg_start_distance_m = drone.distance_flown_m  # 이 구간의 실제거리 기준점
         self.analytics.record_planned_distance(drone.drone_id, drone.planned_distance_m)
+
+    def wind_at(self, position: np.ndarray, t: float) -> np.ndarray:
+        """모든 바람 모델을 합친 해당 위치의 바람 벡터 (m/s)"""
+        return sum((m.get_wind_vector(position, t) for m in self.wind_models), np.zeros(3))
 
     def _request_clearance(self, drone: DroneState, t: float) -> None:
         if drone.goal is None:
@@ -391,7 +401,6 @@ class SwarmSimulator:
     def _apf_batch_loop(self):
         """10 Hz: EVADING/RTL 드론에 대해 APF 힘 배치 계산"""
         dt = 0.1
-        nfz_centers = [n["center"] for n in self.NFZ]
         while True:
             yield self.env.timeout(dt)
             # Ablation: APF 계층 비활성 시 회피 힘을 계산하지 않음
@@ -406,24 +415,18 @@ class SwarmSimulator:
             ]
             if evading:
                 states = [_drone_to_apf(d) for d in evading]
-                goals = {d.drone_id: d.goal.copy() for d in evading}
+                goals = {d.drone_id: d.target for d in evading}
 
-                # 각 드론 위치의 바람 속도 계산 (강풍 조건 APF 파라미터 자동 선택용)
-                wind_speeds = {}
+                # 각 드론 위치의 바람 속도 (강풍 조건 APF 파라미터 자동 선택용)
                 t = float(self.env.now)
-                for d in evading:
-                    # 모든 wind_models의 바람 벡터를 합산
-                    wind_vec = np.zeros(3)
-                    for wm in self.wind_models:
-                        wind_vec += wm.get_wind_vector(d.position, t)
-                    # 바람 속도 (m/s) 계산
-                    wind_speeds[d.drone_id] = float(np.linalg.norm(wind_vec))
+                wind_speeds = {d.drone_id: float(np.linalg.norm(self.wind_at(d.position, t))) for d in evading}
 
                 # L-2 설계 결정: all_active에 TAKEOFF/LANDING 포함 (이웃 풀로 가시)
                 # → 다른 드론이 이착륙 드론을 피하지만, 이착륙 드론 자체는 고정 수직 프로파일 유지
                 all_active = [_drone_to_apf(d) for d in self._drones.values() if d.is_active]
                 self.apf_forces = batch_compute_forces(
-                    states, goals, nfz_centers, wind_speeds=wind_speeds, neighbor_states=all_active
+                    states, goals, [], comm_range=300.0, wind_speeds=wind_speeds, neighbor_states=all_active,
+                    repulsion_scale=GRID_RESOLUTION**3,
                 )
             else:
                 self.apf_forces = {}
@@ -490,10 +493,8 @@ class SwarmSimulator:
 
             # 컨트롤러에 현재 풍속 전달 → 동적 분리간격 조정
             if self.wind_models:
-                avg_wind = np.zeros(3)
-                for wm in self.wind_models:
-                    avg_wind += wm.get_wind_vector(np.zeros(3), t)
-                self.controller.update_wind_speed(float(np.linalg.norm(avg_wind)))
+                cruise_level = np.array([0.0, 0.0, _DroneAgent.CRUISE_ALT])
+                self.controller.update_wind_speed(float(np.linalg.norm(self.wind_at(cruise_level, t))))
 
             # Spatial Hash로 충돌 감지 (5 m 이내) — O(N·k)
             # A1: LANDING 드론은 충돌 스캔에서 제외 (착지 중 수직 프로파일은 안전)
@@ -503,9 +504,9 @@ class SwarmSimulator:
                     sh.insert(did, d.position)
 
             for id_a, id_b, dist in sh.query_pairs_with_dist(self._sep_lateral):
+                da = self._drones[id_a]
+                db = self._drones[id_b]
                 if dist < 5.0:
-                    da = self._drones[id_a]
-                    db = self._drones[id_b]
                     self.analytics.record_event(
                         "COLLISION",
                         t,
@@ -521,7 +522,7 @@ class SwarmSimulator:
                     self.analytics.record_event("NEAR_MISS", t,
                                                 drone_a=id_a, drone_b=id_b,
                                                 dist_m=dist)
-                else:
+                elif abs(float(da.position[2] - db.position[2])) < self._sep_vertical:
                     self.analytics.record_event("CONFLICT", t,
                                                 drone_a=id_a, drone_b=id_b,
                                                 dist_m=dist)

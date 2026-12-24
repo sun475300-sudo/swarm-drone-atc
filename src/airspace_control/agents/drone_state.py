@@ -83,6 +83,13 @@ class DroneState:
         self.battery_pct = float(np.clip(self.battery_pct, 0.0, 100.0))
 
     @property
+    def target(self) -> np.ndarray | None:
+        """지금 향하는 지점: 남은 경유점이 있으면 그 점, 없으면 최종 목표."""
+        if self.current_waypoint_idx < len(self.waypoints):
+            return np.asarray(self.waypoints[self.current_waypoint_idx], dtype=float)
+        return self.goal
+
+    @property
     def is_active(self) -> bool:
         """`active` 여부를 반환한다."""
         return self.flight_phase not in (FlightPhase.GROUNDED, FlightPhase.FAILED)

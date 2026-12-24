@@ -228,40 +228,6 @@ class TestDynamicSeparation:
         assert controller._wind_speed == 8.5
 
 
-class TestKDTreeQueryPairs:
-    """KDTree 근접 쌍 쿼리 테스트"""
-
-    def test_empty_positions(self):
-        result = AirspaceController._kdtree_query_pairs({}, 50.0)
-        assert result == []
-
-    def test_single_drone(self):
-        result = AirspaceController._kdtree_query_pairs(
-            {"D1": np.array([0.0, 0.0, 60.0])}, 50.0
-        )
-        assert result == []
-
-    def test_close_pair_found(self):
-        positions = {
-            "D1": np.array([0.0, 0.0, 60.0]),
-            "D2": np.array([30.0, 0.0, 60.0]),
-            "D3": np.array([500.0, 0.0, 60.0]),
-        }
-        result = AirspaceController._kdtree_query_pairs(positions, 50.0)
-        ids_found = {frozenset([r[0], r[1]]) for r in result}
-        assert frozenset(["D1", "D2"]) in ids_found
-        assert frozenset(["D1", "D3"]) not in ids_found
-
-    def test_distance_accuracy(self):
-        positions = {
-            "A": np.array([0.0, 0.0, 0.0]),
-            "B": np.array([30.0, 40.0, 0.0]),
-        }
-        result = AirspaceController._kdtree_query_pairs(positions, 60.0)
-        assert len(result) == 1
-        assert abs(result[0][2] - 50.0) < 0.01
-
-
 class TestControllerStats:
     """컨트롤러 통계 속성 테스트"""
 

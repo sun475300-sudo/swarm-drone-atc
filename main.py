@@ -15,6 +15,7 @@ SDACS — 군집드론 공역통제 자동화 시스템
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import logging
 import math
 import os
@@ -349,13 +350,9 @@ def cmd_visualize_3d(args: argparse.Namespace) -> None:
 def cmd_api(args: argparse.Namespace) -> None:
     """FastAPI 백엔드 서버 실행 (uvicorn, pip install .[api] 필요)"""
     _setup_logging(getattr(args, "log_level", "INFO"))
-    try:
-        from api.fastapi_server import run_dev_server
-    except Exception as exc:
-        raise RuntimeError(
-            "API backend dependencies are not available. "
-            "Install with `pip install .[api]` or install fastapi/uvicorn manually."
-        ) from exc
+    if any(importlib.util.find_spec(name) is None for name in ("fastapi", "uvicorn")):
+        raise SystemExit('웹 API 패키지가 없습니다. pip install -e ".[api]"을 실행하세요.')
+    from api.fastapi_server import run_dev_server
 
     host = getattr(args, "host", "127.0.0.1")
     port = int(getattr(args, "port", 8000))

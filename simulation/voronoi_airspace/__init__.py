@@ -3,7 +3,6 @@
 from .voronoi_partition import (
     AirspaceCell,
     compute_voronoi_partition,
-    is_in_cell,
 )
 
 # GPU 가속 유틸리티
@@ -16,7 +15,6 @@ except ImportError:
 __all__ = [
     "AirspaceCell",
     "compute_voronoi_partition",
-    "is_in_cell",
     "gpu_nearest_cell_assignment",
     "gpu_detect_intrusions",
 ]

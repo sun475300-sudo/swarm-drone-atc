@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Regenerate the 3 headline figures for PAPER_DRAFT §5 from the sweep CSV.
 
-Input : results/<sweep-name>/summary.csv (produced by scripts/reproduce/aggregate.py)
+Input : docs/paper/data/benchmark_900runs.csv (same columns as scripts/reproduce/aggregate.py --csv)
 Output: docs/paper/figs/fig{2,3,4}.pdf
 
 Usage:
-    python docs/paper/figs/generate_figures.py \
-        --csv results/full_sweep/summary.csv \
-        --out docs/paper/figs
+    pip install matplotlib
+    python docs/paper/figs/generate_figures.py
 
 Reproducibility:
     * The three figures are deterministic given the input CSV.
@@ -215,7 +214,7 @@ def fig4_scaling(rows: list[dict], out_pdf: str) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--csv", default="results/full_sweep/summary.csv")
+    p.add_argument("--csv", default="docs/paper/data/benchmark_900runs.csv")
     p.add_argument("--out", default="docs/paper/figs")
     args = p.parse_args()
 

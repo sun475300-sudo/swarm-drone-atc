@@ -27,7 +27,7 @@
     "test-server": "python scripts/serve.py --no-browser --port 8123"
   },
   "devDependencies": {
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "electron-builder": "^26.15.3",
     "playwright": "1.63.0"
   },

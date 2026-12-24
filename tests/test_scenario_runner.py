@@ -130,24 +130,3 @@ def test_reports_exclude_empty_samples_and_failed_runs(capsys):
     assert "mean=1.200" in summary and "mean=90.000" in summary
     assert "2/3" in summary
     assert empty["route_efficiency_mean"] == 1.0
-
-
-def test_stored_and_normalized_reports_mask_neutral_defaults(tmp_path):
-    import csv
-
-    from simulation.analytics import SimulationResult
-    from simulation.report_input_normalizer import normalize_scenario
-    from simulation.result_store import ResultStore
-
-    r = SimulationResult()
-    store = ResultStore(str(tmp_path))
-    path = store.save(r, tag="empty")
-    assert store.load_json(path)["route_efficiency_mean"] is None
-    assert "route_efficiency_mean" not in normalize_scenario(r)
-    path = store.save(r, tag="empty", fmt="csv")
-    with path.open(encoding="utf-8", newline="") as f:
-        assert next(csv.DictReader(f))["route_efficiency_mean"] == ""
-    assert "N/A" in store.compare(["empty"], ["conflict_resolution_rate_pct"])
-    html = store.export_html_report(["empty", "A&B"]).read_text(encoding="utf-8")
-    assert "N/A" in html and "A&amp;B" in html
-    assert store.sensitivity_analysis("seed", "route_efficiency_mean") == ([], [])

@@ -10,10 +10,8 @@ Covers:
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import math
-import time
 from typing import Any
 
 import pytest
@@ -25,7 +23,6 @@ from src.hardware.onboard_bridge import (
     MavlinkAdapter,
     TelemetrySnapshot,
 )
-
 
 # --- Helpers ---
 

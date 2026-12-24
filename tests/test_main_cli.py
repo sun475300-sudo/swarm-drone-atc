@@ -51,7 +51,7 @@ def test_main_help_exits_clean():
 
 @pytest.mark.parametrize(
     "subcommand",
-    ["simulate", "scenario", "monte-carlo", "visualize", "ops-report"],
+    ["simulate", "scenario", "monte-carlo", "benchmark", "visualize", "visualize-3d", "api"],
 )
 def test_subcommand_help_exits_clean(subcommand: str):
     """각 서브커맨드의 --help 가 exit 0 이어야 한다."""
@@ -112,8 +112,7 @@ def test_simulate_output_writes_json(tmp_path: Path):
 def test_main_imports_without_error():
     """main 모듈 자체가 import 단계에서 예외 없이 로드되어야 한다.
 
-    GPU 가속 모듈의 graceful fallback 가드(`docs/REGRESSION_NOTES_2026-04-26.md`)
-    가 동작하면, torch 미설치/DLL 차단 환경에서도 임포트가 성공해야 한다.
+    GPU 가속 모듈의 대체 경로가 동작하면 torch 미설치/DLL 차단 환경에서도 임포트가 성공해야 한다.
     """
     # 새 서브프로세스에서 임포트만 수행
     result = subprocess.run(

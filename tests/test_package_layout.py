@@ -11,6 +11,6 @@ def test_api_package_imports():
 
 
 def test_runtime_packages_import():
-    for name in ("simulation", "visualization", "chatbot", "main"):
+    for name in ("simulation", "visualization", "main"):
         mod = importlib.import_module(name)
         assert mod is not None

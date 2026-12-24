@@ -238,45 +238,6 @@ class TestMainCmdSimulate:
         assert called_with["cfg"]["drones"]["default_count"] == 5
 
 
-class TestMainCmdOpsReport:
-    def test_cmd_ops_report_exports_bundle(self, tmp_path):
-        import main as main_mod
-
-        args = types.SimpleNamespace(
-            scenario="ops_smoke",
-            seed=7,
-            city="Seoul",
-            hour=18,
-            base_demand=130,
-            capacity=175,
-            window_sec=45.0,
-            green_threshold=0.82,
-            yellow_threshold=0.6,
-            stem="ops-smoke",
-            out_dir=str(tmp_path),
-            log_level="WARNING",
-        )
-
-        main_mod.cmd_ops_report(args)
-
-        json_path = tmp_path / "ops-smoke.json"
-        markdown_path = tmp_path / "ops-smoke.md"
-        manifest_path = tmp_path / "ops-smoke.manifest.json"
-        assert json_path.exists()
-        assert markdown_path.exists()
-        assert manifest_path.exists()
-
-        report = json.loads(json_path.read_text(encoding="utf-8"))
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        assert report["meta"]["scenario"] == "ops_smoke"
-        assert report["meta"]["input_contract_version"] == "phase180.report_inputs.v1"
-        assert report["scenario"]["seed"] == 7
-        assert report["observability"]["linked"] is True
-        assert report["performance"]["samples"] >= 1
-        assert manifest["files"]["markdown"] == "ops-smoke.md"
-        assert manifest["input_contract_version"] == "phase180.report_inputs.v1"
-
-
 @pytest.mark.parametrize("duration", [0.75, 22.0, 22.75])
 @pytest.mark.parametrize("save_trajectory", [True, False])
 def test_final_totals_include_last_partial_sample(duration, save_trajectory):

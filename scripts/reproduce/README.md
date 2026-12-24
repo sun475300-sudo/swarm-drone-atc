@@ -1,51 +1,17 @@
-# Reproducibility scripts
+# 벤치마크 재현 스크립트
 
-These scripts are the runtime arm of [`docs/REPRODUCIBILITY.md`](../../docs/REPRODUCIBILITY.md).
-Spec-level guarantees and design rationale live there. **This README only documents what each script does.**
+보장 범위와 환경 설정은 [docs/REPRODUCIBILITY.md](../../docs/REPRODUCIBILITY.md)에 있습니다.
 
-| Script | Purpose |
-|--------|---------|
-| `run_one.sh <scenario_id> <method> <seed>` | Run one simulation, write `results/<timestamp>/<scenario>__<method>__<seed>.json`. |
-| `run_all.sh` | Sweep all (scenario × method × seed) combinations from `config/seeds.yaml` and `benchmarks/scenarios/*/`. |
-| `aggregate.py <results_dir>` | Walk per-run JSONs in `results_dir` and produce `summary.parquet`. |
-| `set_seed.py <seed> [-- cmd...]` | CLI shim around `src.utils.rng.set_global_seed`. Optionally exec a child command. |
-| `make_lock.sh [--hashes]` | Regenerate `requirements.lock.txt` from `requirements.txt`. |
-
-## One-command full reproduction
+| 파일 | 하는 일 |
+|---|---|
+| `run_one.sh <scenario> <method> <seed>` | 한 번 실행해 `results/<scenario>/<method>/seed<N>.json` 저장 |
+| `run_all.sh` | 표준 시나리오 7종 × `orca`·`sdacs_hybrid` × 시드 0~29 (420회) 실행 후 집계 |
+| `aggregate.py --root results` | 저장된 결과를 `results/summary.parquet`으로 모음 (`--csv`로 CSV 저장) |
+| `verify_canonical_hashes.py` | 기준 항목 3개를 다시 실행해 `config/canonical_hashes.yaml`과 비교 |
+| `make_lock.sh` | `requirements.txt`에서 `requirements.lock.txt` 재생성 |
+| `set_seed.py <seed> [-- 명령]` | `src.utils.rng.set_global_seed`를 적용하고 명령 실행 |
 
 ```bash
-docker run --rm -v "$(pwd)/results:/app/results" sdacs-repro:0.1.0 \
-    bash scripts/reproduce/run_all.sh
+bash scripts/reproduce/run_one.sh 02_dense_intersection sdacs_hybrid 42
+METHODS="orca vo cbs sdacs_hybrid" SEEDS="0 1 2" bash scripts/reproduce/run_all.sh
 ```
-
-## Single-scenario debugging loop
-
-```bash
-docker run --rm -v "$(pwd)/results:/app/results" sdacs-repro:0.1.0 \
-    bash scripts/reproduce/run_one.sh 02_dense_intersection sdacs_hybrid 42
-```
-
-## Re-aggregate after a failed run
-
-```bash
-python scripts/reproduce/aggregate.py results/2026-04-26T10-15-00/ \
-    --output summary.parquet
-```
-
-## Lock file workflow
-
-After editing `requirements.txt`:
-
-```bash
-bash scripts/reproduce/make_lock.sh           # plain
-bash scripts/reproduce/make_lock.sh --hashes  # paper-grade
-git add requirements.txt requirements.lock.txt
-git commit -m "deps: bump <pkg> to <version>"
-```
-
-## See also
-
-- `docs/REPRODUCIBILITY.md` — guarantees, reference hardware, debugging
-- `docker/Dockerfile.reproducible` — image definition
-- `docker-compose.reproducible.yml` — convenience compose file
-- `src/utils/rng.py` — the only allowed RNG entry point

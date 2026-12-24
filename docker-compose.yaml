@@ -1,18 +1,10 @@
-version: '3.9'
-
 services:
   sdacs:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     image: sdacs:latest
-    container_name: sdacs
     ports:
-      - "8050:8050"
+      - "127.0.0.1:8050:8050"  # 다른 기기에서 열려면 "8050:8050"
     volumes:
       - ./config:/app/config:ro
       - ./results:/app/results
-    environment:
-      - PYTHONIOENCODING=utf-8
-      - PYTHONUNBUFFERED=1
     restart: unless-stopped

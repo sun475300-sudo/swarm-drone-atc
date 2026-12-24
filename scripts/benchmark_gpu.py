@@ -2,7 +2,7 @@
 GPU vs CPU APF 벤치마크 보고서 자동 생성 스크립트
 
 드론 수별 batch_compute_forces 성능을 비교하고
-터미널 + docs/gpu_benchmark_report.md에 결과를 출력한다.
+터미널과 results/gpu_benchmark.md에 결과를 출력한다.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ DRONE_COUNTS = [50, 100, 200, 500, 1000]
 CPU_MAX_DRONES = 500
 NUM_RUNS = 5
 SEED = 42
-REPORT_PATH = PROJECT_ROOT / "docs" / "gpu_benchmark_report.md"
+REPORT_PATH = PROJECT_ROOT / "results" / "gpu_benchmark.md"
 
 
 def _create_test_data(

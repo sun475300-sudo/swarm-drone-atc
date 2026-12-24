@@ -287,6 +287,8 @@ def remote_id_compliance_rate(trace: SimulationTrace) -> float:
     """
     if not trace.agents or trace.horizon_seconds <= 0:
         return 0.0
+    if not trace.remote_id_valid_seconds_per_agent:
+        return math.nan  # 모의하지 않은 방법. 0% 준수와 구별한다
     n_agents = len(trace.agents)
     seconds = int(round(trace.horizon_seconds))
     if seconds <= 0:

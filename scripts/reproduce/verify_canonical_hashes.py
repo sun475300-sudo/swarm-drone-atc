@@ -1,7 +1,8 @@
 """Verify canonical SHA256 hashes for reproducibility CI.
 
-Reads config/canonical_hashes.yaml, re-runs each cell, and compares the
-resulting JSON's SHA256 to the pinned value.
+Reads config/canonical_hashes.yaml, re-runs each cell, and compares the hash of
+the results to the pinned value. Timing and memory entries, which differ on every
+run, are left out, and numbers are compared to nine significant digits.
 
 Exit codes:
     0 - all pinned cells matched, pending cells were skipped
@@ -17,10 +18,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -29,12 +32,20 @@ MANIFEST_PATH = REPO_ROOT / "config" / "canonical_hashes.yaml"
 MAIN_PY = REPO_ROOT / "main.py"
 
 
+VOLATILE_KEYS = {"RTF", "rtf", "wall_time_s", "peak_memory_mb", "tick_p50_ms", "tick_p95_ms", "tick_p99_ms"}
+
+
+def _stable(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _stable(v) for k, v in value.items() if k not in VOLATILE_KEYS}
+    if isinstance(value, list):
+        return [_stable(v) for v in value]
+    return f"{value:.9g}" if isinstance(value, float) else value
+
+
 def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    result = _stable(json.loads(path.read_text(encoding="utf-8")))
+    return hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
 
 
 def _run_cell(scenario: str, method: str, seed: int) -> Path:

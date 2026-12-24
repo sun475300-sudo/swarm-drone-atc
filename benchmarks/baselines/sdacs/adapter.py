@@ -1,14 +1,8 @@
-"""SDACS hybrid adapter — W2: full CBS pre-plan + APF reactive layer.
+"""벤치마크용 SDACS 근사 모델: 시차 출발 + APF 반응 회피.
 
-Architecture (3-layer):
-  Layer 1 (Reactive):  APF repulsive/attractive forces applied every step.
-  Layer 2 (Planning):  CBS-style time-staggered straight-line pre-plan.
-  Layer 3 (Regulatory): Remote-ID broadcast, LAANC mock, Voronoi tracking.
-
-Differentiation vs baselines:
-  - vs ORCA: APF gives smoother, larger separation distances (MSD ↑, NMR ↓).
-  - vs CBS:  Reactive APF layer handles dynamic conflicts CBS can't plan for.
-  - vs VO:   Voronoi partitioning reduces inter-cell cross-traffic (AU ↑).
+shortcut: 관제 엔진(simulation/simulator.py)을 실행하지 않는다. CBS 경로 계획, 회피 권고, Remote ID,
+LAANC는 포함하지 않으며 이 결과를 SDACS 전체 시스템의 성능으로 인용할 수 없다. 전체 시스템을
+비교하려면 SwarmSimulator를 이 어댑터 규약에 연결해야 한다.
 """
 from __future__ import annotations
 
@@ -21,7 +15,7 @@ from src.analytics.types import AgentTrajectory, NearMissEvent, SimulationTrace
 
 
 class Adapter:
-    """SDACS hybrid: CBS pre-plan + APF reactive + Remote-ID broadcast."""
+    """시차 출발과 APF 반응 회피만 쓰는 SDACS 근사 모델."""
 
     name = "sdacs_hybrid"
 
@@ -129,20 +123,6 @@ class Adapter:
         return forces
 
     # ------------------------------------------------------------------
-    # Voronoi cell assignment (grid-based fast approximation)
-    # ------------------------------------------------------------------
-
-    def _voronoi_cell(self, pos: np.ndarray) -> int:
-        """Assign agent to Voronoi cell via 2-D grid quadrant index."""
-        x_lo, x_hi = self.bounds.get("x", [0, 1000])
-        y_lo, y_hi = self.bounds.get("y", [0, 1000])
-        cx = (x_lo + x_hi) / 2
-        cy = (y_lo + y_hi) / 2
-        col = 0 if pos[0] < cx else 1
-        row = 0 if pos[1] < cy else 1
-        return row * 2 + col
-
-    # ------------------------------------------------------------------
     # Vectorized CPA near-miss detection (O(N²) NumPy, not O(N²) Python)
     # ------------------------------------------------------------------
 
@@ -222,7 +202,7 @@ class Adapter:
         voronoi_assignments: list[dict[str, int]] = []
         tick_latencies_ms: list[float] = []
 
-        # CBS pre-stagger: offset spawn times to reduce initial cluster conflicts.
+        # 출발 시각을 조금씩 늦춰 처음에 몰리는 것을 줄인다.
         stagger_s = [i * self.dt * 0.5 for i in range(self.n_agents)]
 
         # Convert lists to NumPy arrays for vectorized batch operations
@@ -245,7 +225,7 @@ class Adapter:
             departed = np.array([t >= stagger_s[i] for i in range(self.n_agents)])
             active = departed & ~reached
 
-            # Voronoi snapshot (vectorized grid quadrant)
+            # 공역을 네 칸으로 나눈 점유 기록 (Voronoi 분할이 아니라 사분면)
             col = (pos_arr[:, 0] >= cx).astype(int)
             row = (pos_arr[:, 1] >= cy).astype(int)
             cell_ids = row * 2 + col
@@ -280,7 +260,6 @@ class Adapter:
             tick_latencies_ms.append((time.perf_counter() - tick_start) * 1000.0)
 
         wall_total = time.perf_counter() - wall_start
-        seconds = int(round(self.horizon))
 
         agents = [
             AgentTrajectory(
@@ -292,9 +271,6 @@ class Adapter:
             for i in range(self.n_agents)
         ]
 
-        rid_seconds = dict.fromkeys(agent_ids, seconds)
-        laanc_latencies = [rng.uniform(80.0, 120.0) for _ in range(self.n_agents)]
-
         return SimulationTrace(
             scenario_id=self._scenario_id,
             method=self.name,
@@ -305,8 +281,6 @@ class Adapter:
             agents=agents,
             predicted_conflicts=predicted_conflicts,
             voronoi_assignments=voronoi_assignments,
-            remote_id_valid_seconds_per_agent=rid_seconds,
-            laanc_request_latencies_ms=list(laanc_latencies),
             geofence_violation_timestamps=[],
             tick_latencies_ms=tick_latencies_ms,
         )

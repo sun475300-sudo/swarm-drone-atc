@@ -1,53 +1,24 @@
-# Version control
+# 컨테이너는 시뮬레이션 엔진과 대시보드만 실행한다
 .git
 .github
-.gitignore
-.gitattributes
-
-# Python artifacts
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-*.egg-info
-*.egg
-.pytest_cache
-.mypy_cache
-.ruff_cache
-.coverage
-htmlcov
-
-# Virtual environments
+.githooks
+.claude
+.openai
+.vscode
+desktop
+docs
+frontend
+tests
+results
+data
+**/__pycache__
+**/node_modules
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
 .venv
 venv
-env
-ENV
-
-# Node / JS
-node_modules
-
-# Office documents (large binaries)
-*.docx
-*.pptx
-*.xlsx
-
-# Claude / tooling
-.claude
-
-# Tests & dev-only assets
-tests/
-docs/
-
-# Markdown (keep README.md only)
+*.egg-info
+*.log
 *.md
 !README.md
-
-# Logs & results (mounted as volume at runtime)
-*.log
-results/
-
-# OS & editor
-.DS_Store
-Thumbs.db
-.idea
-.vscode

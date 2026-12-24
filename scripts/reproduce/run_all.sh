@@ -1,41 +1,33 @@
 #!/usr/bin/env bash
-# Run the full benchmark sweep — 7 scenarios × 2 methods × 30 seeds = 420 runs.
+# 표준 시나리오 7종 × 방법 2종 × 시드 30개 = 420회 실행 후 results/summary.parquet으로 모은다.
 #
-# Stores per-run JSONs under results/<scenario>/<method>/seed<N>.json
-# Then aggregates into results/summary.parquet for the paper's Table 6.
+# 다른 조합은 환경 변수로 지정한다.
+#   METHODS="orca vo cbs sdacs_hybrid" SEEDS="0 1 2" bash scripts/reproduce/run_all.sh
 
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-SCENARIOS=(
-  empty_sky
-  light_traffic_10
-  dense_traffic_50
-  stress_200
-  crosswind_corridor
-  geofence_breach
-  remote_id_loss
-)
-METHODS=(orca hybrid)
-SEEDS=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29)
+SCENARIOS=(benchmarks/scenarios/0[1-7]_*/)
+read -r -a METHODS <<< "${METHODS:-orca sdacs_hybrid}"
+read -r -a SEEDS <<< "${SEEDS:-$(seq -s ' ' 0 29)}"
 
 TOTAL=$(( ${#SCENARIOS[@]} * ${#METHODS[@]} * ${#SEEDS[@]} ))
 DONE=0
-START=$(date +%s)
+FAILED=0
 
-for scenario in "${SCENARIOS[@]}"; do
+for path in "${SCENARIOS[@]}"; do
+  scenario="$(basename "$path")"
   for method in "${METHODS[@]}"; do
     for seed in "${SEEDS[@]}"; do
       DONE=$(( DONE + 1 ))
-      printf "[%d/%d] %s / %s / seed=%s\n" "$DONE" "$TOTAL" "$scenario" "$method" "$seed"
-      bash scripts/reproduce/run_one.sh "$scenario" "$method" "$seed" || {
-        echo "[fail] $scenario/$method/seed=$seed" >&2
-      }
+      printf "[%d/%d] " "$DONE" "$TOTAL"
+      bash scripts/reproduce/run_one.sh "$scenario" "$method" "$seed" || FAILED=$(( FAILED + 1 ))
     done
   done
 done
 
-END=$(date +%s)
-echo "[done] $TOTAL runs in $((END - START))s"
-
-echo "[aggregate] -> results/summary.parquet"
 python scripts/reproduce/aggregate.py --root results --out results/summary.parquet
+if (( FAILED > 0 )); then
+  echo "[fail] $FAILED/$TOTAL runs failed" >&2
+  exit 1
+fi

@@ -1,8 +1,9 @@
-"""Module: tests/test_verify_canonical_hashes.py."""
+"""기준 해시 검증 스크립트."""
 
 from __future__ import annotations
 
 import importlib
+import json
 from pathlib import Path
 
 import yaml
@@ -53,7 +54,7 @@ def test_verify_skips_pending_and_fails_on_mismatch(monkeypatch, tmp_path: Path)
 
     def fake_run_cell(scenario: str, method: str, seed: int) -> Path:
         out = tmp_path / f"{scenario}-{method}-{seed}.json"
-        out.write_text(f"{scenario}:{method}:{seed}", encoding="utf-8")
+        out.write_text(json.dumps([scenario, method, seed]), encoding="utf-8")
         return out
 
     monkeypatch.setattr(mod, "_run_cell", fake_run_cell)
@@ -97,7 +98,7 @@ def test_capture_pins_pending_entries(monkeypatch, tmp_path: Path) -> None:
     def fake_run_cell(scenario: str, method: str, seed: int) -> Path:
         out = tmp_path / "results" / scenario / method / f"seed{seed}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(f"{scenario}:{method}:{seed}", encoding="utf-8")
+        out.write_text(json.dumps([scenario, method, seed]), encoding="utf-8")
         return out
 
     monkeypatch.setattr(mod, "_run_cell", fake_run_cell)
@@ -126,6 +127,25 @@ def test_capture_pins_pending_entries(monkeypatch, tmp_path: Path) -> None:
     )
     assert cell["captured_commit"] == "abc123"
     assert cell["captured_on"]
+
+
+def test_hash_ignores_timing_but_not_results(tmp_path: Path) -> None:
+    mod = importlib.import_module("scripts.reproduce.verify_canonical_hashes")
+
+    def digest(**changes) -> str:
+        path = tmp_path / "run.json"
+        row = {"near_miss_rate": 0.1 + 0.2, "wall_time_s": 1.0, "metrics": {"RTF": 5.0, "NMR": 0.3}, **changes}
+        path.write_text(json.dumps(row), encoding="utf-8")
+        return mod._sha256(path)
+
+    assert digest() == digest(wall_time_s=9.0, near_miss_rate=0.3, metrics={"RTF": 7.0, "NMR": 0.3})
+    assert digest() != digest(near_miss_rate=0.31)
+
+
+def test_every_reference_cell_is_pinned() -> None:
+    mod = importlib.import_module("scripts.reproduce.verify_canonical_hashes")
+    cells = mod._load_manifest(mod.MANIFEST_PATH)["cells"]
+    assert cells and all(cell["status"] == "pinned" and cell["sha256"] for cell in cells)
 
 
 def test_load_manifest_returns_none_on_invalid_yaml(tmp_path: Path) -> None:

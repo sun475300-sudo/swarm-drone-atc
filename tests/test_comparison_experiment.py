@@ -1,6 +1,7 @@
 """Tests for scripts/comparison_experiment.py — P706 comparison runner."""
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -196,14 +197,12 @@ class TestSDACSHybridAdapter:
         assert len(trace.agents) > 0
         assert trace.wall_clock_seconds > 0
 
-    def test_regulatory_fields_populated(self, manifest: dict) -> None:
+    def test_unmodelled_regulatory_values_are_reported_as_missing(self, manifest: dict) -> None:
         from benchmarks.baselines._base import make_adapter
-        adapter = make_adapter("sdacs_hybrid", manifest, seed=42)
-        trace = adapter.run(hard_wall_time_s=30.0)
-        assert len(trace.remote_id_valid_seconds_per_agent) == len(trace.agents)
-        assert len(trace.laanc_request_latencies_ms) == len(trace.agents)
-        assert all(80.0 <= lat <= 120.0 for lat in trace.laanc_request_latencies_ms)
-        assert len(trace.geofence_violation_timestamps) == 0
+        from src.analytics.metrics import Evaluator
+        trace = make_adapter("sdacs_hybrid", manifest, seed=42).run(hard_wall_time_s=30.0)
+        result = Evaluator().evaluate(trace)
+        assert math.isnan(result["RID_CR"]) and math.isnan(result["LAANC_latency_ms"])
 
     def test_cpa_conflicts_detected(self, manifest: dict) -> None:
         from benchmarks.baselines._base import make_adapter
@@ -230,14 +229,6 @@ class TestSDACSHybridAdapter:
         trace = adapter.run(hard_wall_time_s=60.0)
         arrived = sum(1 for a in trace.agents if a.goal_reached_at_s is not None)
         assert arrived > 0
-
-    def test_rid_compliance_is_perfect(self, manifest: dict) -> None:
-        from benchmarks.baselines._base import make_adapter
-        from src.analytics.metrics import Evaluator
-        adapter = make_adapter("sdacs_hybrid", manifest, seed=42)
-        trace = adapter.run(hard_wall_time_s=30.0)
-        result = Evaluator().evaluate(trace)
-        assert result["RID_CR"] == pytest.approx(1.0)
 
     def test_deterministic_with_same_seed(self, manifest: dict) -> None:
         from benchmarks.baselines._base import make_adapter

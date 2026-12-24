@@ -1,6 +1,5 @@
 """Onboard bridge - Jetson companion computer <-> Pixhawk (MAVLink) <-> AirspaceController.
 
-Phase: P692
 Role: the piece of code that runs on the drone itself. Subscribes to Pixhawk
 telemetry, forwards it to the SDACS ground controller over a reliable link,
 and translates controller commands back into MAVLink.
@@ -11,14 +10,11 @@ Design principles (from .claude/rules/coding-style.md):
 - Explicit error handling.
 - No hardcoded secrets - connection details come from config.
 
-Runtime deps (add to requirements-hardware.txt):
-    pymavlink >= 2.4.42
-    pyserial >= 3.5
-
 Quickstart:
+    pip install -e ".[hardware]"      # serial links also need pyserial
     python -m src.hardware.onboard_bridge \
         --mavlink-uri udp:0.0.0.0:14550 \
-        --ground-uri tcp://ground.example:5555 \
+        --ground-uri ws://ground.example:5555 \
         --drone-id 7
 
 Exit codes:
@@ -436,13 +432,12 @@ class MavlinkAdapter:
             LOGGER.error("send_command bad params for %s: %s", name, exc)
             return False
 
-        self._connection.mav.command_long_send(
-            self._connection.target_system,
-            self._connection.target_component,
-            cmd_const,
-            0,
-            *params,
-        )
+        target = (self._connection.target_system, self._connection.target_component)
+        if name == "GOTO":  # 1e7배 정수 좌표는 COMMAND_INT로만 보낼 수 있다. 고도는 이륙 지점 기준
+            frame = mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT
+            self._connection.mav.command_int_send(*target, frame, cmd_const, 0, 0, *params)
+        else:
+            self._connection.mav.command_long_send(*target, cmd_const, 0, *params)
 
         deadline = time.monotonic() + ack_timeout_s
         while time.monotonic() < deadline:

@@ -10,6 +10,7 @@ Covers:
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 from typing import Any
@@ -169,6 +170,22 @@ async def test_send_position_target_local_ned_writes_to_wire():
     assert args[6] == -5.0  # east
     assert args[7] == -2.0  # down
     assert args[14] == 1.57  # yaw
+
+
+@pytest.mark.asyncio
+async def test_goto_carries_a_position_the_autopilot_can_decode():
+    mavutil = pytest.importorskip("pymavlink.mavutil")
+    wire = io.BytesIO()
+    conn = _ScriptedConnection([_ScriptedMsg("COMMAND_ACK", command=192, result=0)])
+    conn.mav = mavutil.mavlink.MAVLink(wire, srcSystem=255)
+    adapter = MavlinkAdapter("udp:0.0.0.0:14550")
+    adapter._connection = conn
+    target = {"lat_deg": 35.1595454, "lon_deg": 126.8526012, "alt_m": 40.0}
+    assert await adapter.send_command({"name": "GOTO", **target})
+    msg, = mavutil.mavlink.MAVLink(None).parse_buffer(wire.getvalue())
+    assert (msg.get_type(), msg.command) == ("COMMAND_INT", 192)
+    assert msg.frame == mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT
+    assert (msg.x / 1e7, msg.y / 1e7, msg.z) == pytest.approx(tuple(target.values()), abs=1e-6)
 
 
 @pytest.mark.asyncio

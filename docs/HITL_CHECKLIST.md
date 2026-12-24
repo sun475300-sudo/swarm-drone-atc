@@ -1,242 +1,75 @@
-# SDACS HITL 체크리스트 (HITL_CHECKLIST)
+# HITL 점검표
 
-> **문서 번호**: SDACS-HW-002  
-> **버전**: 0.9 (초안)  
-> **작성일**: 2026-05-18  
-> **대상**: onboard_bridge.py HITL 연동 테스터  
-> **관련 문서**: [MAVLINK_SPEC.md](MAVLINK_SPEC.md)
+[실기체 연결 규격](MAVLINK_SPEC.md)에 적힌 기능을 ArduCopter SITL에서 먼저 확인하고, 같은 순서를 HITL에서 반복합니다.
+**아직 이 점검표를 끝까지 통과한 기록이 없습니다.** 모든 시험은 프로펠러를 뗀 상태에서 시작하고, 시험 책임자가
+조종기로 언제든 개입할 수 있어야 합니다.
 
----
+## 1. 준비
 
-## 사전 요구사항
+- [ ] ArduCopter SITL(`sim_vehicle.py`)과 MAVProxy 설치
+- [ ] `pip install -e ".[hardware]"`
+- [ ] 지상 관제 역할을 할 WebSocket 서버 준비. 아래 코드는 받은 텔레메트리를 출력하고 입력한 명령을 보냅니다.
 
-| 항목 | 확인 |
-|------|------|
-| ArduCopter SITL 설치 (`sim_vehicle.py` 실행 가능) | ☐ |
-| MAVProxy 설치 (`pip install MAVProxy`) | ☐ |
-| pymavlink 설치 (`pip install pymavlink`) | ☐ |
-| Python 3.10+ 환경 | ☐ |
-| SDACS 패키지 의존성 설치 (`pip install -e .`) | ☐ |
-| 포트 14550 (UDP), 5555 (TCP) 방화벽 허용 | ☐ |
+```python
+# ground_stub.py — python ground_stub.py
+import asyncio, websockets
 
----
+async def handler(ws):
+    async def show():
+        async for message in ws:
+            print(message)
+    async def send():
+        while True:
+            await ws.send(await asyncio.to_thread(input))
+    await asyncio.gather(show(), send())
 
-## Phase 1: 환경 구동 체크리스트
+async def main():
+    async with websockets.serve(handler, "127.0.0.1", 5555):
+        await asyncio.Future()
 
-### 1.1 ArduCopter SITL 기동
-
-```bash
-# Terminal 1 — SITL 시작
-sim_vehicle.py -v ArduCopter --out=udp:127.0.0.1:14550 --console
+asyncio.run(main())
 ```
 
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `APM: EKF3 IMU0 initialised` 출력 | 30s 이내 | ☐ |
-| MAVProxy 콘솔 `HEARTBEAT` 수신 | 1Hz 이상 | ☐ |
-| `GPS: 3D fix` 획득 | `GPS: 3D fix` 메시지 | ☐ |
-| 배터리 상태 정상 | `BATTERY_STATUS` 수신 | ☐ |
-
-### 1.2 SDACS Ground Controller 기동
-
-```bash
-# Terminal 2 — SDACS Ground (텔레메트리 수신 서버)
-python main.py api  # FastAPI 포트 8000
+```sh
+sim_vehicle.py -v ArduCopter --out=udp:127.0.0.1:14550 --console     # 터미널 1
+python ground_stub.py                                                # 터미널 2
+python -m src.hardware.onboard_bridge --drone-id 0 \
+    --mavlink-uri udp:127.0.0.1:14550 --ground-uri ws://127.0.0.1:5555 --log-level DEBUG   # 터미널 3
 ```
 
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `Uvicorn running on http://0.0.0.0:8000` | 출력 확인 | ☐ |
-| `GET /health` 응답 | `{"status": "ok"}` | ☐ |
-| TCP 5555 리스닝 준비 | 소켓 LISTEN 상태 | ☐ |
+## 2. 텔레메트리
 
-### 1.3 onboard_bridge.py 기동
+| 확인 | 기대값 | 결과 |
+|---|---|---|
+| 브리지 로그 | `heartbeat received from system 1` | ☐ |
+| 위치·고도 | MAVProxy 콘솔 값과 1 m 이내 | ☐ |
+| 배터리 | MAVProxy의 잔량과 같음 | ☐ |
+| 방위 | 기체를 돌렸을 때 0~360° 안에서 따라감 | ☐ |
 
-```bash
-# Terminal 3 — Bridge
-python -m src.hardware.onboard_bridge \
-    --mavlink-uri udp:127.0.0.1:14550 \
-    --ground-uri tcp://127.0.0.1:5555 \
-    --drone-id 0
-```
+## 3. 명령
 
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `[Bridge] MAVLink connected` 출력 | 연결 성공 메시지 | ☐ |
-| `[Bridge] Ground connected` 출력 | TCP 연결 메시지 | ☐ |
-| `[Bridge] HEARTBEAT received` 반복 출력 | 1Hz 주기 | ☐ |
+터미널 2에 한 줄씩 입력합니다.
 
----
+| 입력 | 기대값 | 결과 |
+|---|---|---|
+| `{"name": "SET_MODE", "custom_mode": 4}` | 모드가 GUIDED로 바뀜 | ☐ |
+| `{"name": "TAKEOFF", "alt_m": 20}` | 시동 후 20 m까지 상승 | ☐ |
+| `{"name": "GOTO", "lat_deg": …, "lon_deg": …, "alt_m": 20}` | 지정한 위치로 이동, 오차 2 m 이내 | ☐ |
+| `{"name": "RTL"}` | 이륙 지점으로 귀환 | ☐ |
+| `{"name": "LAND"}` | 그 자리에 착륙 후 시동 꺼짐 | ☐ |
+| `{"name": "UNKNOWN"}` | 브리지가 거절하고 기체는 변화 없음 | ☐ |
 
-## Phase 2: 텔레메트리 파싱 검증
+## 4. 연결 장애
 
-### 2.1 GLOBAL_POSITION_INT 파싱
+| 상황 | 기대값 | 결과 |
+|---|---|---|
+| 지상 서버를 껐다가 1분 안에 다시 켬 | 0.5·1·2·5·10초 간격으로 재시도 후 텔레메트리 재개 | ☐ |
+| SITL을 껐다가 다시 켬 | 같은 방식으로 재연결 | ☐ |
+| 10회 모두 실패 | 브리지 종료. 비행 제어기의 failsafe가 기체를 귀환시킴 | ☐ |
 
-```bash
-# MAVProxy에서 위치 확인
-module load graph
-graph GLOBAL_POSITION_INT.lat GLOBAL_POSITION_INT.lon
-```
+브리지가 스스로 대기·귀환·착륙을 지시하는 기능은 실행 루프에 연결돼 있지 않습니다. 현장 시험 전에
+비행 제어기의 GCS·배터리·GPS failsafe 설정을 반드시 확인하세요.
 
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| Bridge 로그에 `lat_deg` 출력 | ±90° 범위 내 | ☐ |
-| Bridge 로그에 `lon_deg` 출력 | ±180° 범위 내 | ☐ |
-| `alt_m` 단위 변환 (mm → m) | SITL alt와 ±0.1m | ☐ |
-| `vx_ms`, `vy_ms` cm/s → m/s 변환 | SITL 속도와 일치 | ☐ |
-| Ground에 텔레메트리 JSON push 수신 | `"type": "telemetry"` 포함 | ☐ |
+## 5. 다음 단계로 넘어가는 기준
 
-### 2.2 BATTERY_STATUS 파싱
-
-```bash
-# MAVProxy에서 배터리 확인
-status BATTERY_STATUS
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `battery_pct` 0~100% 범위 | SITL 배터리와 일치 | ☐ |
-| 5% 미만 시 `BATTERY_CRITICAL` 어드바이저리 | Ground에서 수신 확인 | ☐ |
-
-### 2.3 HEARTBEAT 수신 모니터링
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `heartbeat_age_s` ≤ 3.0s 유지 | 정상 링크 상태 | ☐ |
-| SITL 종료 후 3s 경과 → Lost-Link 감지 | `[Bridge] Link lost` 출력 | ☐ |
-
----
-
-## Phase 3: 어드바이저리 명령 전송 검증
-
-### 3.1 HOLD 명령 (기본)
-
-```bash
-# Ground에서 Advisory JSON 전송
-curl -X POST http://localhost:8000/advisory \
-  -H "Content-Type: application/json" \
-  -d '{"drone_id":"0","advisory_type":"HOLD","vector":[0,0,0],"duration_s":5.0}'
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| MAVProxy에서 `SET_POSITION_TARGET_LOCAL_NED` 수신 | vx=vy=vz=0 | ☐ |
-| SITL 드론 호버 유지 | 위치 변화 < 0.5m | ☐ |
-
-### 3.2 EVADE_APF 명령
-
-```bash
-curl -X POST http://localhost:8000/advisory \
-  -H "Content-Type: application/json" \
-  -d '{"drone_id":"0","advisory_type":"EVADE_APF","vector":[3.2,-1.1,0.0],"duration_s":10.0}'
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `SET_POSITION_TARGET_LOCAL_NED` 전송 | vx=3.2, vy=-1.1, vz=0.0 | ☐ |
-| SITL 드론 북동 방향 이동 | GPS 위치 변화 확인 | ☐ |
-| 10s 후 명령 종료 | HOLD로 복귀 | ☐ |
-
-### 3.3 RTL 명령
-
-```bash
-curl -X POST http://localhost:8000/advisory \
-  -H "Content-Type: application/json" \
-  -d '{"drone_id":"0","advisory_type":"RTL"}'
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `SET_MODE` 전송 (custom_mode=6) | MAVProxy 모드 `RTL` | ☐ |
-| SITL 드론 이륙 위치로 복귀 | 높이 80m로 상승 후 귀환 | ☐ |
-
-### 3.4 LAND 명령
-
-```bash
-curl -X POST http://localhost:8000/advisory \
-  -H "Content-Type: application/json" \
-  -d '{"drone_id":"0","advisory_type":"LAND"}'
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `SET_MODE` 전송 (custom_mode=9) | MAVProxy 모드 `LAND` | ☐ |
-| SITL 드론 착지 | `DISARMED` 상태 전환 | ☐ |
-
----
-
-## Phase 4: Lost-Link 프로토콜 검증
-
-```bash
-# SITL 강제 종료로 Link Loss 시뮬레이션
-kill $(pgrep -f sim_vehicle)
-```
-
-| 단계 | 시간 | 확인 항목 | 기대값 | 결과 |
-|------|------|-----------|--------|------|
-| Phase 1 | 0~30s | `SET_MODE(Loiter)` 전송 | MAVProxy 모드 `Loiter` | ☐ |
-| Phase 2 | 30s~ | `SET_MODE(RTL)` 전송 | MAVProxy 모드 `RTL` | ☐ |
-| Phase 3 | 착륙 패드 50m 이내 | `SET_MODE(Land)` 전송 | MAVProxy 모드 `Land` | ☐ |
-| 완료 | 착지 후 | `GROUNDED` 상태 | Bridge 로그 확인 | ☐ |
-
----
-
-## Phase 5: 재연결 로직 검증
-
-```bash
-# SITL 재기동으로 재연결 테스트
-sim_vehicle.py -v ArduCopter --out=udp:127.0.0.1:14550
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| Bridge 자동 재연결 시도 | 0.5→1→2→5→10s 백오프 | ☐ |
-| 최대 10회 재연결 후 포기 | `MAX_RECONNECT_ATTEMPTS exceeded` | ☐ |
-| 재연결 성공 시 텔레메트리 재개 | Ground에서 텔레메트리 재수신 | ☐ |
-
----
-
-## Phase 6: GPS 장애 시뮬레이션
-
-```bash
-# MAVProxy에서 GPS 실패 주입
-param set SIM_GPS_DISABLE 1
-```
-
-| 확인 항목 | 기대값 | 결과 |
-|-----------|--------|------|
-| `SYS_STATUS` GPS 비트 이상 감지 | `GPS_LOSS` 장애 타입 설정 | ☐ |
-| Ground에 `failure_type: GPS_LOSS` 전송 | JSON 필드 확인 | ☐ |
-| GPS 복구 후 정상 복귀 | `failure_type: NONE` | ☐ |
-
----
-
-## 최종 합격 기준
-
-모든 Phase 체크리스트 항목 100% 통과 시 HITL 검증 완료.
-
-| Phase | 항목 수 | 합격 기준 |
-|-------|---------|-----------|
-| Phase 1 (환경 구동) | 12 | 전체 통과 |
-| Phase 2 (텔레메트리) | 10 | 전체 통과 |
-| Phase 3 (어드바이저리) | 10 | 전체 통과 |
-| Phase 4 (Lost-Link) | 4 | 전체 통과 |
-| Phase 5 (재연결) | 3 | 전체 통과 |
-| Phase 6 (GPS 장애) | 3 | 전체 통과 |
-
----
-
-## 알려진 제약 및 TODO
-
-| 기능 | 상태 | 비고 |
-|------|------|------|
-| ATTITUDE 파싱 (`heading_deg` 보정) | ✅ 구현 | `GLOBAL_POSITION_INT.hdg` 미지값(65535) 시 `ATTITUDE.yaw` 폴백 — 단위 테스트 7종 |
-| SET_POSITION_TARGET 어드바이저리 변환 | 🔵 스켈레톤 | Phase 3 테스트 불완전 |
-| SET_MODE RTL/Land | 🔵 스켈레톤 | Phase 3/4 부분만 가능 |
-| Lost-Link Phase 2/3 | 🔵 부분 구현 | Phase 1만 완료 |
-
-> 위 TODO 항목은 [`onboard_bridge.py`](../src/hardware/onboard_bridge.py) 구현 완료 후 재검증 필요.
-
----
-
-관련 문서: [MAVLINK_SPEC.md](MAVLINK_SPEC.md) | [TEST_PROCEDURES.md](TEST_PROCEDURES.md)
+2~4절을 SITL에서 연속 3회, HITL에서 연속 3회 통과한 뒤에만 [현장 실증 절차](validation/field-trial.md)를 검토합니다.

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const base = new URL(process.env.SDACS_SITE_URL || 'http://127.0.0.1:8123/docs/');
+const base = new URL(process.env.SDACS_SITE_URL || 'http://127.0.0.1:8123/');
 const browser = await chromium.launch();
 const errors = [];
 try {

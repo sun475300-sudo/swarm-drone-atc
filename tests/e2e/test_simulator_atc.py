@@ -11,87 +11,9 @@
 """
 from __future__ import annotations
 
-import http.server
-import socketserver
-import threading
-import time
-from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(scope="module")
-def http_server():
-    """Serve repo root over HTTP for the simulator + vendor assets."""
-    port = 0
-    handler = http.server.SimpleHTTPRequestHandler
-
-    class QuietHandler(handler):
-        def log_message(self, *args, **kwargs):  # silence
-            pass
-
-    httpd = socketserver.TCPServer(("127.0.0.1", port), QuietHandler)
-    port = httpd.server_address[1]
-    thread = threading.Thread(
-        target=httpd.serve_forever, daemon=True, name="atc-smoke-server"
-    )
-    import os
-
-    os.chdir(ROOT)
-    thread.start()
-    time.sleep(0.2)
-    yield f"http://127.0.0.1:{port}"
-    httpd.shutdown()
-    httpd.server_close()
-
-
-@pytest.fixture(scope="module")
-def page(http_server):
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-        pg = ctx.new_page()
-        js_errors: list[str] = []
-        pg.on("pageerror", lambda exc: js_errors.append(str(exc)))
-        pg.on(
-            "console",
-            lambda msg: js_errors.append(f"console.{msg.type}: {msg.text}")
-            if msg.type in ("error",)
-            else None,
-        )
-        pg.goto(
-            f"{http_server}/swarm_3d_simulator.html",
-            wait_until="networkidle",
-            timeout=20000,
-        )
-        # 시뮬 초기화 대기 (드론 100대 시나리오 기본)
-        pg.wait_for_function("window._sdacs && window._sdacs.droneCount > 0", timeout=15000)
-        # 시뮬 시작 + 드론들이 이륙하도록 시간 진행 + 시뮬 속도 가속
-        pg.evaluate(
-            """
-            () => {
-                window._sdacs.startSim();
-                // groundDelay (최대 15초) + takeoff 시간 단축을 위해 sim speed 가속
-                const slider = document.getElementById('sim-speed') || document.getElementById('speed');
-                if (slider) { slider.value = 10; slider.dispatchEvent(new Event('input')); }
-            }
-            """
-        )
-        # 최소 1대 비행중 될 때까지 대기 (최대 12초)
-        try:
-            pg.wait_for_function(
-                "window._sdacs && window._sdacs.airborne >= 1",
-                timeout=20000,
-            )
-        except Exception:
-            pass  # 일부 시나리오에서 5초 내 이륙 못할 수 있음
-        pg.wait_for_timeout(800)
-        yield pg, js_errors
-        ctx.close()
-        browser.close()
+WAIT_FOR = "window._sdacs.airborne >= 1"
 
 
 def test_simulator_loads_without_js_errors(page):

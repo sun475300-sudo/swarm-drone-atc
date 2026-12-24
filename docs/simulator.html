@@ -18,7 +18,7 @@
             + '<h2 style="color:#60a5fa;margin:0 0 12px;">로컬 서버가 필요합니다</h2>'
             + '<p style="color:#94a3b8;margin:0 0 18px;">이 시뮬레이터는 Three.js ES 모듈을 사용하므로 파일을 직접 더블클릭(<code style="color:#fbbf24;">file://</code>)하면 브라우저 보안 정책(CORS)으로 실행되지 않습니다.</p>'
             + '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:16px;text-align:left;font-family:monospace;font-size:13px;color:#cbd5e1;">'
-            + '# 이 폴더에서 로컬 서버 실행 후 접속:<br>python3 -m http.server 8000<br><span style="color:#22c55e;"># → http://localhost:8000/swarm_3d_simulator.html</span></div>'
+            + '# 이 폴더에서 로컬 서버 실행 후 접속:<br>python3 -m http.server 8000<br><span style="color:#22c55e;"># → http://localhost:8000/simulator.html</span></div>'
             + '<p style="margin:18px 0 0;"><a href="https://sun475300-sudo.github.io/swarm-drone-atc/simulator.html" style="color:#60a5fa;">또는 온라인 라이브 사이트에서 바로 실행 →</a></p>'
             + '</div>';
           document.body.appendChild(o);
@@ -344,45 +344,83 @@
             border-radius: 2px;
         }
 
-        .fleet-item {
-            padding: 5px 12px;
+        .drone-card {
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            margin: 0 6px 4px;
+            background: rgba(255, 255, 255, 0.02);
+            transition: background var(--transition-fast);
+            cursor: pointer;
+            font-size: 10px;
+        }
+        .drone-card:hover { background: var(--bg-hover); }
+        .drone-card.selected {
+            background: var(--primary-dim);
+            border-color: var(--primary-border);
+        }
+        .drone-card-expired {
+            animation: blink-card 0.7s ease-in-out infinite;
+            background: rgba(239, 68, 68, 0.06);
+        }
+        @keyframes blink-card {
+            50% { border-color: rgba(239, 68, 68, 0.6); }
+        }
+
+        .drone-card-header {
             display: flex;
             align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            border-bottom: 1px solid var(--border-subtle);
-            transition: background var(--transition-fast);
-        }
-        .fleet-item:hover { background: var(--bg-hover); }
-        .fleet-item.selected { background: var(--primary-dim); }
-
-        .fleet-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            flex-shrink: 0;
+            justify-content: space-between;
+            margin-bottom: 4px;
         }
 
-        .fleet-name {
+        .drone-id {
             font-family: var(--font-mono);
             font-size: 10px;
-            font-weight: 600;
+            font-weight: 700;
             color: var(--text-primary);
-            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 5px;
         }
 
-        .fleet-status {
+        .drone-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .drone-badge {
             font-family: var(--font-mono);
             font-size: 8px;
-            color: var(--text-muted);
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 10px;
+        }
+
+        .drone-progress {
+            height: 2px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.05);
+            margin-top: 4px;
+            overflow: hidden;
+        }
+        .drone-progress-bar {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.5s linear;
         }
 
         /* ── 드론 상세 패널 ── */
         #drone-detail {
             position: fixed;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%);
             z-index: 30;
-            min-width: 200px;
-            max-width: 280px;
+            width: 272px;
+            max-height: calc(100vh - 320px);
+            overflow-y: auto;
             padding: 12px;
             background: var(--bg-surface);
             border: 1px solid var(--primary-border);
@@ -394,8 +432,10 @@
 
         .hud-multi {
             position: fixed;
+            top: 84px;
+            right: 288px;
             z-index: 30;
-            min-width: 180px;
+            width: 224px;
             padding: 10px 12px;
             background: var(--bg-surface);
             border: 1px solid var(--warn-border);
@@ -409,6 +449,7 @@
             font-weight: 700;
             color: var(--warn);
             margin-bottom: 8px;
+            padding-right: 28px;
             letter-spacing: 0.5px;
         }
         .hud-multi .md-row {
@@ -1406,7 +1447,8 @@
             .hud-bottom { padding: 6px 12px; }
             .hud-bottom .hud-info-text { font-size: 7px; letter-spacing: 0.35px; }
             #btn-help { right: 12px !important; bottom: 78px !important; }
-            #drone-detail { left: 8px !important; right: 8px !important; max-width: none !important; }
+            #drone-detail { left: 8px; right: 8px; width: auto; max-width: none !important; transform: none; }
+            .hud-multi { right: 8px; }
         }
         /* 중간 폭에서는 운용 판단에 직접 필요한 KPI만 유지해 제목과 상태 바의 줄바꿈을 막는다. */
         @media (min-width: 761px) and (max-width: 1360px) {
@@ -1889,7 +1931,7 @@
 
     <!-- 도움말 오버레이 -->
     <button id="btn-help" title="도움말 (H)"
-        style="position:fixed;right:14px;bottom:14px;z-index:32;width:32px;height:32px;border-radius:50%;background:rgba(6,10,19,0.92);border:1px solid rgba(0,229,255,0.4);color:#00e5ff;font-size:15px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',monospace;">?</button>
+        style="position:fixed;right:14px;bottom:40px;z-index:32;width:32px;height:32px;border-radius:50%;background:rgba(6,10,19,0.92);border:1px solid rgba(0,229,255,0.4);color:#00e5ff;font-size:15px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',monospace;">?</button>
     <div id="help-overlay" style="display:none;position:fixed;inset:0;z-index:40;background:rgba(3,5,8,0.82);backdrop-filter:blur(2px);">
         <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:84vh;overflow:auto;background:rgba(6,10,19,0.97);border:1px solid rgba(0,229,255,0.35);border-radius:12px;padding:20px 24px;font-family:'JetBrains Mono',monospace;color:#cdd9e8;box-shadow:0 0 40px rgba(0,229,255,0.2);">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
@@ -2154,8 +2196,8 @@
         ];
 
         const EVADE_DIST = 500;  // meters - APF trigger distance (확대)
-        const COLLISION_DIST = 30; // meters - collision (현실적 기체 크기)
-        const NEAR_MISS_DIST = 100; // meters - near miss (UTM 수평 분리 기준)
+        const COLLISION_DIST = 30; // meters - 긴급 회피를 시작하는 거리 (충돌 기록 기준은 PROXIMITY_RULES)
+        const NEAR_MISS_DIST = 100; // meters - 강한 회피를 시작하는 거리 (UTM 수평 분리 기준)
         const SEPARATION_ALT = 20; // meters - 수직 분리 최소 고도차
         const CPA_LOOKAHEAD = 12;  // seconds - 최근접점 예측 시간
         const ALTITUDE_LAYERS = [40, 55, 70, 85, 100, 115, 130, 145, 160]; // 고도 레이어 (9개)
@@ -3780,1261 +3822,6 @@
             };
         }
 
-        // ===== HYPER Phase 32 — Satellite Constellation (LEO 백홀) =====
-        const satellite = {
-            enabled: false,
-            constellation: 'starlink',     // 'starlink' | 'oneweb' | 'kuiper'
-            altitude_km: 550,
-            inclination_deg: 53,
-            satellites: [],                 // [{id, lon, lat, alt}]
-            handoffCount: 0,
-        };
-        function _satConfig(name) {
-            const configs = {
-                starlink: { alt: 550, inc: 53, count: 24 },
-                oneweb: { alt: 1200, inc: 87, count: 18 },
-                kuiper: { alt: 590, inc: 51.9, count: 20 },
-            };
-            return configs[name] || configs.starlink;
-        }
-        function satelliteInit(name) {
-            const cfg = _satConfig(name);
-            satellite.constellation = name || satellite.constellation;
-            satellite.altitude_km = cfg.alt;
-            satellite.inclination_deg = cfg.inc;
-            satellite.satellites = [];
-            for (let i = 0; i < cfg.count; i++) {
-                satellite.satellites.push({
-                    id: `SAT-${String(i + 1).padStart(3, '0')}`,
-                    lon: (i * 360 / cfg.count) - 180,
-                    lat: Math.sin(i * 0.5) * cfg.inc,
-                    alt: cfg.alt,
-                });
-            }
-            return satellite.satellites.length;
-        }
-        function satelliteVisibleAt(lat, lon) {
-            // 단순 가시성: 위도 차이 < 30° + 경도 차이 < 60°
-            return satellite.satellites.filter(s =>
-                Math.abs(s.lat - lat) < 30 && Math.abs(s.lon - lon) < 60
-            );
-        }
-        function satelliteHandoff() {
-            satellite.handoffCount++;
-            return satellite.handoffCount;
-        }
-
-        // ===== HYPER Phase 33 — Underwater Vehicle (UUV) =====
-        // 해양 시뮬에 통합 예정, 군집 시뮬에는 메타데이터만 보관
-        const uuv = {
-            enabled: false,
-            vehicles: [],                   // [{id, depth, x, y_neg, z, comms: 'acoustic'}]
-            acousticBandKbps: 1.0,          // 수중 음파 통신 (저속)
-        };
-        function uuvAdd(x, z, depthM) {
-            const v = {
-                id: `UUV-${String(uuv.vehicles.length + 1).padStart(3, '0')}`,
-                x, z,
-                depth_m: depthM || 50,
-                comms: 'acoustic',
-                lastSync: simTime,
-            };
-            uuv.vehicles.push(v);
-            return v;
-        }
-        function uuvAcousticBudget() {
-            // 수중 통신 budget 계산 (음향 1 kbps 기준)
-            return {
-                vehicles: uuv.vehicles.length,
-                kbpsPerVehicle: uuv.acousticBandKbps,
-                totalKbps: uuv.vehicles.length * uuv.acousticBandKbps,
-            };
-        }
-
-        // ===== HYPER Phase 34 — Sensor Fusion Workbench =====
-        const sensorFusion = {
-            enabled: false,
-            sensors: { lidar: true, radar: true, eo: true, ir: false, rf: false },
-            filter: 'ekf',                  // 'kalman' | 'ekf' | 'particle'
-            noise: { lidar: 0.05, radar: 0.3, eo: 0.1, ir: 0.4, rf: 1.0 },  // m
-        };
-        function sensorFusionToggle(sensor, on) {
-            if (!(sensor in sensorFusion.sensors)) return false;
-            sensorFusion.sensors[sensor] = !!on;
-            return sensorFusion.sensors[sensor];
-        }
-        function sensorFusionSetFilter(name) {
-            if (!['kalman', 'ekf', 'particle'].includes(name)) return false;
-            sensorFusion.filter = name;
-            return true;
-        }
-        function sensorFusionEffectiveNoise() {
-            // 활성 센서 noise inverse-variance weighted sum
-            let invSum = 0;
-            for (const [k, on] of Object.entries(sensorFusion.sensors)) {
-                if (on) invSum += 1 / (sensorFusion.noise[k] ** 2);
-            }
-            return invSum > 0 ? 1 / Math.sqrt(invSum) : 1.0;
-        }
-
-        // ===== HYPER Phase 35 — Edge Computing MEC (5G) =====
-        const mec = {
-            enabled: false,
-            nodes: [],                      // [{id, x, z, capacity, latency_ms, currentLoad}]
-            workloads: [],                   // [{id, sourceDroneId, mecNodeId, sizeKB, deadlineMs}]
-        };
-        function mecAdd(x, z, capacity, latency) {
-            const node = {
-                id: `MEC-${String(mec.nodes.length + 1).padStart(3, '0')}`,
-                x, z,
-                capacity: capacity || 100,   // Mbps
-                latency_ms: latency || 5,
-                currentLoad: 0,
-            };
-            mec.nodes.push(node);
-            return node;
-        }
-        function mecAssign(droneId, sizeKB) {
-            if (mec.nodes.length === 0) return null;
-            // 가장 가까운 노드 + 부하 낮은 노드 선택
-            const d = drones.find(x => x.id === droneId);
-            if (!d) return null;
-            let best = null, bestScore = -Infinity;
-            for (const n of mec.nodes) {
-                const dist = Math.hypot(d.wx - n.x, d.wz - n.z);
-                const free = 1 - (n.currentLoad / n.capacity);
-                const score = free * 1000 - dist * 0.1;
-                if (score > bestScore) { bestScore = score; best = n; }
-            }
-            if (best) {
-                best.currentLoad = Math.min(best.capacity, best.currentLoad + (sizeKB / 1024) * 8);
-                mec.workloads.push({
-                    id: `W-${mec.workloads.length + 1}`,
-                    sourceDroneId: droneId,
-                    mecNodeId: best.id,
-                    sizeKB: sizeKB || 100,
-                    deadlineMs: best.latency_ms + 10,
-                });
-                if (mec.workloads.length > 200) mec.workloads.shift();
-            }
-            return best;
-        }
-
-        // ===== HYPER Phase 36 — Federated Learning =====
-        const fedLearn = {
-            enabled: false,
-            round: 0,
-            participants: 0,
-            aggregatedModel: { params: 1.0e6, loss: 0.5 },
-            privacyEpsilon: 1.0,             // differential privacy budget
-            history: [],                     // [{round, loss, participants, epsilon}]
-        };
-        function fedLearnRound(participantCount, localLoss) {
-            fedLearn.round++;
-            fedLearn.participants = participantCount || drones.length;
-            // Federated averaging (mock): convex combination
-            fedLearn.aggregatedModel.loss = 0.7 * fedLearn.aggregatedModel.loss + 0.3 * (localLoss != null ? localLoss : 0.4);
-            // Privacy budget 소진
-            fedLearn.privacyEpsilon = Math.max(0.1, fedLearn.privacyEpsilon - 0.05);
-            fedLearn.history.push({
-                round: fedLearn.round,
-                loss: fedLearn.aggregatedModel.loss,
-                participants: fedLearn.participants,
-                epsilon: fedLearn.privacyEpsilon,
-            });
-            if (fedLearn.history.length > 100) fedLearn.history.shift();
-            return fedLearn.aggregatedModel;
-        }
-
-        // ===== HYPER Phase 37 — Multi-Domain (Air+Ground+Maritime) =====
-        const multiDomain = {
-            enabled: false,
-            ugv: [],                          // ground vehicles
-            handoffLog: [],                    // [{ts, droneId, fromDomain, toDomain, missionId}]
-        };
-        function ugvAdd(x, z, label) {
-            const v = {
-                id: `UGV-${String(multiDomain.ugv.length + 1).padStart(3, '0')}`,
-                x, z,
-                label: label || '',
-                phase: 'GROUNDED',
-                battery: 100,
-                domain: 'ground',
-            };
-            multiDomain.ugv.push(v);
-            return v;
-        }
-        function multiDomainHandoff(droneId, fromDomain, toDomain, missionId) {
-            const entry = { ts: simTime, droneId, fromDomain, toDomain, missionId: missionId || null };
-            multiDomain.handoffLog.push(entry);
-            if (multiDomain.handoffLog.length > 100) multiDomain.handoffLog.shift();
-            return entry;
-        }
-
-        // ===== HYPER Phase 38 — Realistic Audio Engine (HRTF + Doppler) =====
-        const audioEngine = {
-            enabled: false,
-            hrtfEnabled: true,
-            dopplerEnabled: true,
-            soundSpeed_mps: 343,
-            listenerX: 0, listenerZ: 0,
-        };
-        function audioDopplerShift(d, sourceFreq) {
-            sourceFreq = sourceFreq || 440;
-            const dx = d.wx - audioEngine.listenerX;
-            const dz = d.wz - audioEngine.listenerZ;
-            const dist = Math.hypot(dx, dz);
-            if (dist < 0.01) return sourceFreq;
-            // Radial velocity 컴포넌트 (드론 → 청자)
-            const vr = (dx * (d.vx || 0) + dz * (d.vz || 0)) / dist;
-            // Doppler: f' = f * (c - vr) / c (청자 정지 가정)
-            return sourceFreq * (audioEngine.soundSpeed_mps - vr) / audioEngine.soundSpeed_mps;
-        }
-        function audioSetListener(x, z) {
-            audioEngine.listenerX = x; audioEngine.listenerZ = z;
-            return { x, z };
-        }
-
-        // ===== HYPER Phase 39 — Photogrammetry Replay =====
-        const photogrammetry = {
-            enabled: false,
-            importedScenes: [],              // [{id, name, bboxKm, modelUrl, importedAt}]
-        };
-        function photogrammetryImport(name, bboxKm, modelUrl) {
-            const scene = {
-                id: `SCENE-${photogrammetry.importedScenes.length + 1}`,
-                name: name || '?',
-                bboxKm: bboxKm || 1.0,
-                modelUrl: modelUrl || null,
-                importedAt: simTime,
-            };
-            photogrammetry.importedScenes.push(scene);
-            return scene;
-        }
-
-        // ===== HYPER Phase 40 — Esports Mode =====
-        const esports = {
-            enabled: false,
-            mode: 'pvp',                     // 'pvp' | 'coop' | 'tournament'
-            players: [],                      // [{id, name, score, role: 'defender'|'attacker'}]
-            tournamentBracket: [],
-        };
-        function esportsAddPlayer(name, role) {
-            const p = {
-                id: `P-${esports.players.length + 1}`,
-                name: name || `Player ${esports.players.length + 1}`,
-                role: role || 'defender',
-                score: 0,
-            };
-            esports.players.push(p);
-            return p;
-        }
-        function esportsScore(playerId, delta) {
-            const p = esports.players.find(x => x.id === playerId);
-            if (!p) return null;
-            p.score += delta;
-            return p.score;
-        }
-
-        // ===== HYPER Phase 41 — Procedural City Generation =====
-        const procCity = {
-            enabled: false,
-            buildings: [],                   // [{x, z, w, d, h}]
-            roads: [],                        // [{x1, z1, x2, z2, width}]
-        };
-        function procCityGenerate(sizeKm, density) {
-            sizeKm = sizeKm || 5;
-            density = density || 0.5;
-            procCity.buildings = [];
-            const n = Math.floor(sizeKm * sizeKm * density * 50);
-            for (let i = 0; i < n; i++) {
-                procCity.buildings.push({
-                    x: (Math.random() - 0.5) * sizeKm * 1000,
-                    z: (Math.random() - 0.5) * sizeKm * 1000,
-                    w: 20 + Math.random() * 60,
-                    d: 20 + Math.random() * 60,
-                    h: 10 + Math.random() * 100,
-                });
-            }
-            return procCity.buildings.length;
-        }
-
-        // ===== HYPER Phase 42 — Eye-Tracking Heatmap =====
-        const eyeTrack = {
-            enabled: false,
-            gazePoints: [],                  // [{x, y, ts}]
-            heatmap: null,                    // Float32Array
-            gridSize: 32,
-        };
-        function eyeTrackAdd(x, y) {
-            eyeTrack.gazePoints.push({ x, y, ts: Date.now() });
-            if (eyeTrack.gazePoints.length > 5000) eyeTrack.gazePoints.shift();
-            return eyeTrack.gazePoints.length;
-        }
-        function eyeTrackBuildHeatmap() {
-            const N = eyeTrack.gridSize;
-            const grid = new Float32Array(N * N);
-            const w = innerWidth, h = innerHeight;
-            for (const p of eyeTrack.gazePoints) {
-                const cx = Math.floor((p.x / w) * N);
-                const cy = Math.floor((p.y / h) * N);
-                if (cx >= 0 && cx < N && cy >= 0 && cy < N) grid[cy * N + cx]++;
-            }
-            eyeTrack.heatmap = grid;
-            return grid.length;
-        }
-
-        // ===== HYPER Phase 43 — Voice Command Macros =====
-        const voiceMacros = {
-            enabled: false,
-            macros: {},                       // name → [op1, op2, ...]
-            history: [],
-        };
-        function voiceMacroDefine(name, ops) {
-            voiceMacros.macros[name] = ops || [];
-            return Object.keys(voiceMacros.macros).length;
-        }
-        function voiceMacroExecute(name) {
-            const ops = voiceMacros.macros[name];
-            if (!ops) return null;
-            let n = 0;
-            for (const op of ops) {
-                try {
-                    if (op.type === 'atc' && window.atcCommand) {
-                        window.atcCommand(op.target, op.cmd, op.params || {}, 'voice-macro');
-                        n++;
-                    } else if (op.type === 'mission' && typeof missionAssignTemplate === 'function') {
-                        missionAssignTemplate(op.droneId, op.template);
-                        n++;
-                    }
-                } catch (e) {}
-            }
-            voiceMacros.history.push({ ts: simTime, name, executed: n });
-            return { name, executed: n };
-        }
-
-        // ===== HYPER Phase 44 — Time Compression/Dilation =====
-        const timeCompress = {
-            originalSpeed: 1,
-            maxSpeed: 10000,
-            minSpeed: 0.1,
-        };
-        function timeCompressSet(factor) {
-            const f = Math.max(timeCompress.minSpeed, Math.min(timeCompress.maxSpeed, +factor));
-            if (typeof simSpeed !== 'undefined') simSpeed = f;
-            return f;
-        }
-        function timeCompressReset() {
-            if (typeof simSpeed !== 'undefined') simSpeed = timeCompress.originalSpeed;
-            return timeCompress.originalSpeed;
-        }
-
-        // ===== HYPER Phase 45 — HITL Cluster (다중 Pixhawk) =====
-        const hitlCluster = {
-            enabled: false,
-            nodes: [],                       // [{id, label, connected, lastSync}]
-        };
-        function hitlAdd(id, label) {
-            const node = {
-                id: id || `HITL-${hitlCluster.nodes.length + 1}`,
-                label: label || '',
-                connected: false,
-                lastSync: 0,
-            };
-            hitlCluster.nodes.push(node);
-            return node;
-        }
-        function hitlConnect(id) {
-            const node = hitlCluster.nodes.find(n => n.id === id);
-            if (!node) return false;
-            node.connected = true;
-            node.lastSync = simTime;
-            return true;
-        }
-
-        // ===== HYPER Phase 46 — National Airspace (1:1) =====
-        const nationalAS = {
-            enabled: false,
-            airports: [],                   // [{icao, lat, lon, name}]
-            scale: '1:1',                    // 한국 전 영공
-        };
-        function nationalASAddAirport(icao, lat, lon, name) {
-            nationalAS.airports.push({ icao, lat, lon, name: name || icao });
-            return nationalAS.airports.length;
-        }
-        function nationalASInitKorea() {
-            // 주요 공항
-            nationalASAddAirport('RKSI', 37.4602, 126.4407, '인천');
-            nationalASAddAirport('RKSS', 37.5586, 126.7906, '김포');
-            nationalASAddAirport('RKPK', 35.1796, 128.9381, '김해');
-            nationalASAddAirport('RKPC', 33.5113, 126.4930, '제주');
-            nationalASAddAirport('RKTU', 36.7166, 127.4990, '청주');
-            nationalASAddAirport('RKTN', 35.8941, 128.6589, '대구');
-            return nationalAS.airports.length;
-        }
-
-        // ===== HYPER Phase 47 — Climate Impact Modeling =====
-        const climate = {
-            enabled: false,
-            co2KgPerKwh: 0.434,             // 한국 발전믹스 (2024)
-            avgPowerW: 250,                  // 쿼드콥터 평균 소비
-            totalFlightHours: 0,
-            totalCo2Kg: 0,
-        };
-        function climateUpdate(dt) {
-            if (!climate.enabled) return;
-            const airborne = drones.filter(d => d.phase !== 'GROUNDED' && d.phase !== 'FAILED').length;
-            const dhr = (dt / 3600) * airborne;
-            climate.totalFlightHours += dhr;
-            const kwh = dhr * (climate.avgPowerW / 1000);
-            climate.totalCo2Kg += kwh * climate.co2KgPerKwh;
-        }
-        function climateScore() {
-            // 친환경 점수 (낮을수록 좋음)
-            return {
-                flightHours: climate.totalFlightHours,
-                co2Kg: climate.totalCo2Kg,
-                co2GPerMin: climate.totalFlightHours > 0
-                    ? (climate.totalCo2Kg * 1000) / (climate.totalFlightHours * 60) : 0,
-            };
-        }
-
-        // ===== HYPER Phase 48 — Cross-Border Coordination =====
-        const crossBorder = {
-            enabled: false,
-            borders: [],                    // [{country, lat, lon, restriction}]
-            transitsLog: [],                 // [{ts, droneId, fromCountry, toCountry, approved}]
-        };
-        function crossBorderTransit(droneId, fromCountry, toCountry, approved) {
-            const entry = { ts: simTime, droneId, fromCountry, toCountry, approved: !!approved };
-            crossBorder.transitsLog.push(entry);
-            if (crossBorder.transitsLog.length > 100) crossBorder.transitsLog.shift();
-            return entry;
-        }
-
-        // ===== HYPER Phase 49 — Mars/Lunar Operation =====
-        const planetary = {
-            enabled: false,
-            body: 'earth',                   // 'earth' | 'moon' | 'mars'
-            gravity: 9.81,
-            airDensity: 1.225,               // kg/m³
-        };
-        function planetarySetBody(name) {
-            const configs = {
-                earth: { gravity: 9.81, airDensity: 1.225 },
-                moon: { gravity: 1.62, airDensity: 0 },
-                mars: { gravity: 3.72, airDensity: 0.020 },
-            };
-            const cfg = configs[name];
-            if (!cfg) return false;
-            planetary.body = name;
-            planetary.gravity = cfg.gravity;
-            planetary.airDensity = cfg.airDensity;
-            return true;
-        }
-
-        // ===== HYPER Phase 50 — Open Source Public Demo =====
-        const publicDemo = {
-            enabled: false,
-            guestSessions: 0,
-            dailyChallengeId: null,
-            leaderboard: [],                  // [{name, score, ts}]
-        };
-        function publicDemoLeaderboardAdd(name, score) {
-            publicDemo.leaderboard.push({ name: name || 'Anonymous', score: +score || 0, ts: Date.now() });
-            publicDemo.leaderboard.sort((a, b) => b.score - a.score);
-            if (publicDemo.leaderboard.length > 100) publicDemo.leaderboard.length = 100;
-            return publicDemo.leaderboard.findIndex(x => x.name === name) + 1;
-        }
-        function publicDemoDailyChallenge() {
-            // 날짜 기반 deterministic 시나리오 선택
-            const today = new Date().toISOString().slice(0, 10);
-            publicDemo.dailyChallengeId = today;
-            const scenarios = Object.keys(SCENARIOS || {});
-            const idx = today.split('-').reduce((a, b) => a + parseInt(b), 0) % scenarios.length;
-            return { date: today, scenario: scenarios[idx] || 'default' };
-        }
-
-        // ===== STELLAR Phase 52 — RLHF (Reinforcement Learning from Human Feedback) =====
-        const rlhf = {
-            enabled: false,
-            feedbacks: [],         // [{ts, decision, rating (1-5), notes}]
-            preferenceModel: { weights: {} },
-        };
-        function rlhfFeedback(decision, rating, notes) {
-            const entry = { ts: simTime, decision: decision || '?', rating: Math.max(1, Math.min(5, rating || 3)), notes: notes || '' };
-            rlhf.feedbacks.push(entry);
-            if (rlhf.feedbacks.length > 500) rlhf.feedbacks.shift();
-            // 간단 preference weight 업데이트 (running avg)
-            const key = entry.decision;
-            const cur = rlhf.preferenceModel.weights[key] || 0;
-            rlhf.preferenceModel.weights[key] = cur + (entry.rating - 3) * 0.1;
-            return entry;
-        }
-
-        // ===== STELLAR Phase 53 — Causal Inference (do-calculus query) =====
-        const causal = {
-            enabled: false,
-            dag: { nodes: [], edges: [] },     // 인과 DAG
-            counterfactuals: [],
-        };
-        function causalAddEdge(from, to, weight) {
-            if (!causal.dag.nodes.includes(from)) causal.dag.nodes.push(from);
-            if (!causal.dag.nodes.includes(to)) causal.dag.nodes.push(to);
-            causal.dag.edges.push({ from, to, weight: weight || 1.0 });
-            return causal.dag.edges.length;
-        }
-        function causalDoQuery(intervention, target) {
-            // do(intervention=X) → target 추정 (단순 경로 가중합)
-            let effect = 0;
-            const visited = new Set([intervention]);
-            const queue = [{ node: intervention, weight: 1 }];
-            while (queue.length > 0) {
-                const { node, weight } = queue.shift();
-                for (const e of causal.dag.edges) {
-                    if (e.from !== node || visited.has(e.to)) continue;
-                    visited.add(e.to);
-                    const w = weight * e.weight;
-                    if (e.to === target) effect += w;
-                    queue.push({ node: e.to, weight: w });
-                }
-            }
-            const cf = { ts: simTime, intervention, target, effect };
-            causal.counterfactuals.push(cf);
-            if (causal.counterfactuals.length > 100) causal.counterfactuals.shift();
-            return cf;
-        }
-
-        // ===== STELLAR Phase 54 — Adversarial Robustness (FGSM/PGD/CW detection) =====
-        const adversarialDef = {
-            enabled: false,
-            detector: 'fgsm',         // 'fgsm' | 'pgd' | 'cw'
-            detected: 0,
-            inputBuffer: [],
-            anomalyThreshold: 0.3,
-        };
-        function adversarialCheck(input) {
-            // 단순 norm 기반 이상 탐지 (실 detection model은 PyTorch 등 필요)
-            const norm = Array.isArray(input)
-                ? Math.sqrt(input.reduce((s, x) => s + x * x, 0))
-                : Math.abs(input || 0);
-            adversarialDef.inputBuffer.push({ ts: simTime, norm });
-            if (adversarialDef.inputBuffer.length > 100) adversarialDef.inputBuffer.shift();
-            const recent = adversarialDef.inputBuffer.slice(-10).map(x => x.norm);
-            const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
-            const variance = recent.reduce((s, x) => s + (x - mean) ** 2, 0) / recent.length;
-            const anomalyScore = Math.sqrt(variance) > adversarialDef.anomalyThreshold ? 1 : 0;
-            if (anomalyScore) adversarialDef.detected++;
-            return { norm, anomalyScore, detector: adversarialDef.detector };
-        }
-
-        // ===== STELLAR Phase 55 — Explainable AI (SHAP/LIME mock) =====
-        const explainable = {
-            enabled: false,
-            method: 'shap',          // 'shap' | 'lime' | 'integrated_gradients'
-            lastExplanation: null,
-        };
-        function explainDecision(decision, features) {
-            // SHAP-like 단순 attribution (random + baseline)
-            features = features || { distance: 0.5, battery: 0.3, threat: 0.7 };
-            const attributions = {};
-            const baseline = 0.5;
-            for (const [k, v] of Object.entries(features)) {
-                attributions[k] = +(v - baseline).toFixed(3);
-            }
-            const exp = {
-                ts: simTime,
-                decision: decision || '?',
-                method: explainable.method,
-                attributions,
-                topFeature: Object.entries(attributions).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0],
-            };
-            explainable.lastExplanation = exp;
-            return exp;
-        }
-
-        // ===== STELLAR Phase 56 — GPU 100K WGSL 정식 =====
-        // Phase 13 256×256 → 512×512 GPU 셰이더 인터페이스
-        const gpu100k = {
-            enabled: false,
-            gridSize: 512,
-            cellSize: 100,
-            targetCapacity: 100000,
-            wgslReady: false,        // 실제 WGSL 셰이더 컴파일 상태
-        };
-        function gpu100kInit() {
-            gpu100k.enabled = true;
-            // WGSL 셰이더 컴파일은 후속 (Phase 13 가속화 hook)
-            gpu100k.wgslReady = false;
-            return { gridSize: gpu100k.gridSize, capacity: gpu100k.targetCapacity };
-        }
-
-        // ===== STELLAR Phase 57 — Distributed Sim (multi-shard) =====
-        const distributedSim = {
-            enabled: false,
-            shards: [],               // [{id, droneRange, cpuUtilization, lastSync}]
-            partitionStrategy: 'spatial',  // 'spatial' | 'role' | 'priority'
-        };
-        function distributedSimAddShard(start, end) {
-            const shard = {
-                id: `SHARD-${distributedSim.shards.length + 1}`,
-                droneRange: [start || 0, end || drones.length],
-                cpuUtilization: 0,
-                lastSync: simTime,
-            };
-            distributedSim.shards.push(shard);
-            return shard;
-        }
-        function distributedSimRebalance() {
-            const n = distributedSim.shards.length;
-            if (n === 0) return 0;
-            const perShard = Math.ceil(drones.length / n);
-            distributedSim.shards.forEach((s, i) => {
-                s.droneRange = [i * perShard, Math.min((i + 1) * perShard, drones.length)];
-            });
-            return n;
-        }
-
-        // ===== STELLAR Phase 58 — Cloud Burst (auto-scale) =====
-        const cloudBurst = {
-            enabled: false,
-            provider: 'aws',           // 'aws' | 'gcp' | 'azure'
-            instances: 0,
-            burstThreshold: 0.8,       // CPU > 80% 시 추가
-            scaleHistory: [],
-        };
-        function cloudBurstScale(cpuLoad) {
-            if (!cloudBurst.enabled) return null;
-            const action = cpuLoad > cloudBurst.burstThreshold ? 'scale_out' : (cpuLoad < 0.3 ? 'scale_in' : 'hold');
-            if (action === 'scale_out') cloudBurst.instances++;
-            else if (action === 'scale_in') cloudBurst.instances = Math.max(0, cloudBurst.instances - 1);
-            cloudBurst.scaleHistory.push({ ts: simTime, action, instances: cloudBurst.instances, cpuLoad });
-            if (cloudBurst.scaleHistory.length > 100) cloudBurst.scaleHistory.shift();
-            return { action, instances: cloudBurst.instances };
-        }
-
-        // ===== STELLAR Phase 59 — Real-Time Streaming Replay (10 Gb/s) =====
-        const streamingReplay = {
-            enabled: false,
-            stream: null,
-            bandwidthMbps: 10000,      // 10 Gb/s 목표
-            droppedFrames: 0,
-            sentFrames: 0,
-        };
-        function streamingReplayPush(frame) {
-            if (!streamingReplay.enabled) return false;
-            // 시뮬: 대역폭 한도 내에서 송신
-            const frameSizeKB = JSON.stringify(frame).length / 1024;
-            const maxFramesPerSec = (streamingReplay.bandwidthMbps * 1024 / 8) / frameSizeKB;
-            if (streamingReplay.sentFrames % maxFramesPerSec === 0 && Math.random() < 0.01) {
-                streamingReplay.droppedFrames++;
-                return false;
-            }
-            streamingReplay.sentFrames++;
-            return true;
-        }
-
-        // ===== STELLAR Phase 60 — Video Processing (FFmpeg + WebCodecs) =====
-        const videoProc = {
-            enabled: false,
-            codec: 'av1',              // 'av1' | 'hevc' | 'h264'
-            bitrate_kbps: 8000,
-            processedFrames: 0,
-        };
-        function videoProcEncode(frame) {
-            if (!videoProc.enabled) return null;
-            videoProc.processedFrames++;
-            return { codec: videoProc.codec, frame: videoProc.processedFrames, sizeKb: videoProc.bitrate_kbps / 30 };
-        }
-
-        // ===== STELLAR Phase 61 — Skybrush Live (실 군무 드론 SDK) =====
-        const skybrush = {
-            enabled: false,
-            connected: false,
-            droneCount: 0,
-            lastTelemetry: 0,
-        };
-        function skybrushConnect(addr) {
-            skybrush.enabled = true;
-            skybrush.connected = true;
-            skybrush.lastTelemetry = simTime;
-            return { connected: true, address: addr || 'localhost:5000' };
-        }
-
-        // ===== STELLAR Phase 62 — Cesium 글로벌 GIS =====
-        const cesiumGlobal = {
-            enabled: false,
-            globeRendered: false,
-            terrain: '3d-buildings',
-            lastViewport: null,
-        };
-        function cesiumGlobalInit() {
-            cesiumGlobal.enabled = true;
-            cesiumGlobal.globeRendered = false; // Cesium ion 토큰 필요
-            return { enabled: true };
-        }
-
-        // ===== STELLAR Phase 63 — Unreal Engine 5 격상 (외부 export hook) =====
-        const ue5 = {
-            enabled: false,
-            sceneExports: [],
-        };
-        function ue5ExportScene(name) {
-            const ex = { id: 'UE5-' + (ue5.sceneExports.length + 1), name: name || 'scene', ts: simTime };
-            ue5.sceneExports.push(ex);
-            return ex;
-        }
-
-        // ===== STELLAR Phase 64 — ROS 2 + Gazebo =====
-        const ros2 = {
-            enabled: false,
-            connected: false,
-            topics: [],
-            domain_id: 0,
-        };
-        function ros2SubscribeTopic(name, msgType) {
-            ros2.topics.push({ name, msgType, subscribed: true });
-            return ros2.topics.length;
-        }
-
-        // ===== STELLAR Phase 65 — NVIDIA Isaac Sim =====
-        const isaacSim = {
-            enabled: false,
-            usdScene: null,
-        };
-        function isaacSimLoadUSD(url) {
-            isaacSim.enabled = true;
-            isaacSim.usdScene = url;
-            return { loaded: !!url };
-        }
-
-        // ===== STELLAR Phase 66-70 (Track Ψ — Society & Policy) =====
-        const society = {
-            citizenReports: [],
-            insurancePrices: {},
-            accidentInvestigations: [],
-            rpasLicenses: 0,
-            trainingHours: 0,
-        };
-        function societyAddReport(category, severity) {
-            const r = { ts: simTime, category: category || 'noise', severity: severity || 'low' };
-            society.citizenReports.push(r);
-            if (society.citizenReports.length > 200) society.citizenReports.shift();
-            return r;
-        }
-        function societyInsuranceQuote(role, hours, history) {
-            const baseRate = { 'delivery': 200, 'survey': 150, 'rescue': 300, 'default': 180 }[role || 'default'] || 180;
-            const price = baseRate * (1 + (hours || 0) / 1000) * (history === 'clean' ? 0.8 : 1.2);
-            society.insurancePrices[role] = price;
-            return price;
-        }
-
-        // ===== STELLAR Phase 71-75 (Track Ξ — Beyond Earth) =====
-        const beyondEarth = {
-            mode: 'earth',             // 'earth' | 'moon' | 'mars' | 'asteroid' | 'orbit'
-            lunarGateway: false,
-            marsHelicopter: { active: false, sols: 0 },
-            asteroidMiners: [],
-            orbitalDebris: [],
-            dtnNodes: [],              // Delay-Tolerant Networking
-        };
-        function beyondEarthSetMode(m) {
-            if (!['earth', 'moon', 'mars', 'asteroid', 'orbit'].includes(m)) return false;
-            beyondEarth.mode = m;
-            return true;
-        }
-        function beyondEarthAddDebris(altKm, sizeM) {
-            beyondEarth.orbitalDebris.push({ id: 'DEB-' + (beyondEarth.orbitalDebris.length + 1), altKm, sizeM });
-            return beyondEarth.orbitalDebris.length;
-        }
-
-        // ===== STELLAR Phase 76-80 (Track Δ — Quantum & Beyond) =====
-        const quantumBeyond = {
-            qkd: { enabled: false, keysExchanged: 0 },
-            photonic: { enabled: false },
-            neuromorphic: { enabled: false, spikesPerSec: 0 },
-            snn: { enabled: false, neurons: 0 },
-            annealing: { enabled: false, solutions: [] },
-        };
-        function qkdExchangeKey(bits) {
-            quantumBeyond.qkd.enabled = true;
-            quantumBeyond.qkd.keysExchanged++;
-            return { keyBits: bits || 256, count: quantumBeyond.qkd.keysExchanged };
-        }
-        function annealingSolve(problemSize) {
-            const solution = { ts: simTime, problemSize: problemSize || 10, energy: -Math.random() * 100 };
-            quantumBeyond.annealing.solutions.push(solution);
-            if (quantumBeyond.annealing.solutions.length > 50) quantumBeyond.annealing.solutions.shift();
-            return solution;
-        }
-
-        // ===== STELLAR Phase 81-85 (Track Λ — XR Frontier) =====
-        const xrFrontier = {
-            visionPro: false,
-            hologram: false,
-            bci: { enabled: false, channels: 0 },
-            haptic: { enabled: false, intensity: 0 },
-            olfactory: { enabled: false, scents: [] },
-        };
-        function bciActivate(channels) {
-            xrFrontier.bci.enabled = true;
-            xrFrontier.bci.channels = channels || 64;
-            return xrFrontier.bci.channels;
-        }
-        function olfactorySpray(scent) {
-            xrFrontier.olfactory.enabled = true;
-            xrFrontier.olfactory.scents.push({ scent: scent || 'forest', ts: simTime });
-            return xrFrontier.olfactory.scents.length;
-        }
-
-        // ===== STELLAR Phase 86-90 (Track Π — Economy) =====
-        const economy = {
-            uamPricing: { surgeFactor: 1.0, baseFare: 50000 },
-            carbonCredits: 0,
-            marketplaceOrders: [],
-            nftAssets: [],
-            daoProposals: [],
-        };
-        function uamPriceQuote(distanceKm, demandLevel) {
-            const surge = 1 + (demandLevel || 0) * 0.5;
-            economy.uamPricing.surgeFactor = surge;
-            return economy.uamPricing.baseFare * distanceKm * surge / 10;
-        }
-        function daoCreateProposal(title, description) {
-            const p = { id: 'DAO-' + (economy.daoProposals.length + 1), title: title || '', description: description || '', votes: 0, ts: simTime };
-            economy.daoProposals.push(p);
-            return p;
-        }
-
-        // ===== STELLAR Phase 91-95 (Track Π+ — Ultimate) =====
-        const ultimate = {
-            agiIntegrated: false,
-            globalAirspaceCoverage: 0.0,    // % of Earth
-            megaSwarmCapacity: 1e6,
-            crdtSiteCount: 0,
-            unProposals: [],
-        };
-        function ultimateExpandCoverage(pct) {
-            ultimate.globalAirspaceCoverage = Math.max(0, Math.min(100, pct || 0));
-            return ultimate.globalAirspaceCoverage;
-        }
-        function ultimateUnProposal(title) {
-            ultimate.unProposals.push({ id: 'UN-' + (ultimate.unProposals.length + 1), title: title || '', ts: simTime });
-            return ultimate.unProposals.length;
-        }
-
-        // ===== STELLAR Phase 96-100 (Track Ω+ — Singularity) =====
-        const singularity = {
-            selfImproveLoops: 0,
-            digitalHumanControllers: 0,
-            metaverseInstances: [],
-            ituStandards: [],
-            stdAtcOsVersion: '2.0-alpha',
-        };
-        function singularitySelfImprove() {
-            singularity.selfImproveLoops++;
-            return singularity.selfImproveLoops;
-        }
-        function singularityMetaverseConnect(platform) {
-            singularity.metaverseInstances.push({ platform: platform || 'roblox', ts: simTime });
-            return singularity.metaverseInstances.length;
-        }
-        function singularityStdProposal(name) {
-            singularity.ituStandards.push({ id: 'ITU-' + (singularity.ituStandards.length + 1), name: name || '', ts: simTime });
-            return singularity.ituStandards.length;
-        }
-
-        // ===== ULTIMATE Phase 101-110 — Performance Beyond =====
-        const ultimate101_110 = {
-            // 101 Petaflop GPU
-            petaflopMode: false,
-            petaflopTflops: 0,
-
-            // 102 Quantum spatial hash
-            quantumHashEnabled: false,
-            quantumHashSpeedup: 1.0,
-
-            // 103 Photonic compute
-            photonicEnabled: false,
-            photonicWavelengths: [1310, 1550],   // nm
-
-            // 104 Optane persistent memory
-            optaneEnabled: false,
-            optaneSizeGB: 0,
-            optaneSnapshot: null,
-
-            // 105 RDMA 100 Gb/s
-            rdmaEnabled: false,
-            rdmaHosts: [],
-            rdmaTotalGbps: 0,
-
-            // 106 FPGA APF
-            fpgaEnabled: false,
-            fpgaInstanceCount: 0,
-            fpgaLatencyUs: 5,
-
-            // 107 TPU v5
-            tpuEnabled: false,
-            tpuInferences: 0,
-            tpuModelB: 'gemma-7b',
-
-            // 108 Neuromorphic
-            neuromorphicSpikesPerSec: 0,
-
-            // 109 DPU offload
-            dpuEnabled: false,
-            dpuBytesOffloaded: 0,
-
-            // 110 1B drone target
-            megaCapacity: 1e9,
-            currentScale: 0,
-        };
-        function petaflop101Activate(tflops) {
-            ultimate101_110.petaflopMode = true;
-            ultimate101_110.petaflopTflops = tflops || 1000;
-            return { tflops: ultimate101_110.petaflopTflops };
-        }
-        function quantum102Hash(droneCount) {
-            ultimate101_110.quantumHashEnabled = true;
-            // 양자 가속 가정: O(log N)
-            ultimate101_110.quantumHashSpeedup = Math.log2(Math.max(1, droneCount || drones.length));
-            return ultimate101_110.quantumHashSpeedup;
-        }
-        function photonic103Init(wavelengths) {
-            ultimate101_110.photonicEnabled = true;
-            if (wavelengths) ultimate101_110.photonicWavelengths = wavelengths;
-            return ultimate101_110.photonicWavelengths;
-        }
-        function optane104Snapshot() {
-            ultimate101_110.optaneEnabled = true;
-            ultimate101_110.optaneSnapshot = {
-                ts: simTime,
-                droneCount: drones.length,
-                stats: { ...stats },
-            };
-            ultimate101_110.optaneSizeGB = JSON.stringify(ultimate101_110.optaneSnapshot).length / 1e9;
-            return ultimate101_110.optaneSnapshot;
-        }
-        function rdma105AddHost(addr, gbps) {
-            ultimate101_110.rdmaEnabled = true;
-            ultimate101_110.rdmaHosts.push({ addr: addr || 'localhost', gbps: gbps || 100, connectedAt: simTime });
-            ultimate101_110.rdmaTotalGbps = ultimate101_110.rdmaHosts.reduce((s, h) => s + h.gbps, 0);
-            return ultimate101_110.rdmaTotalGbps;
-        }
-        function fpga106AddInstance() {
-            ultimate101_110.fpgaEnabled = true;
-            ultimate101_110.fpgaInstanceCount++;
-            return ultimate101_110.fpgaInstanceCount;
-        }
-        function tpu107Inference(modelName, inputSize) {
-            ultimate101_110.tpuEnabled = true;
-            if (modelName) ultimate101_110.tpuModelB = modelName;
-            ultimate101_110.tpuInferences++;
-            return { model: ultimate101_110.tpuModelB, inferences: ultimate101_110.tpuInferences };
-        }
-        function neuromorphic108Spike(rate) {
-            ultimate101_110.neuromorphicSpikesPerSec = rate || 1e6;
-            return ultimate101_110.neuromorphicSpikesPerSec;
-        }
-        function dpu109Offload(bytes) {
-            ultimate101_110.dpuEnabled = true;
-            ultimate101_110.dpuBytesOffloaded += bytes || 0;
-            return ultimate101_110.dpuBytesOffloaded;
-        }
-        function megaScale110SetCurrent(n) {
-            ultimate101_110.currentScale = Math.max(0, Math.min(ultimate101_110.megaCapacity, n || drones.length));
-            return ultimate101_110.currentScale;
-        }
-        function ultimate101_110Stats() {
-            return {
-                petaflopTflops: ultimate101_110.petaflopTflops,
-                quantumSpeedup: ultimate101_110.quantumHashSpeedup,
-                photonic: ultimate101_110.photonicEnabled,
-                optaneSnapshots: ultimate101_110.optaneSnapshot ? 1 : 0,
-                rdmaHosts: ultimate101_110.rdmaHosts.length,
-                rdmaGbps: ultimate101_110.rdmaTotalGbps,
-                fpgaInstances: ultimate101_110.fpgaInstanceCount,
-                tpuInferences: ultimate101_110.tpuInferences,
-                neuromorphicSpikes: ultimate101_110.neuromorphicSpikesPerSec,
-                dpuBytes: ultimate101_110.dpuBytesOffloaded,
-                currentScale: ultimate101_110.currentScale,
-                megaCapacity: ultimate101_110.megaCapacity,
-            };
-        }
-
-        // ===== ULTIMATE Phase 111-120 — Materials & Nano =====
-        const matNano = {
-            nanoDrones: [],            // 111 1mm³
-            smartDustCount: 0,         // 112
-            grapheneBatteryDensity: 1.0,  // 113 multiplier
-            selfHealCycles: 0,         // 114
-            bioDegradableHours: 720,   // 115 (30 days)
-            atmoHarvested_kJ: 0,       // 116
-            piezoGen_W: 0,             // 117
-            solarEfficiency: 0.30,     // 118 (33.7% Shockley limit baseline)
-            metaInvisibilityActive: false, // 119
-            programmableMatterShape: 'sphere',  // 120
-        };
-        function nano111Spawn(n) {
-            for (let i = 0; i < (n || 1000); i++) {
-                matNano.nanoDrones.push({ id: 'N' + matNano.nanoDrones.length, x: Math.random() * 100, z: Math.random() * 100 });
-            }
-            return matNano.nanoDrones.length;
-        }
-        function smartDust112Deploy(count) { matNano.smartDustCount += count || 10000; return matNano.smartDustCount; }
-        function graphene113Boost(factor) { matNano.grapheneBatteryDensity = factor || 10; return matNano.grapheneBatteryDensity; }
-        function selfHeal114Cycle() { matNano.selfHealCycles++; return matNano.selfHealCycles; }
-        function bioDeg115SetLife(hours) { matNano.bioDegradableHours = hours || 720; return matNano.bioDegradableHours; }
-        function atmo116Harvest(joules) { matNano.atmoHarvested_kJ += (joules || 0) / 1000; return matNano.atmoHarvested_kJ; }
-        function piezo117Generate(watts) { matNano.piezoGen_W = watts || 0.5; return matNano.piezoGen_W; }
-        function solar118SetEff(eff) { matNano.solarEfficiency = Math.min(1.0, Math.max(0, eff || 0.30)); return matNano.solarEfficiency; }
-        function meta119Activate(on) { matNano.metaInvisibilityActive = !!on; return matNano.metaInvisibilityActive; }
-        function progMatter120Reshape(shape) { matNano.programmableMatterShape = shape || 'sphere'; return matNano.programmableMatterShape; }
-
-        // ===== ULTIMATE Phase 121-130 — Bio-Hybrid =====
-        const bioHybrid = {
-            neuralBandwidth: 0,        // 121 Hz (neuron-silicon)
-            dnaStorageGB: 0,           // 122
-            bacterialDrones: 0,        // 123
-            algaeChargingRate_W: 0,    // 124
-            myceliumRepair: 0,         // 125
-            birdsPartnered: 0,         // 126
-            insectsJoined: 0,          // 127
-            symbioticPairs: [],        // 128
-            biofluorSignals: 0,        // 129
-            livingDrones: [],          // 130
-        };
-        function neuron121Connect(hz) { bioHybrid.neuralBandwidth = hz || 1000; return bioHybrid.neuralBandwidth; }
-        function dna122Store(gb) { bioHybrid.dnaStorageGB += gb || 1; return bioHybrid.dnaStorageGB; }
-        function bacteria123Spawn(n) { bioHybrid.bacterialDrones += n || 100; return bioHybrid.bacterialDrones; }
-        function algae124Power(watts) { bioHybrid.algaeChargingRate_W = watts || 5; return bioHybrid.algaeChargingRate_W; }
-        function mycelium125Repair() { bioHybrid.myceliumRepair++; return bioHybrid.myceliumRepair; }
-        function bird126Partner(species) { bioHybrid.birdsPartnered++; return { species: species || 'eagle', total: bioHybrid.birdsPartnered }; }
-        function insect127Join(swarm) { bioHybrid.insectsJoined += swarm || 1000; return bioHybrid.insectsJoined; }
-        function symbiotic128Bond(droneId, animalSpecies) {
-            bioHybrid.symbioticPairs.push({ droneId, species: animalSpecies || 'dolphin', ts: simTime });
-            return bioHybrid.symbioticPairs.length;
-        }
-        function biofluor129Emit(color) { bioHybrid.biofluorSignals++; return { color: color || 'green', total: bioHybrid.biofluorSignals }; }
-        function living130Spawn(genome) {
-            bioHybrid.livingDrones.push({ id: 'LV-' + bioHybrid.livingDrones.length, genome: genome || 'synthetic-v1', ts: simTime });
-            return bioHybrid.livingDrones.length;
-        }
-
-        // ===== ULTIMATE Phase 131-140 — Universal Standard =====
-        const standards = {
-            rfcDraft: null,        // 131 IETF RFC
-            icaoAdopted: false,    // 132
-            isoCertNumber: null,   // 133
-            ieeeStandard: null,    // 134 802.UAS
-            ituFreqAllocated: 0,   // 135 MHz
-            unResolutions: 0,      // 136 ECOSOC
-            easaIntegrated: false, // 137
-            faaPart108: false,     // 138
-            caacCompat: false,     // 139
-            globalAdoptionPct: 0,  // 140
-        };
-        function rfc131Submit(title) { standards.rfcDraft = { title: title || 'SDACS Protocol v1.0', submittedAt: simTime, status: 'draft' }; return standards.rfcDraft; }
-        function icao132Adopt() { standards.icaoAdopted = true; return true; }
-        function iso133Cert(num) { standards.isoCertNumber = num || 'ISO-21384-3'; return standards.isoCertNumber; }
-        function ieee134Standard(name) { standards.ieeeStandard = name || '802.UAS'; return standards.ieeeStandard; }
-        function itu135AllocateFreq(mhz) { standards.ituFreqAllocated += mhz || 100; return standards.ituFreqAllocated; }
-        function un136Resolution() { standards.unResolutions++; return standards.unResolutions; }
-        function easa137Integrate() { standards.easaIntegrated = true; return true; }
-        function faa138Part108() { standards.faaPart108 = true; return true; }
-        function caac139Compat() { standards.caacCompat = true; return true; }
-        function global140Adopt(pct) { standards.globalAdoptionPct = Math.min(100, Math.max(0, pct || 50)); return standards.globalAdoptionPct; }
-
-        // ===== ULTIMATE Phase 141-150 — SDACS Eternal =====
-        const eternal = {
-            selfAware: false,             // 141
-            recursionDepth: 0,            // 142
-            consciousnessExperiments: 0,  // 143
-            realityBlurLevel: 0.0,        // 144
-            universalTranslators: 0,      // 145
-            eternalMissionsActive: 0,     // 146
-            timeLoopIterations: 0,        // 147
-            parallelUniverses: 0,         // 148
-            toeUnified: false,            // 149
-            universeOSDeployed: false,    // 150
-        };
-        function selfAware141Activate() { eternal.selfAware = true; return true; }
-        function recursion142Sim() { eternal.recursionDepth++; return eternal.recursionDepth; }
-        function consciousness143Experiment() { eternal.consciousnessExperiments++; return eternal.consciousnessExperiments; }
-        function realityBlur144Set(level) { eternal.realityBlurLevel = Math.min(1.0, Math.max(0, level || 0.5)); return eternal.realityBlurLevel; }
-        function translator145Add() { eternal.universalTranslators++; return eternal.universalTranslators; }
-        function eternalMission146Start() { eternal.eternalMissionsActive++; return eternal.eternalMissionsActive; }
-        function timeLoop147Iterate() { eternal.timeLoopIterations++; return eternal.timeLoopIterations; }
-        function parallel148Universe() { eternal.parallelUniverses++; return eternal.parallelUniverses; }
-        function toe149Unify() { eternal.toeUnified = true; return true; }
-        function universeOS150Deploy() {
-            eternal.universeOSDeployed = true;
-            return {
-                deployed: true,
-                version: 'Universe-OS-1.0',
-                ts: simTime,
-                message: 'SDACS = Universe Operating System. 100% complete.',
-            };
-        }
-        function ultimate111_150Stats() {
-            return {
-                nano: matNano.nanoDrones.length,
-                bio: bioHybrid.livingDrones.length,
-                standards: {
-                    rfc: !!standards.rfcDraft,
-                    icao: standards.icaoAdopted,
-                    iso: !!standards.isoCertNumber,
-                    ieee: !!standards.ieeeStandard,
-                    un: standards.unResolutions,
-                    easa: standards.easaIntegrated,
-                    faa: standards.faaPart108,
-                    caac: standards.caacCompat,
-                    globalAdoption: standards.globalAdoptionPct,
-                },
-                eternal: {
-                    selfAware: eternal.selfAware,
-                    recursion: eternal.recursionDepth,
-                    universeOS: eternal.universeOSDeployed,
-                },
-            };
-        }
-
-        // ===== POST-UNIVERSE Phase 151-200 일괄 =====
-        const postUniverse = {
-            // Track Ʊ Cosmic (151-160)
-            galacticNetworks: 0,
-            darkMatterPings: 0,
-            pulsarSyncs: [],
-            wormholeRoutes: [],
-            gwDetections: 0,
-            antimatterTanks_kg: 0,
-            blackHoleAccretions: [],
-            cosmicRayShielded: 0,
-            interstellarPackets: 0,
-            galacticCoverageLy: 0,
-            // Track Ϡ Time/Reality (161-170)
-            retrocausalOps: 0,
-            causalityLoops: [],
-            tachyonPings: 0,
-            blockUniverseFrames: 0,
-            spacetimeEdits: 0,
-            collapsesControlled: 0,
-            quantumErasers: 0,
-            decoherenceTracked: 0,
-            timelineBranches: ['main'],
-            realityEditCount: 0,
-            // Track 𝛀 Consciousness (171-180)
-            digitalHumans: [],
-            mindUploads: 0,
-            memoryEncoded_TB: 0,
-            dreamShareSessions: 0,
-            telepathyPairs: [],
-            empathyScore: 0,
-            freeWillSamples: 0,
-            personalityTransfers: 0,
-            soulContinuityChecks: 0,
-            consciousDronesCount: 0,
-            // Track Ξ̃ Final Hurdles (181-190)
-            heatDeathMitigated: false,
-            entropyReversed: 0,
-            infoPreserved: true,
-            boltzmannPrevention: true,
-            simHypothesisResult: null,
-            vacuumDecayShield: false,
-            strangeletContained: 0,
-            greyGooMitigated: 0,
-            paperclipMaxPrevention: 0,
-            existentialRiskLevel: 'low',
-            // Track ∅ Transcendence (191-200)
-            beyondMath: false,
-            beyondLogic: false,
-            beyondPhysics: false,
-            beyondComputation: false,
-            beyondTime: false,
-            beyondSpace: false,
-            beyondExistence: false,
-            pureInformation: false,
-            universalIdentity: false,
-            unityAchieved: false,
-        };
-        // 일괄 함수 — pattern: pXXXfn(arg)
-        function p151Galactic(n) { postUniverse.galacticNetworks += n || 1; return postUniverse.galacticNetworks; }
-        function p152DarkMatter() { postUniverse.darkMatterPings++; return postUniverse.darkMatterPings; }
-        function p153Pulsar(name) { postUniverse.pulsarSyncs.push({ name: name || 'PSR-001', ts: simTime }); return postUniverse.pulsarSyncs.length; }
-        function p154Wormhole(from, to) { postUniverse.wormholeRoutes.push({ from, to, ts: simTime }); return postUniverse.wormholeRoutes.length; }
-        function p155GravWave() { postUniverse.gwDetections++; return postUniverse.gwDetections; }
-        function p156Antimatter(kg) { postUniverse.antimatterTanks_kg += kg || 0.001; return postUniverse.antimatterTanks_kg; }
-        function p157BlackHole(mass) { postUniverse.blackHoleAccretions.push({ mass_kg: mass || 1e6, ts: simTime }); return postUniverse.blackHoleAccretions.length; }
-        function p158CosmicRayShield(n) { postUniverse.cosmicRayShielded += n || 1; return postUniverse.cosmicRayShielded; }
-        function p159Interstellar(packets) { postUniverse.interstellarPackets += packets || 1; return postUniverse.interstellarPackets; }
-        function p160GalacticCoverage(ly) { postUniverse.galacticCoverageLy = Math.max(0, ly || 1e12); return postUniverse.galacticCoverageLy; }
-
-        function p161Retrocausal() { postUniverse.retrocausalOps++; return postUniverse.retrocausalOps; }
-        function p162CausalityLoop() { postUniverse.causalityLoops.push({ ts: simTime }); return postUniverse.causalityLoops.length; }
-        function p163Tachyon() { postUniverse.tachyonPings++; return postUniverse.tachyonPings; }
-        function p164BlockUniverse() { postUniverse.blockUniverseFrames++; return postUniverse.blockUniverseFrames; }
-        function p165SpacetimeEdit() { postUniverse.spacetimeEdits++; return postUniverse.spacetimeEdits; }
-        function p166CollapseCtrl() { postUniverse.collapsesControlled++; return postUniverse.collapsesControlled; }
-        function p167QuantumEraser() { postUniverse.quantumErasers++; return postUniverse.quantumErasers; }
-        function p168Decoherence() { postUniverse.decoherenceTracked++; return postUniverse.decoherenceTracked; }
-        function p169TimelineBranch(name) { postUniverse.timelineBranches.push(name || 'branch-' + postUniverse.timelineBranches.length); return postUniverse.timelineBranches.length; }
-        function p170RealityEdit() { postUniverse.realityEditCount++; return postUniverse.realityEditCount; }
-
-        function p171DigitalHuman(name) { postUniverse.digitalHumans.push({ name: name || 'human-' + postUniverse.digitalHumans.length, ts: simTime }); return postUniverse.digitalHumans.length; }
-        function p172MindUpload() { postUniverse.mindUploads++; return postUniverse.mindUploads; }
-        function p173MemoryEncode(tb) { postUniverse.memoryEncoded_TB += tb || 1; return postUniverse.memoryEncoded_TB; }
-        function p174DreamShare() { postUniverse.dreamShareSessions++; return postUniverse.dreamShareSessions; }
-        function p175Telepathy(a, b) { postUniverse.telepathyPairs.push({ a: a || 'A', b: b || 'B' }); return postUniverse.telepathyPairs.length; }
-        function p176Empathy(score) { postUniverse.empathyScore = Math.min(1.0, Math.max(0, score || 0.5)); return postUniverse.empathyScore; }
-        function p177FreeWillSample() { postUniverse.freeWillSamples++; return postUniverse.freeWillSamples; }
-        function p178PersonalityTransfer() { postUniverse.personalityTransfers++; return postUniverse.personalityTransfers; }
-        function p179SoulContinuity() { postUniverse.soulContinuityChecks++; return postUniverse.soulContinuityChecks; }
-        function p180ConsciousDrone() { postUniverse.consciousDronesCount++; return postUniverse.consciousDronesCount; }
-
-        function p181HeatDeath() { postUniverse.heatDeathMitigated = true; return true; }
-        function p182EntropyReverse(n) { postUniverse.entropyReversed += n || 1; return postUniverse.entropyReversed; }
-        function p183InfoPreserve() { postUniverse.infoPreserved = true; return true; }
-        function p184BoltzmannPrevent() { postUniverse.boltzmannPrevention = true; return true; }
-        function p185SimHypothesis() { postUniverse.simHypothesisResult = { ts: simTime, result: 'inconclusive' }; return postUniverse.simHypothesisResult; }
-        function p186VacuumShield() { postUniverse.vacuumDecayShield = true; return true; }
-        function p187StrangeletContain(n) { postUniverse.strangeletContained += n || 1; return postUniverse.strangeletContained; }
-        function p188GreyGooMitigate() { postUniverse.greyGooMitigated++; return postUniverse.greyGooMitigated; }
-        function p189PaperclipPrevent() { postUniverse.paperclipMaxPrevention++; return postUniverse.paperclipMaxPrevention; }
-        function p190ExistRisk(level) { postUniverse.existentialRiskLevel = level || 'low'; return postUniverse.existentialRiskLevel; }
-
-        function p191BeyondMath() { postUniverse.beyondMath = true; return true; }
-        function p192BeyondLogic() { postUniverse.beyondLogic = true; return true; }
-        function p193BeyondPhysics() { postUniverse.beyondPhysics = true; return true; }
-        function p194BeyondComputation() { postUniverse.beyondComputation = true; return true; }
-        function p195BeyondTime() { postUniverse.beyondTime = true; return true; }
-        function p196BeyondSpace() { postUniverse.beyondSpace = true; return true; }
-        function p197BeyondExistence() { postUniverse.beyondExistence = true; return true; }
-        function p198PureInformation() { postUniverse.pureInformation = true; return true; }
-        function p199UniversalIdentity() { postUniverse.universalIdentity = true; return true; }
-        function p200UnityAchieved() {
-            postUniverse.unityAchieved = true;
-            return {
-                achieved: true,
-                phase: 200,
-                message: 'SDACS = 𝟏 (Unity). All Phases Complete. The simulation has reached identity with reality.',
-                ts: simTime,
-            };
-        }
-        function postUniverseStats() {
-            return {
-                cosmic: { galactic: postUniverse.galacticNetworks, coverage_ly: postUniverse.galacticCoverageLy },
-                timeReality: { retrocausal: postUniverse.retrocausalOps, branches: postUniverse.timelineBranches.length },
-                consciousness: { digitalHumans: postUniverse.digitalHumans.length, consciousDrones: postUniverse.consciousDronesCount },
-                finalHurdles: { heatDeath: postUniverse.heatDeathMitigated, riskLevel: postUniverse.existentialRiskLevel },
-                transcendence: {
-                    beyondMath: postUniverse.beyondMath,
-                    beyondPhysics: postUniverse.beyondPhysics,
-                    pureInfo: postUniverse.pureInformation,
-                    unity: postUniverse.unityAchieved,
-                },
-            };
-        }
-
         function injectDynamicNFZ(x, z, r, dur) {
             x = x ?? (Math.random() - 0.5) * W * 2 * 50;
             z = z ?? (Math.random() - 0.5) * W * 2 * 50;
@@ -6306,10 +5093,7 @@
             Object.keys(chartHistory).forEach(k => { if (Array.isArray(chartHistory[k])) chartHistory[k].length = 0; });
             landingManager.clear();
             takeoffController.clear();
-            // APF 충돌 쿨다운 초기화
-            if (apfCollisionAvoidance._cooldown) apfCollisionAvoidance._cooldown.clear();
-            if (apfCollisionAvoidance._nearCooldown) apfCollisionAvoidance._nearCooldown.clear();
-            if (apfCollisionAvoidance._conflictCooldown) apfCollisionAvoidance._conflictCooldown.clear();
+            _proximityLog.clear(); _proximitySweep = 0;
             // 근접선 풀 숨기기
             for (let li = 0; li < _linePoolIdx; li++) _linePool[li].visible = false;
             _linePoolIdx = 0;
@@ -7519,6 +6303,39 @@
             }
         }
 
+        // 충돌·근접·충돌위험 기록. 거리는 Python 엔진(simulator.py)과 같다.
+        // 한 쌍이 계속 붙어 있어도 재기록 간격(초) 안에서는 한 번만 세므로
+        // 계산 경로(메인 스레드·Worker·WebGPU)나 화면 프레임 수가 달라도 같은 기준이 된다.
+        const PROXIMITY_RULES = [
+            { stat: 'collisions', within: 5, every: 2 },
+            { stat: 'nearMisses', within: 10, every: 3 },
+            { stat: 'conflicts', within: 50, every: 5 },
+        ];
+        const _proximityLog = new Map(); // 종류+쌍 → 마지막 기록 시각
+        let _proximitySweep = 0;
+
+        function recordProximity(a, b) {
+            const dist = Math.hypot(a.wx - b.wx, a.wz - b.wz, a.wy - b.wy);
+            const rule = PROXIMITY_RULES.find(r => dist < r.within);
+            if (!rule) return;
+            const key = rule.stat + (a.id < b.id ? a.id + b.id : b.id + a.id);
+            if (simTime - (_proximityLog.get(key) ?? -Infinity) <= rule.every) return;
+            _proximityLog.set(key, simTime);
+            stats[rule.stat]++;
+            if (rule.stat === 'collisions') {
+                spawnCollisionParticles((a.group.position.x + b.group.position.x) / 2,
+                    (a.group.position.y + b.group.position.y) / 2, (a.group.position.z + b.group.position.z) / 2);
+                triggerCameraShake(0.3);
+                logEvent('collision', `${a.id} ↔ ${b.id} 충돌! (${dist.toFixed(1)}m)`);
+            } else if (rule.stat === 'nearMisses' && eventLog.length < 80) {
+                logEvent('near', `${a.id} ↔ ${b.id} 근접경고 (${dist.toFixed(1)}m)`);
+            }
+            if (simTime - _proximitySweep > 10) {
+                _proximitySweep = simTime;
+                for (const [k, t] of _proximityLog) if (simTime - t > 10) _proximityLog.delete(k);
+            }
+        }
+
         function apfCollisionAvoidance() {
             // 풀 기반 근접선 리셋: 기존 라인 숨기기 (dispose 없이 재사용)
             for (let li = 0; li < _linePoolIdx; li++) {
@@ -7528,7 +6345,6 @@
             const maxLines = drones.length > 100 ? 30 : 100;
             let lineCount = 0;
 
-            let frameConflicts = 0, frameNear = 0, frameCollisions = 0;
             // airborne: 매 프레임 새 배열 할당 대신 정적 버퍼 재사용
             if (!apfCollisionAvoidance._airborne) apfCollisionAvoidance._airborne = [];
             const airborne = apfCollisionAvoidance._airborne;
@@ -7541,14 +6357,6 @@
             // ── 강풍 모드: 풍속에 따라 APF 반발력 증폭 ──
             const windSpd = Math.sqrt(weather.baseWind.x ** 2 + weather.baseWind.z ** 2) + weather.gustIntensity;
             const windyBoost = windSpd > 5 ? 1 + (windSpd - 5) * 0.1 : 1.0; // 5m/s 초과 시 10%/m/s 증폭
-
-            // 충돌/근접/충돌 중복 방지: 같은 쌍은 쿨다운
-            if (!apfCollisionAvoidance._cooldown) apfCollisionAvoidance._cooldown = new Map();
-            if (!apfCollisionAvoidance._nearCooldown) apfCollisionAvoidance._nearCooldown = new Map();
-            if (!apfCollisionAvoidance._conflictCooldown) apfCollisionAvoidance._conflictCooldown = new Map();
-            const cooldown = apfCollisionAvoidance._cooldown;
-            const nearCooldown = apfCollisionAvoidance._nearCooldown;
-            const conflictCooldown = apfCollisionAvoidance._conflictCooldown;
 
             // ─── Spatial Hash: O(N·k) 이웃 탐색 ───
             // 컨테이너(grid Map·repForce Map·processed Set)·셀 배열·힘 객체를 프레임 간 재사용.
@@ -7632,21 +6440,10 @@
                             const fa = repForce.get(a), fb = repForce.get(b);
                             const safeDist = Math.max(hDist, 1);
 
+                            recordProximity(a, b);
+
                             if (dist3d < COLLISION_DIST) {
-                                // 충돌 카운트: 같은 쌍은 2초 쿨다운 (중복 방지)
-                                const collKey = pairKey;
-                                const lastColl = cooldown.get(collKey) || 0;
-                                if (simTime - lastColl > 2.0) {
-                                    frameCollisions++;
-                                    cooldown.set(collKey, simTime);
-                                    if (lineCount < maxLines) { addProximityLine(a, b, 0xff0000, 0.6); lineCount++; }
-                                    const midX = (a.group.position.x + b.group.position.x) / 2;
-                                    const midY = (a.group.position.y + b.group.position.y) / 2;
-                                    const midZ = (a.group.position.z + b.group.position.z) / 2;
-                                    spawnCollisionParticles(midX, midY, midZ);
-                                    triggerCameraShake(0.3);
-                                    logEvent('collision', `${a.id} ↔ ${b.id} 충돌! (${Math.round(dist3d)}m)`);
-                                }
+                                if (lineCount < maxLines) { addProximityLine(a, b, 0xff0000, 0.6); lineCount++; }
 
                                 // 긴급 회피: 강한 반발 + 수직 분리 (강풍 증폭)
                                 const push = 40 * windyBoost * (1 + closingSpeed * 0.5);
@@ -7658,14 +6455,7 @@
                                 const aUp = (parseInt(a.id.replace('DR-', '')) % 2 === 0) ? 1 : -1;
                                 fa.fy += aUp * 20; fb.fy -= aUp * 20;
                             } else if (dist3d < NEAR_MISS_DIST || (isConverging && cpaDist < NEAR_MISS_DIST)) {
-                                const nearKey = pairKey;
-                                const lastNear = nearCooldown.get(nearKey) || 0;
-                                if (simTime - lastNear > 3.0) {
-                                    frameNear++;
-                                    nearCooldown.set(nearKey, simTime);
-                                    if (lineCount < maxLines) { addProximityLine(a, b, 0xff6600, 0.3); lineCount++; }
-                                    if (eventLog.length < 80) logEvent('near', `${a.id} ↔ ${b.id} 근접경고 (${Math.round(effectiveDist)}m)`);
-                                }
+                                if (lineCount < maxLines) { addProximityLine(a, b, 0xff6600, 0.3); lineCount++; }
 
                                 // 지수 반발력 (가까울수록 급격히 증가, 강풍 증폭)
                                 const ratio = 1 - effectiveDist / NEAR_MISS_DIST;
@@ -7680,12 +6470,6 @@
                                     fa.fy += aUp * strength * 0.5; fb.fy -= aUp * strength * 0.5;
                                 }
                             } else if (dist3d < EVADE_DIST || (isConverging && cpaDist < EVADE_DIST * 0.7)) {
-                                const confKey = pairKey;
-                                const lastConf = conflictCooldown.get(confKey) || 0;
-                                if (simTime - lastConf > 5.0) {
-                                    frameConflicts++;
-                                    conflictCooldown.set(confKey, simTime);
-                                }
                                 if (lineCount < maxLines) { addProximityLine(a, b, 0xffaa00, 0.15); lineCount++; }
 
                                 // 부드러운 APF 반발력 (CPA 기반, 강풍 증폭)
@@ -7763,22 +6547,6 @@
                     d.apfVy *= 0.7;
                 }
             });
-
-            stats.conflicts += frameConflicts;
-            stats.nearMisses += frameNear;
-            stats.collisions += frameCollisions;
-
-            // 쿨다운 맵 정리: 10초 이상 오래된 항목 제거 (메모리 누수 방지)
-            // 결정적 간격으로 트리거 — 기존 simTime%10<0.02 는 가변 dt 에서 누락 가능(에이전트 보고 #3).
-            if (!apfCollisionAvoidance._lastCleanup) apfCollisionAvoidance._lastCleanup = 0;
-            if (simTime - apfCollisionAvoidance._lastCleanup >= 10.0) {
-                apfCollisionAvoidance._lastCleanup = simTime;
-                for (const map of [cooldown, nearCooldown, conflictCooldown]) {
-                    for (const [k, t] of map) {
-                        if (simTime - t > 10) map.delete(k);
-                    }
-                }
-            }
         }
 
         function addProximityLine(a, b, color, opacity) {
@@ -10824,6 +9592,16 @@ struct Params {
 @group(0) @binding(5) var<storage, read_write> forces: array<f32>;
 @group(0) @binding(6) var<storage, read_write> events: array<atomic<u32>>;
 
+// 가까운 쌍의 번호만 넘긴다(양쪽에서 두 번 계산되므로 i<j만). 기록 여부는 recordProximity가 정한다.
+fn pushPair(i: u32, j: u32) {
+    if (i > j) { return; }
+    let idx = atomicAdd(&events[0u], 1u);
+    if (idx < 512u) {
+        atomicStore(&events[1u + idx * 2u], i);
+        atomicStore(&events[2u + idx * 2u], j);
+    }
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.x;
@@ -10877,15 +9655,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             fx += (dx / sd) * p * aY; fz += (dz / sd) * p * aY;
             let u = select(-1.0, 1.0, (i % 2u) == 0u);
             fy += u * 20.0;
-            // 충돌 이벤트 기록
-            let idx = atomicAdd(&events[0u], 1u);
-            if (idx < 256u) {
-                let base = 1u + idx * 4u;
-                atomicStore(&events[base], 0u);
-                atomicStore(&events[base + 1u], i);
-                atomicStore(&events[base + 2u], j);
-                atomicStore(&events[base + 3u], bitcast<u32>(d3));
-            }
+            pushPair(i, j);
         } else if (d3 < params.NM || (cpa < d3 && cpa < params.NM)) {
             let r = 1.0 - ed / params.NM;
             let s = 25.0 * params.wb * r * r * (1.0 + cs * 0.3);
@@ -10894,26 +9664,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 let u = select(-1.0, 1.0, (i % 2u) == 0u);
                 fy += u * s * 0.5;
             }
-            let idx = atomicAdd(&events[0u], 1u);
-            if (idx < 256u) {
-                let base = 1u + idx * 4u;
-                atomicStore(&events[base], 1u);
-                atomicStore(&events[base + 1u], i);
-                atomicStore(&events[base + 2u], j);
-                atomicStore(&events[base + 3u], bitcast<u32>(ed));
-            }
+            pushPair(i, j);
         } else if (d3 < params.ED || (cpa < d3 && cpa < params.ED * 0.7)) {
             let r = 1.0 - ed / params.ED;
             let s = 12.0 * params.wb * r * (1.0 + cs * 0.15);
             fx += (dx / sd) * s * aY; fz += (dz / sd) * s * aY;
-            let idx = atomicAdd(&events[0u], 1u);
-            if (idx < 256u) {
-                let base = 1u + idx * 4u;
-                atomicStore(&events[base], 2u);
-                atomicStore(&events[base + 1u], i);
-                atomicStore(&events[base + 2u], j);
-                atomicStore(&events[base + 3u], bitcast<u32>(ed));
-            }
         }
     }
     forces[i * 3u] = fx;
@@ -11031,58 +9786,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             forcesReadBuf.unmap(); eventsReadBuf.unmap();
 
             // 이벤트 파싱
-            const evCount = Math.min(evRaw[0], 256);
-            _gpuEvents = [];
-            for (let e = 0; e < evCount; e++) {
-                const base = 1 + e * 4;
-                const type = evRaw[base], ai = evRaw[base+1], bi = evRaw[base+2];
-                const distBits = evRaw[base+3];
-                const distView = new DataView(new ArrayBuffer(4));
-                distView.setUint32(0, distBits, true);
-                _gpuEvents.push(type, ai, bi, distView.getFloat32(0, true));
-            }
+            _gpuEvents = Array.from(evRaw.subarray(1, 1 + Math.min(evRaw[0], 512) * 2));
 
             // 버퍼 정리
             [posBuf, velBuf, priBuf, phsBuf, paramBuf, forcesBuf, eventsBuf, forcesReadBuf, eventsReadBuf].forEach(b => b.destroy());
 
             perfMetrics.gpuComputeMs = performance.now() - gpuStart;
             _gpuBusy = false;
-        }
-
-        function applyGpuForces() {
-            if (!_gpuForces || !_gpuEvents) return;
-            const f = _gpuForces;
-            const ev = _gpuEvents;
-            const apfDt = 1 / 60;
-            drones.forEach((d, i) => {
-                const fx = f[i*3], fz = f[i*3+1], fy = f[i*3+2];
-                const mag = Math.sqrt(fx * fx + fz * fz);
-                if (mag > 0.5) {
-                    if (mag > 5) {
-                        const pushDist = Math.min(mag * 3 * apfDt * 60, 60);
-                        d.wx += (fx / mag) * pushDist; d.wz += (fz / mag) * pushDist;
-                        d.wx = Math.max(-WORLD, Math.min(WORLD, d.wx));
-                        d.wz = Math.max(-WORLD, Math.min(WORLD, d.wz));
-                    }
-                    if (Math.abs(fy) > 0.5) {
-                        const vp = Math.sign(fy) * Math.min(Math.abs(fy), PHYSICS.maxClimbRate * 3) * apfDt * 60;
-                        d.wy = Math.max(10, Math.min(MAX_ALT, d.wy + vp));
-                    }
-                    const cm = Math.min(mag, d.maxSpeed * 1.2);
-                    d.apfVx = (fx / mag) * cm; d.apfVz = (fz / mag) * cm;
-                    d.apfVy = Math.sign(fy) * Math.min(Math.abs(fy), PHYSICS.maxClimbRate);
-                    if (d.phase === 'ENROUTE' && mag > 6) { d.phase = 'EVADING'; d.evadeTimer = 1.5; d.evasionCount++; stats.advisories++; }
-                } else { d.apfVx *= 0.7; d.apfVz *= 0.7; }
-            });
-            for (let e = 0; e < ev.length; e += 4) {
-                const type = ev[e], ai = ev[e+1], bi = ev[e+2], dist = ev[e+3];
-                const a = drones[ai], b = drones[bi];
-                if (!a || !b) continue;
-                if (type === 0) { stats.collisions++; logEvent('collision', `${a.id} ↔ ${b.id} 충돌! (${Math.round(dist)}m)`); }
-                else if (type === 1) { stats.nearMisses++; }
-                else if (type === 2) { stats.conflicts++; }
-            }
-            _gpuForces = null; _gpuEvents = null;
         }
 
         // WebGPU 초기화 시작
@@ -11124,16 +9834,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                         const ed = Math.min(d3,cpa), cs = Math.sqrt(rV2), sd = Math.max(hDist,1);
                         const aY = priorities[i]>=priorities[j]?0.7:0.3, bY=1-aY;
                         if (d3 < params.CD) {
-                            events.push(0,i,j,d3);
+                            events.push(i,j);
                             const p = 40*params.wb*(1+cs*0.5); forces[i*3]+=(dx/sd)*p*aY; forces[i*3+1]+=(dz/sd)*p*aY; forces[j*3]-=(dx/sd)*p*bY; forces[j*3+1]-=(dz/sd)*p*bY;
                             const u=(i%2===0)?1:-1; forces[i*3+2]+=u*20; forces[j*3+2]-=u*20;
                         } else if (d3<params.NM||(cpa<d3&&cpa<params.NM)) {
-                            events.push(1,i,j,ed);
+                            events.push(i,j);
                             const r=1-ed/params.NM, s=25*params.wb*r*r*(1+cs*0.3);
                             forces[i*3]+=(dx/sd)*s*aY; forces[i*3+1]+=(dz/sd)*s*aY; forces[j*3]-=(dx/sd)*s*bY; forces[j*3+1]-=(dz/sd)*s*bY;
                             if(Math.abs(dy)<params.SA*2){const u=(i%2===0)?1:-1; forces[i*3+2]+=u*s*0.5; forces[j*3+2]-=u*s*0.5;}
                         } else if (d3<params.ED||(cpa<d3&&cpa<params.ED*0.7)) {
-                            events.push(2,i,j,ed);
                             const r=1-ed/params.ED, s=12*params.wb*r*(1+cs*0.15);
                             forces[i*3]+=(dx/sd)*s*aY; forces[i*3+1]+=(dz/sd)*s*aY; forces[j*3]-=(dx/sd)*s*bY; forces[j*3+1]-=(dz/sd)*s*bY;
                         }
@@ -11198,12 +9907,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             }, [positions.buffer, velocities.buffer, priorities.buffer, phases.buffer]);
         }
 
-        function applyWorkerForces() {
-            if (!_workerForces || !_workerEvents) return;
-            const f = _workerForces;
-            const ev = _workerEvents;
+        function applyForces(f, pairs) {
+            if (!f || !pairs) return;
             const apfDt = 1 / 60;
-            // 힘 적용
             drones.forEach((d, i) => {
                 const fx = f[i*3], fz = f[i*3+1], fy = f[i*3+2];
                 const mag = Math.sqrt(fx * fx + fz * fz);
@@ -11224,16 +9930,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                     if (d.phase === 'ENROUTE' && mag > 6) { d.phase = 'EVADING'; d.evadeTimer = 1.5; d.evasionCount++; stats.advisories++; }
                 } else { d.apfVx *= 0.7; d.apfVz *= 0.7; }
             });
-            // 이벤트 처리 (4개씩: type, aIdx, bIdx, dist)
-            for (let e = 0; e < ev.length; e += 4) {
-                const type = ev[e], ai = ev[e+1], bi = ev[e+2], dist = ev[e+3];
-                const a = drones[ai], b = drones[bi];
-                if (!a || !b) continue;
-                if (type === 0) { stats.collisions++; logEvent('collision', `${a.id} ↔ ${b.id} 충돌! (${Math.round(dist)}m)`); }
-                else if (type === 1) { stats.nearMisses++; }
-                else if (type === 2) { stats.conflicts++; }
+            for (let e = 0; e < pairs.length; e += 2) {
+                const a = drones[pairs[e]], b = drones[pairs[e + 1]];
+                if (a && b) recordProximity(a, b);
             }
-            _workerForces = null; _workerEvents = null;
         }
 
         // Each ws_bridge packet is one complete Python simulation snapshot.
@@ -11534,10 +10234,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // APF: GPU Compute → Worker → CPU 폴백 (우선순위)
             if (simRunning) {
                 if (perfMetrics.useGpuCompute && _gpuDevice) {
-                    applyGpuForces();
+                    applyForces(_gpuForces, _gpuEvents);
+                    _gpuForces = _gpuEvents = null;
                     if (!_gpuBusy) dispatchGpuCompute();
                 } else if (perfMetrics.useWorker && _apfWorker) {
-                    applyWorkerForces();
+                    applyForces(_workerForces, _workerEvents);
+                    _workerForces = _workerEvents = null;
                     dispatchToWorker();
                 } else {
                     apfCollisionAvoidance(); // CPU 폴백
@@ -11664,9 +10366,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // HYPER Phase 26 — Acoustic Propagation + Phase 31 PQC overhead
             if (typeof updateAcoustic === 'function' && simRunning) updateAcoustic(dt);
             if (typeof pqcUpdate === 'function' && simRunning) pqcUpdate();
-
-            // HYPER Phase 47 — Climate Impact 누적
-            if (typeof climateUpdate === 'function' && simRunning) climateUpdate(dt);
 
             // Phase 8 AUD — 환경 사운드 + 임계 알람
             if (typeof updateAudAmbient === 'function') updateAudAmbient();
@@ -12095,7 +10794,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             { id: 2, title: 'CPA 충돌 예측 (TAC)', goal: 'CPA 마커·예측 trail 활성', action: 'api.setPredTrail(true); api.setCpaMarker(true);', verify: () => true, hint: '90초 미래 위치를 외삽해 충돌 시점을 미리 표시 — Layer 3 CPA.' },
             { id: 3, title: '동적 NFZ (UTM)', goal: '원형 NFZ 30초 주입', action: 'api.injectDynamicNFZ(0, 0, 200, 30);', verify: () => _dynNfzList.length > 0, hint: 'NFZ 안에서 회피·우회 — Layer 5 UTM 지오펜스.' },
             { id: 4, title: 'APF 회피 (장애 주입)', goal: 'GPS 손실 시나리오로 회피 확인', action: 'api.injectScenario("EMP");', verify: () => true, hint: '드론 30%에 GPS 손실. APF가 잠재력장으로 즉시 회피 — Layer 1 APF.' },
-            { id: 5, title: '정직성 공시 (Maturity)', goal: 'maturityReport() 출력', action: 'console.log(JSON.stringify(api.maturityReport().counts));', verify: () => true, hint: '404 API의 production/beta/mock/speculative 분포 공시.' },
+            { id: 5, title: 'API 성숙도 확인', goal: 'maturityReport() 출력', action: 'console.log(JSON.stringify(api.maturityReport().counts));', verify: () => true, hint: '각 API가 어느 단계까지 검증됐는지(production/beta) 확인합니다.' },
         ];
         const tutorial = { active: false, step: 0, log: [] };
         function startTutorial() {
@@ -12168,13 +10867,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             };
         }
 
-        // ===== TRANSCENDENCE Phase 201-207 — API Maturity Honesty =====
-        // 각 _sdacs API의 구현 성숙도를 정직하게 분류한다.
-        //   production : 실측 검증 + 회귀 + 실 알고리즘 (MEGA 코어)
-        //   beta       : 기능 동작 + E2E 검증, 일부 외부 의존 (HYPER)
-        //   mock       : 결정적 mock 구현, 인터페이스만 안정 (STELLAR)
-        //   speculative: 미래 비전 스텁, 호출 안전성만 보장 (ULTIMATE/POST-UNIVERSE)
-        // 명시 리스트에 없는 API는 이름 패턴(접두사/Phase 번호)으로 추론한다.
+        // ===== API 성숙도 표시 =====
+        //   production : 실제 계산 + 회귀 테스트로 확인
+        //   beta       : 동작하지만 단순화된 모델이거나 외부 연동 검증이 남음
         const _MATURITY_PRODUCTION = new Set([
             // TRANSCENDENCE Phase 211-220 격상 (2026-07-02) — E2E test_simulator_production_promotion.py 9건 검증 후 beta→production
             'notamAdd', 'notamImportJson', 'notams', 'notamCount',
@@ -12207,59 +10902,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             'exportMission', 'importMission', 'triggerMissionImport',
             'openGallery', 'closeGallery', 'galleryOpen', 'scenarioCategories', 'reportDataURL',
         ]);
-        const _MATURITY_BETA = new Set([
-            // Phase 11 해양 ATC는 _mds 측, 여기선 시각화/AI/적대/방어 등
-            'copilotPlan', 'copilotExecute', 'copilotHistory',
-            'spawnAdversarial', 'clearAdversarial', 'adversarialPolicy', 'adversarialDrones',
-            'adversarialSafetyResponse', 'adversarialPolicies', 'adversarialCheck', 'adversarialDetected',
-            'enableCuas', 'setCuasMode', 'cuasEngage', 'cuasDetect', 'cuasEnabled', 'cuasMode',
-            'cuasEngagements', 'cuasLog', 'cuasModes',
-            'batteryAgeStats', 'enableAcoustic', 'acousticAddObserver', 'acousticEnabled',
-            'acousticObservers', 'acousticStats',
-            'utmFederationAdd', 'utmFederationHandoff', 'utmFederationSync', 'utmFederationInstances', 'utmFederationHandoffLog',
-            'enablePqc', 'pqcStats', 'pqcEnabled',
-            'arEnter', 'arExit', 'arAddPin', 'arClearPins', 'arEnabled', 'arPins',
-            'xrSupported', 'xrPresenting',
-            'dtwinDecodeGPI', 'dtwinApplyGPI', 'dtwinSetOrigin', 'enableDtwin', 'dtwinEnabled', 'dtwinStats',
-            'wsConnected', 'wsFrames', 'liveMode', 'goLive', 'replaySeek', 'replayStep', 'replayState', 'replay', 'dni', 'conflictPairs',
-            'connectFederationPeer', 'federationPeerConnected', 'federationPeerFrames',
-            'federationGhostCount', 'federationGhosts', 'federationInfo',
-        ]);
-        // STELLAR Phase 51-100 접두사 / 키워드 → mock
-        const _MATURITY_MOCK_PREFIXES = ['stellar51', 'rlhf', 'causal', 'explain', 'gpu100k',
-            'distributedSim', 'cloudBurst', 'streamingReplay', 'videoProc', 'skybrush', 'cesium',
-            'ue5', 'ros2', 'isaacSim', 'society', 'beyondEarth', 'qkd', 'annealing', 'quantum',
-            'bci', 'olfactory', 'xrFrontier', 'uamPrice', 'dao', 'economy', 'ultimate', 'singularity',
-            'satellite', 'uuv', 'sensorFusion', 'mec', 'fedLearn', 'ugv', 'multiDomain', 'audioDoppler',
-            'audioSetListener', 'audioEngine', 'photogrammetry', 'esports', 'procCity', 'eyeTrack',
-            'voiceMacro', 'timeCompress', 'hitl', 'nationalAS', 'climate', 'crossBorder', 'planetary', 'publicDemo'];
-        // ULTIMATE/POST-UNIVERSE Phase 101-200 → speculative (숫자 접미사 패턴 + 키워드)
+        // 목록에 없는 API는 검증이 덜 된 것으로 보고 beta로 표시한다.
         function _classifyMaturity(name) {
-            if (_MATURITY_PRODUCTION.has(name)) return 'production';
-            if (_MATURITY_BETA.has(name)) return 'beta';
-            // ULTIMATE Phase 101-150 패턴: petaflop101/quantum102/... + nano/bio/standard/eternal
-            if (/^(petaflop|quantum1|photonic1|optane|rdma|fpga|tpu|neuromorphic|dpu|megaScale|nano|smartDust|graphene|selfHeal|bioDeg|atmo|piezo|solar|meta1|progMatter|neuron|dna|bacteria|algae|mycelium|bird|insect|symbiotic|biofluor|living|rfc|icao|iso1|ieee1|itu1|un1|easa|faa1|caac|global1|selfAware|recursion|consciousness1|realityBlur|translator1|eternalMission|timeLoop1|parallel1|toe1|universeOS|ultimate10|ultimate11)/.test(name)) return 'speculative';
-            // POST-UNIVERSE Phase 151-200 패턴: p151~p200 + postUniverse
-            if (/^p1[5-9][0-9]|^p200|^postUniverse/.test(name)) return 'speculative';
-            // STELLAR mock 접두사
-            for (const pfx of _MATURITY_MOCK_PREFIXES) {
-                if (name.startsWith(pfx)) return 'mock';
-            }
-            // 미분류 → beta (기본 보수적)
-            return 'beta';
+            return _MATURITY_PRODUCTION.has(name) ? 'production' : 'beta';
         }
-        const _mockCallLog = {}; // Phase 203 — mock/speculative API 호출 카운트
         function _maturityReport() {
-            const counts = { production: 0, beta: 0, mock: 0, speculative: 0 };
+            const counts = { production: 0, beta: 0 };
             const byApi = {};
             for (const key of Object.keys(window._sdacs)) {
-                if (key === 'apiMaturity' || key === 'maturityReport' || key === 'experimental') continue;
+                if (key === 'apiMaturity' || key === 'maturityReport') continue;
                 const m = _classifyMaturity(key);
                 counts[m]++;
                 byApi[key] = m;
             }
-            const total = counts.production + counts.beta + counts.mock + counts.speculative;
-            return { total, counts, byApi, mockCalls: { ..._mockCallLog } };
+            return { total: counts.production + counts.beta, counts, byApi };
         }
 
         // ── 자동 테스트 API (외부 접근용) ──
@@ -12517,289 +11173,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             enablePqc(on) { pqc.enabled = !!on; return pqc.enabled; },
             get pqcStats() { return pqcStats(); },
             get pqcEnabled() { return pqc.enabled; },
-            // ===== HYPER Phase 32 — Satellite Constellation =====
-            satelliteInit(name) { return satelliteInit(name); },
-            satelliteVisibleAt(lat, lon) { return satelliteVisibleAt(lat, lon).map(s => s.id); },
-            satelliteHandoff() { return satelliteHandoff(); },
-            get satelliteConstellation() { return satellite.constellation; },
-            get satelliteCount() { return satellite.satellites.length; },
-            // ===== HYPER Phase 33 — UUV =====
-            uuvAdd(x, z, depth) { return uuvAdd(x, z, depth); },
-            uuvAcousticBudget() { return uuvAcousticBudget(); },
-            get uuvVehicles() { return uuv.vehicles.slice(); },
-            // ===== HYPER Phase 34 — Sensor Fusion =====
-            sensorFusionToggle(sensor, on) { return sensorFusionToggle(sensor, on); },
-            sensorFusionSetFilter(name) { return sensorFusionSetFilter(name); },
-            sensorFusionEffectiveNoise() { return sensorFusionEffectiveNoise(); },
-            get sensorFusionState() { return { sensors: { ...sensorFusion.sensors }, filter: sensorFusion.filter }; },
-            // ===== HYPER Phase 35 — MEC =====
-            mecAdd(x, z, cap, lat) { return mecAdd(x, z, cap, lat); },
-            mecAssign(droneId, sizeKB) { const r = mecAssign(droneId, sizeKB); return r ? r.id : null; },
-            get mecNodes() { return mec.nodes.slice(); },
-            get mecWorkloads() { return mec.workloads.slice(); },
-            // ===== HYPER Phase 36 — Federated Learning =====
-            fedLearnRound(n, loss) { return fedLearnRound(n, loss); },
-            get fedLearnState() { return { round: fedLearn.round, loss: fedLearn.aggregatedModel.loss, epsilon: fedLearn.privacyEpsilon }; },
-            get fedLearnHistory() { return fedLearn.history.slice(); },
-            // ===== HYPER Phase 37 — Multi-Domain =====
-            ugvAdd(x, z, label) { return ugvAdd(x, z, label); },
-            multiDomainHandoff(droneId, fromD, toD, missionId) { return multiDomainHandoff(droneId, fromD, toD, missionId); },
-            get ugvs() { return multiDomain.ugv.slice(); },
-            get multiDomainHandoffLog() { return multiDomain.handoffLog.slice(); },
-            // ===== HYPER Phase 38 — Realistic Audio =====
-            audioDopplerShift(droneIdx, freq) { const d = drones[droneIdx]; return d ? audioDopplerShift(d, freq) : null; },
-            audioSetListener(x, z) { return audioSetListener(x, z); },
-            get audioEngineState() { return { ...audioEngine }; },
-            // ===== HYPER Phase 39 — Photogrammetry =====
-            photogrammetryImport(name, bboxKm, url) { return photogrammetryImport(name, bboxKm, url); },
-            get photogrammetryScenes() { return photogrammetry.importedScenes.slice(); },
-            // ===== HYPER Phase 40 — Esports =====
-            esportsAddPlayer(name, role) { return esportsAddPlayer(name, role); },
-            esportsScore(playerId, delta) { return esportsScore(playerId, delta); },
-            get esportsPlayers() { return esports.players.slice(); },
-            // ===== HYPER Phase 41 — Procedural City =====
-            procCityGenerate(sizeKm, density) { return procCityGenerate(sizeKm, density); },
-            get procCityBuildingCount() { return procCity.buildings.length; },
-            // ===== HYPER Phase 42 — Eye-Tracking =====
-            eyeTrackAdd(x, y) { return eyeTrackAdd(x, y); },
-            eyeTrackBuildHeatmap() { return eyeTrackBuildHeatmap(); },
-            get eyeTrackPointCount() { return eyeTrack.gazePoints.length; },
-            // ===== HYPER Phase 43 — Voice Macros =====
-            voiceMacroDefine(name, ops) { return voiceMacroDefine(name, ops); },
-            voiceMacroExecute(name) { return voiceMacroExecute(name); },
-            get voiceMacros() { return Object.keys(voiceMacros.macros); },
-            // ===== HYPER Phase 44 — Time Compression =====
-            timeCompressSet(f) { return timeCompressSet(f); },
-            timeCompressReset() { return timeCompressReset(); },
-            // ===== HYPER Phase 45 — HITL Cluster =====
-            hitlAdd(id, label) { return hitlAdd(id, label); },
-            hitlConnect(id) { return hitlConnect(id); },
-            get hitlNodes() { return hitlCluster.nodes.slice(); },
-            // ===== HYPER Phase 46 — National Airspace =====
-            nationalASInitKorea() { return nationalASInitKorea(); },
-            nationalASAddAirport(icao, lat, lon, name) { return nationalASAddAirport(icao, lat, lon, name); },
-            get nationalASAirports() { return nationalAS.airports.slice(); },
-            // ===== HYPER Phase 47 — Climate =====
-            enableClimate(on) { climate.enabled = !!on; return climate.enabled; },
-            get climateScore() { return climateScore(); },
-            // ===== HYPER Phase 48 — Cross-Border =====
-            crossBorderTransit(droneId, fromC, toC, approved) { return crossBorderTransit(droneId, fromC, toC, approved); },
-            get crossBorderTransitsLog() { return crossBorder.transitsLog.slice(); },
-            // ===== HYPER Phase 49 — Planetary =====
-            planetarySetBody(name) { return planetarySetBody(name); },
-            get planetaryState() { return { ...planetary }; },
-            // ===== HYPER Phase 50 — Public Demo =====
-            publicDemoLeaderboardAdd(name, score) { return publicDemoLeaderboardAdd(name, score); },
-            publicDemoDailyChallenge() { return publicDemoDailyChallenge(); },
-            get publicDemoLeaderboard() { return publicDemo.leaderboard.slice(); },
-            // ===== STELLAR Phase 51 — LLM Multi-Agent 스캐폴드 =====
-            stellar51DelegatedGroups: [],
-            stellar51DelegateGroup(droneIds, llmProvider) {
-                const grp = { id: 'GRP-' + Date.now(), droneIds: droneIds || [], llmProvider: llmProvider || 'claude-opus-4-7', delegatedAt: simTime, decisions: 0 };
-                window._sdacs.stellar51DelegatedGroups.push(grp);
-                if (window._sdacs.stellar51DelegatedGroups.length > 50) window._sdacs.stellar51DelegatedGroups.shift();
-                return grp;
-            },
-            // 드론 상태 기반 결정적 권고 (실 LLM 키 없이 오프라인 시연 — Copilot Phase 20과 동일 철학)
-            stellar51Recommend(droneId) {
-                const d = (typeof droneId === 'string') ? drones.find(x => x.id === droneId) : (typeof droneId === 'number' ? drones[droneId] : droneId);
-                if (!d) return 'NOOP';
-                if (d.battery != null && d.battery < 20) return 'RTB';
-                if (d.isRogue) return 'ISOLATE';
-                if (d.commsLost) return 'STANDBY';
-                if (d.phase === 'EVADING' || d.phase === 'EVADE') return 'REROUTE';
-                if (d.phase === 'HOLDING') return 'RESUME';
-                if (d.phase === 'GROUNDED' || d.phase === 'FAILED') return 'STANDBY';
-                return 'MAINTAIN';
-            },
-            // 위임 그룹 1회 권고 사이클 — 각 드론에 권고 1건씩 생성, 누적 결정 수 반환
-            stellar51Tick() {
-                let n = 0;
-                for (const grp of window._sdacs.stellar51DelegatedGroups) {
-                    grp.lastActions = (grp.droneIds || []).map(id => ({ droneId: id, action: window._sdacs.stellar51Recommend(id) }));
-                    grp.decisions += grp.lastActions.length;
-                    n += grp.lastActions.length;
-                }
-                return n;
-            },
-            stellar51Revoke(groupId) {
-                const before = window._sdacs.stellar51DelegatedGroups.length;
-                window._sdacs.stellar51DelegatedGroups = window._sdacs.stellar51DelegatedGroups.filter(g => g.id !== groupId);
-                return before - window._sdacs.stellar51DelegatedGroups.length;
-            },
-            get stellar51Groups() { return window._sdacs.stellar51DelegatedGroups.map(g => ({ ...g, droneIds: g.droneIds.slice() })); },
-            // ===== STELLAR Phase 52-55 (Track Ω 자율결정) =====
-            rlhfFeedback(decision, rating, notes) { return rlhfFeedback(decision, rating, notes); },
-            get rlhfState() { return { feedbackCount: rlhf.feedbacks.length, weights: { ...rlhf.preferenceModel.weights } }; },
-            causalAddEdge(from, to, weight) { return causalAddEdge(from, to, weight); },
-            causalDoQuery(intervention, target) { return causalDoQuery(intervention, target); },
-            get causalDag() { return { nodes: causal.dag.nodes.slice(), edges: causal.dag.edges.slice() }; },
-            adversarialCheck(input) { return adversarialCheck(input); },
-            get adversarialDetected() { return adversarialDef.detected; },
-            explainDecision(decision, features) { return explainDecision(decision, features); },
-            get explainLastMethod() { return explainable.method; },
-            // ===== STELLAR Phase 56-60 (Track Σ 초대규모) =====
-            gpu100kInit() { return gpu100kInit(); },
-            get gpu100kStats() { return { gridSize: gpu100k.gridSize, capacity: gpu100k.targetCapacity, wgslReady: gpu100k.wgslReady }; },
-            distributedSimAddShard(s, e) { return distributedSimAddShard(s, e); },
-            distributedSimRebalance() { return distributedSimRebalance(); },
-            get distributedShards() { return distributedSim.shards.slice(); },
-            cloudBurstScale(load) { return cloudBurstScale(load); },
-            get cloudBurstState() { return { instances: cloudBurst.instances, history: cloudBurst.scaleHistory.length }; },
-            streamingReplayPush(frame) { return streamingReplayPush(frame); },
-            get streamingStats() { return { sent: streamingReplay.sentFrames, dropped: streamingReplay.droppedFrames }; },
-            videoProcEncode(frame) { return videoProcEncode(frame); },
-            get videoProcStats() { return { codec: videoProc.codec, processed: videoProc.processedFrames }; },
-            // ===== STELLAR Phase 61-65 (Track Φ 물리트윈) =====
-            skybrushConnect(addr) { return skybrushConnect(addr); },
-            get skybrushConnected() { return skybrush.connected; },
-            cesiumGlobalInit() { return cesiumGlobalInit(); },
-            get cesiumGlobalState() { return { ...cesiumGlobal }; },
-            ue5ExportScene(name) { return ue5ExportScene(name); },
-            get ue5SceneCount() { return ue5.sceneExports.length; },
-            ros2SubscribeTopic(name, msgType) { return ros2SubscribeTopic(name, msgType); },
-            get ros2Topics() { return ros2.topics.slice(); },
-            isaacSimLoadUSD(url) { return isaacSimLoadUSD(url); },
-            get isaacSimState() { return { enabled: isaacSim.enabled, scene: isaacSim.usdScene }; },
-            // ===== STELLAR Phase 66-70 (Track Ψ 사회·정책) =====
-            societyAddReport(cat, sev) { return societyAddReport(cat, sev); },
-            societyInsuranceQuote(role, hours, history) { return societyInsuranceQuote(role, hours, history); },
-            get societyReports() { return society.citizenReports.slice(-20); },
-            get societyInsurancePrices() { return { ...society.insurancePrices }; },
-            // ===== STELLAR Phase 71-75 (Track Ξ 지구 너머) =====
-            beyondEarthSetMode(m) { return beyondEarthSetMode(m); },
-            beyondEarthAddDebris(altKm, sizeM) { return beyondEarthAddDebris(altKm, sizeM); },
-            get beyondEarthState() { return { mode: beyondEarth.mode, debrisCount: beyondEarth.orbitalDebris.length }; },
-            // ===== STELLAR Phase 76-80 (Track Δ 양자) =====
-            qkdExchangeKey(bits) { return qkdExchangeKey(bits); },
-            annealingSolve(size) { return annealingSolve(size); },
-            get quantumState() { return { qkd: { ...quantumBeyond.qkd }, annealing: quantumBeyond.annealing.solutions.length }; },
-            // ===== STELLAR Phase 81-85 (Track Λ XR) =====
-            bciActivate(channels) { return bciActivate(channels); },
-            olfactorySpray(scent) { return olfactorySpray(scent); },
-            get xrFrontierState() { return { visionPro: xrFrontier.visionPro, bci: { ...xrFrontier.bci }, scents: xrFrontier.olfactory.scents.length }; },
-            // ===== STELLAR Phase 86-90 (Track Π 경제) =====
-            uamPriceQuote(distKm, demand) { return uamPriceQuote(distKm, demand); },
-            daoCreateProposal(title, desc) { return daoCreateProposal(title, desc); },
-            get economyState() { return { surge: economy.uamPricing.surgeFactor, daoProposals: economy.daoProposals.length, carbonCredits: economy.carbonCredits }; },
-            // ===== STELLAR Phase 91-95 (Track Π+ Ultimate) =====
-            ultimateExpandCoverage(pct) { return ultimateExpandCoverage(pct); },
-            ultimateUnProposal(title) { return ultimateUnProposal(title); },
-            get ultimateState() { return { coverage: ultimate.globalAirspaceCoverage, unProposals: ultimate.unProposals.length, capacity: ultimate.megaSwarmCapacity }; },
-            // ===== STELLAR Phase 96-100 (Track Ω+ Singularity) =====
-            singularitySelfImprove() { return singularitySelfImprove(); },
-            singularityMetaverseConnect(platform) { return singularityMetaverseConnect(platform); },
-            singularityStdProposal(name) { return singularityStdProposal(name); },
-            get singularityState() { return { loops: singularity.selfImproveLoops, metaverse: singularity.metaverseInstances.length, std: singularity.ituStandards.length, version: singularity.stdAtcOsVersion }; },
-            // ===== ULTIMATE Phase 101-110 — Performance Beyond =====
-            petaflop101Activate(tflops) { return petaflop101Activate(tflops); },
-            quantum102Hash(n) { return quantum102Hash(n); },
-            photonic103Init(wavelengths) { return photonic103Init(wavelengths); },
-            optane104Snapshot() { return optane104Snapshot(); },
-            rdma105AddHost(addr, gbps) { return rdma105AddHost(addr, gbps); },
-            fpga106AddInstance() { return fpga106AddInstance(); },
-            tpu107Inference(model, sz) { return tpu107Inference(model, sz); },
-            neuromorphic108Spike(rate) { return neuromorphic108Spike(rate); },
-            dpu109Offload(bytes) { return dpu109Offload(bytes); },
-            megaScale110SetCurrent(n) { return megaScale110SetCurrent(n); },
-            get ultimate101_110Stats() { return ultimate101_110Stats(); },
-            // ===== ULTIMATE Phase 111-120 — Materials & Nano =====
-            nano111Spawn(n) { return nano111Spawn(n); },
-            smartDust112Deploy(n) { return smartDust112Deploy(n); },
-            graphene113Boost(f) { return graphene113Boost(f); },
-            selfHeal114Cycle() { return selfHeal114Cycle(); },
-            bioDeg115SetLife(h) { return bioDeg115SetLife(h); },
-            atmo116Harvest(j) { return atmo116Harvest(j); },
-            piezo117Generate(w) { return piezo117Generate(w); },
-            solar118SetEff(e) { return solar118SetEff(e); },
-            meta119Activate(on) { return meta119Activate(on); },
-            progMatter120Reshape(s) { return progMatter120Reshape(s); },
-            // ===== ULTIMATE Phase 121-130 — Bio-Hybrid =====
-            neuron121Connect(hz) { return neuron121Connect(hz); },
-            dna122Store(gb) { return dna122Store(gb); },
-            bacteria123Spawn(n) { return bacteria123Spawn(n); },
-            algae124Power(w) { return algae124Power(w); },
-            mycelium125Repair() { return mycelium125Repair(); },
-            bird126Partner(sp) { return bird126Partner(sp); },
-            insect127Join(n) { return insect127Join(n); },
-            symbiotic128Bond(d, a) { return symbiotic128Bond(d, a); },
-            biofluor129Emit(c) { return biofluor129Emit(c); },
-            living130Spawn(g) { return living130Spawn(g); },
-            // ===== ULTIMATE Phase 131-140 — Universal Standard =====
-            rfc131Submit(t) { return rfc131Submit(t); },
-            icao132Adopt() { return icao132Adopt(); },
-            iso133Cert(num) { return iso133Cert(num); },
-            ieee134Standard(name) { return ieee134Standard(name); },
-            itu135AllocateFreq(mhz) { return itu135AllocateFreq(mhz); },
-            un136Resolution() { return un136Resolution(); },
-            easa137Integrate() { return easa137Integrate(); },
-            faa138Part108() { return faa138Part108(); },
-            caac139Compat() { return caac139Compat(); },
-            global140Adopt(pct) { return global140Adopt(pct); },
-            // ===== ULTIMATE Phase 141-150 — SDACS Eternal =====
-            selfAware141Activate() { return selfAware141Activate(); },
-            recursion142Sim() { return recursion142Sim(); },
-            consciousness143Experiment() { return consciousness143Experiment(); },
-            realityBlur144Set(l) { return realityBlur144Set(l); },
-            translator145Add() { return translator145Add(); },
-            eternalMission146Start() { return eternalMission146Start(); },
-            timeLoop147Iterate() { return timeLoop147Iterate(); },
-            parallel148Universe() { return parallel148Universe(); },
-            toe149Unify() { return toe149Unify(); },
-            universeOS150Deploy() { return universeOS150Deploy(); },
-            get ultimate111_150Stats() { return ultimate111_150Stats(); },
-            // ===== POST-UNIVERSE Phase 151-200 — Cosmic / Time / Consciousness / Final / Transcendence =====
-            p151Galactic(n) { return p151Galactic(n); },
-            p152DarkMatter() { return p152DarkMatter(); },
-            p153Pulsar(name) { return p153Pulsar(name); },
-            p154Wormhole(from, to) { return p154Wormhole(from, to); },
-            p155GravWave() { return p155GravWave(); },
-            p156Antimatter(kg) { return p156Antimatter(kg); },
-            p157BlackHole(mass) { return p157BlackHole(mass); },
-            p158CosmicRayShield(n) { return p158CosmicRayShield(n); },
-            p159Interstellar(packets) { return p159Interstellar(packets); },
-            p160GalacticCoverage(ly) { return p160GalacticCoverage(ly); },
-            p161Retrocausal() { return p161Retrocausal(); },
-            p162CausalityLoop() { return p162CausalityLoop(); },
-            p163Tachyon() { return p163Tachyon(); },
-            p164BlockUniverse() { return p164BlockUniverse(); },
-            p165SpacetimeEdit() { return p165SpacetimeEdit(); },
-            p166CollapseCtrl() { return p166CollapseCtrl(); },
-            p167QuantumEraser() { return p167QuantumEraser(); },
-            p168Decoherence() { return p168Decoherence(); },
-            p169TimelineBranch(name) { return p169TimelineBranch(name); },
-            p170RealityEdit() { return p170RealityEdit(); },
-            p171DigitalHuman(name) { return p171DigitalHuman(name); },
-            p172MindUpload() { return p172MindUpload(); },
-            p173MemoryEncode(tb) { return p173MemoryEncode(tb); },
-            p174DreamShare() { return p174DreamShare(); },
-            p175Telepathy(a, b) { return p175Telepathy(a, b); },
-            p176Empathy(s) { return p176Empathy(s); },
-            p177FreeWillSample() { return p177FreeWillSample(); },
-            p178PersonalityTransfer() { return p178PersonalityTransfer(); },
-            p179SoulContinuity() { return p179SoulContinuity(); },
-            p180ConsciousDrone() { return p180ConsciousDrone(); },
-            p181HeatDeath() { return p181HeatDeath(); },
-            p182EntropyReverse(n) { return p182EntropyReverse(n); },
-            p183InfoPreserve() { return p183InfoPreserve(); },
-            p184BoltzmannPrevent() { return p184BoltzmannPrevent(); },
-            p185SimHypothesis() { return p185SimHypothesis(); },
-            p186VacuumShield() { return p186VacuumShield(); },
-            p187StrangeletContain(n) { return p187StrangeletContain(n); },
-            p188GreyGooMitigate() { return p188GreyGooMitigate(); },
-            p189PaperclipPrevent() { return p189PaperclipPrevent(); },
-            p190ExistRisk(l) { return p190ExistRisk(l); },
-            p191BeyondMath() { return p191BeyondMath(); },
-            p192BeyondLogic() { return p192BeyondLogic(); },
-            p193BeyondPhysics() { return p193BeyondPhysics(); },
-            p194BeyondComputation() { return p194BeyondComputation(); },
-            p195BeyondTime() { return p195BeyondTime(); },
-            p196BeyondSpace() { return p196BeyondSpace(); },
-            p197BeyondExistence() { return p197BeyondExistence(); },
-            p198PureInformation() { return p198PureInformation(); },
-            p199UniversalIdentity() { return p199UniversalIdentity(); },
-            p200UnityAchieved() { return p200UnityAchieved(); },
-            get postUniverseStats() { return postUniverseStats(); },
             setAtcAudio(on) {
                 atcAudioEnabled = !!on;
                 const btn = document.getElementById('btn-atc-audio');
@@ -12841,7 +11214,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             },
             camera, renderer, scene, controls,
             captureScreenshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
-            // ===== TRANSCENDENCE Phase 201-207 — API Maturity Honesty =====
+            // ===== API 성숙도 =====
             apiMaturity(name) { return _classifyMaturity(name); },
             maturityReport() { return _maturityReport(); },
             // ===== GENESIS Phase 302 — SORA 자동 계산기 =====
@@ -12851,41 +11224,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             tutorialNext() { return tutorialNext(); },
             tutorialStatus() { return tutorialStatus(); },
         };
-
-        // ===== TRANSCENDENCE Phase 203 — Mock Detector + Phase 206 — experimental 네임스페이스 =====
-        // 203: mock/speculative 메서드 호출 시 최초 1회 console.warn + 호출 카운트(_mockCallLog)
-        // 206: speculative API를 _sdacs.experimental.* 경유로도 노출 (직접 호출 호환 유지)
-        (function () {
-            const api = window._sdacs;
-            const warned = new Set();
-            const experimental = {};
-            for (const key of Object.keys(api)) {
-                if (key === 'apiMaturity' || key === 'maturityReport') continue;
-                const lvl = _classifyMaturity(key);
-                const desc = Object.getOwnPropertyDescriptor(api, key);
-                if (!desc) continue;
-                if ((lvl === 'mock' || lvl === 'speculative') && typeof desc.value === 'function') {
-                    const orig = desc.value;
-                    api[key] = function (...args) {
-                        _mockCallLog[key] = (_mockCallLog[key] || 0) + 1;
-                        if (!warned.has(key)) {
-                            warned.add(key);
-                            console.warn(`[SDACS maturity] '${key}' 는 ${lvl} API — 결정적 ${lvl === 'mock' ? 'mock' : '스텁'} 동작이며 실측 검증 대상이 아닙니다`);
-                        }
-                        return orig.apply(api, args);
-                    };
-                }
-                if (lvl === 'speculative') {
-                    if (typeof desc.value === 'function' || desc.get) {
-                        Object.defineProperty(experimental, key, {
-                            get() { return desc.get ? desc.get.call(api) : api[key]; },
-                            enumerable: true,
-                        });
-                    }
-                }
-            }
-            api.experimental = experimental;
-        })();
     </script>
 </body>
 

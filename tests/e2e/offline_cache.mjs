@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const url = new URL('docs/sky-signal.html', process.env.SIM_URL || 'http://127.0.0.1:8123/');
+const url = new URL('sky-signal.html', process.env.SIM_URL || 'http://127.0.0.1:8123/');
 assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname), 'Use a local test origin');
 const browser = await chromium.launch();
 try {

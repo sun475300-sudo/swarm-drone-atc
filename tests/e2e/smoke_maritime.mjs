@@ -1,6 +1,6 @@
 // 해양 소형선 감지 시뮬레이터 헤드리스 스모크 테스트
 // _mds API로 스폰/탐지/식별/정확도/시나리오/무에러를 결정적으로 검증한다.
-// 로컬:  SIM_URL=http://localhost:8123/maritime_detection_simulator.html node tests/e2e/smoke_maritime.mjs
+// 로컬:  SIM_URL=http://127.0.0.1:8123/maritime_detection_simulator.html node tests/e2e/smoke_maritime.mjs
 // CI:    python http.server로 서빙 후 동일 실행.
 
 let _pw;
@@ -11,7 +11,7 @@ try {
 }
 const chromium = _pw.chromium || _pw.default?.chromium;
 
-const URL = process.env.SIM_URL || 'http://localhost:8123/maritime_detection_simulator.html';
+const URL = process.env.SIM_URL || 'http://127.0.0.1:8123/maritime_detection_simulator.html';
 const fails = [];
 const ok = (cond, name) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`); if (!cond) fails.push(name); };
 

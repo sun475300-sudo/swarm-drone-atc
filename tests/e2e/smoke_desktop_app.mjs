@@ -137,7 +137,7 @@ try {
   }));
 
   assert(state.electron, 'Electron preload API available');
-  assert(state.url.endsWith('/swarm_3d_simulator.html'), 'Canonical simulator is the first app screen');
+  assert(state.url.endsWith('/docs/simulator.html'), 'Canonical simulator is the first app screen');
   assert(!state.guardVisible, 'Browser-only file protocol guard is hidden in Electron');
   assert(state.canvasCount >= 1, `Simulator canvases rendered (${state.canvasCount})`);
   assert(state.droneCount > 0, `Scenario initialized (${state.droneCount} drones)`);
@@ -184,7 +184,7 @@ try {
     if (!item) throw new Error(`Menu item not found: ${label}`);
     item.click();
   }, '군집 드론 시뮬레이터');
-  await page.waitForURL(/swarm_3d_simulator\.html$/, { timeout: 15_000 });
+  await page.waitForURL(/docs\/simulator\.html$/, { timeout: 15_000 });
   await page.waitForFunction(() => Boolean(window._sdacs));
   assert(true, 'Canonical simulator menu navigation works');
 

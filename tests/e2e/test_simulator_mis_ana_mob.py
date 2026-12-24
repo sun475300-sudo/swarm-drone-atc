@@ -1,59 +1,7 @@
 """Phase 5 MIS (임무 계획) + Phase 7 ANA (분석 강화) + Phase 9 MOB (모바일/PWA) Playwright 스모크."""
 from __future__ import annotations
 
-import http.server
-import os
-import socketserver
-import threading
-import time
-from pathlib import Path
-
-import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(scope="module")
-def http_server():
-    port = 0
-    handler = http.server.SimpleHTTPRequestHandler
-
-    class Quiet(handler):
-        def log_message(self, *a, **kw):
-            pass
-
-    httpd = socketserver.TCPServer(("127.0.0.1", port), Quiet)
-    port = httpd.server_address[1]
-    th = threading.Thread(target=httpd.serve_forever, daemon=True)
-    os.chdir(ROOT)
-    th.start()
-    time.sleep(0.2)
-    yield f"http://127.0.0.1:{port}"
-    httpd.shutdown()
-    httpd.server_close()
-
-
-@pytest.fixture(scope="module")
-def page(http_server):
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-        pg = ctx.new_page()
-        errors: list[str] = []
-        pg.on("pageerror", lambda exc: errors.append(str(exc)))
-        pg.goto(f"{http_server}/swarm_3d_simulator.html",
-                wait_until="networkidle", timeout=20000)
-        pg.wait_for_function("window._sdacs && window._sdacs.droneCount > 0", timeout=15000)
-        pg.evaluate("window._sdacs.startSim()")
-        try:
-            pg.wait_for_function("window._sdacs.airborne >= 1", timeout=20000)
-        except Exception:
-            pass
-        pg.wait_for_timeout(800)
-        yield pg, errors
-        ctx.close()
-        browser.close()
+WAIT_FOR = "window._sdacs.airborne >= 1"
 
 
 # ===== Phase 5 MIS =====

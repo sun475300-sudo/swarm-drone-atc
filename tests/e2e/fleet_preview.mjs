@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { performance } from 'node:perf_hooks';
 
-const source = fs.readFileSync(new URL('../../swarm_3d_simulator.html', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../../docs/simulator.html', import.meta.url), 'utf8');
 const start = source.indexOf('const FLEET_LIMIT = ');
 const end = source.indexOf('function updateFleetList()', start);
 assert(start > 0 && end > start);

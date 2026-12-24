@@ -1,6 +1,6 @@
 // SDACS 웹 시뮬레이터 헤드리스 스모크 테스트
 // _sdacs API로 각 뷰/토글/선택/리플레이/리포트를 결정적으로 검증한다.
-// 로컬:  SIM_URL=http://localhost:8123/swarm_3d_simulator.html node tests/e2e/smoke_sim.mjs
+// 로컬:  SIM_URL=http://127.0.0.1:8123/simulator.html node tests/e2e/smoke_sim.mjs
 // CI:    python http.server로 서빙 후 동일 실행.
 
 let _pw;
@@ -11,7 +11,7 @@ try {
 }
 const chromium = _pw.chromium || _pw.default?.chromium;
 
-const URL = process.env.SIM_URL || 'http://localhost:8123/swarm_3d_simulator.html';
+const URL = process.env.SIM_URL || 'http://127.0.0.1:8123/simulator.html';
 const fails = [];
 const ok = (cond, name) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`); if (!cond) fails.push(name); };
 

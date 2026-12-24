@@ -99,7 +99,7 @@ function openSplitMode() {
   const halfW = Math.floor(dw / 2);
   // 메인 → 좌측 절반
   mainWin.setBounds({ x: 0, y: 0, width: halfW, height: dh });
-  mainWin.loadFile(_baseFile('swarm_3d_simulator.html'));
+  mainWin.loadFile(_baseFile('docs/simulator.html'));
   // 보조 윈도우 (해양) → 우측 절반
   if (secondaryWin && !secondaryWin.isDestroyed()) {
     secondaryWin.focus();
@@ -111,7 +111,7 @@ function openSplitMode() {
     x: halfW,
     y: 0,
     title: 'SDACS — Maritime',
-    file: _baseFile('maritime_detection_simulator.html'),
+    file: _baseFile('docs/maritime_detection_simulator.html'),
   });
   // 분할 모드 IPC 알림 (양쪽 윈도우에 broadcast)
   _broadcastIPC('split-mode', { enabled: true });
@@ -177,8 +177,8 @@ function buildMenu() {
       label: 'SDACS',
       submenu: [
         { label: '홈 / Home', accelerator: 'CmdOrCtrl+H', click: () => loadPage('home.html') },
-        { label: '군집 드론 시뮬레이터', accelerator: 'CmdOrCtrl+1', click: () => loadPage('swarm_3d_simulator.html') },
-        { label: '해양 소형선 감지', accelerator: 'CmdOrCtrl+2', click: () => loadPage('maritime_detection_simulator.html') },
+        { label: '군집 드론 시뮬레이터', accelerator: 'CmdOrCtrl+1', click: () => loadPage('docs/simulator.html') },
+        { label: '해양 소형선 감지', accelerator: 'CmdOrCtrl+2', click: () => loadPage('docs/maritime_detection_simulator.html') },
         { type: 'separator' },
         { label: '🪟 분할 모드 (군집+해양 동시)', accelerator: 'CmdOrCtrl+Shift+S', click: openSplitMode },
         { label: '🪟 단일 모드 복귀', accelerator: 'CmdOrCtrl+Shift+W', click: closeSplitMode },
@@ -218,7 +218,7 @@ async function createMainWindow() {
   // 앱 시작을 막지 않고 백그라운드에서 준비 상태만 갱신한다.
   mainWin = createWindow({
     title: 'SDACS — 군집드론 공역통제 3D 시뮬레이터',
-    file: _baseFile('swarm_3d_simulator.html'),
+    file: _baseFile('docs/simulator.html'),
   });
   Menu.setApplicationMenu(buildMenu());
   updater.initAutoUpdater(mainWin);

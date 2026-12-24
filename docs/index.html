@@ -650,7 +650,7 @@
     </div>
     <div class="actions">
       <a href="simulator.html" class="btn"><span data-i18n="ko">3D 데모 시작하기</span><span data-i18n="en">Open 3D demo</span> →</a>
-      <a href="https://github.com/sun475300-sudo/swarm-drone-atc/tree/main/docs/repository"><span data-i18n="ko">전체 파일 순서</span><span data-i18n="en">Browse the file catalogue</span> ↗</a>
+      <a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/architecture.md"><span data-i18n="ko">시스템 구조</span><span data-i18n="en">System architecture</span> ↗</a>
     </div>
   </div>
 </section>
@@ -680,12 +680,24 @@
   <div class="container">
     <div class="section-header">
       <span class="section-label">Reports</span>
-      <h2 data-i18n="ko">보고서 다운로드</h2>
-      <h2 data-i18n="en">Download Reports</h2>
-      <p data-i18n="ko">이전 버전의 설계와 실험을 담은 보고서입니다. 현재 실행 결과는 <a href="#validation">검증 자료</a>에서 확인하세요.</p>
-      <p data-i18n="en">These reports describe earlier versions. See <a href="#validation">validation</a> for current checks.</p>
+      <h2 data-i18n="ko">보고서와 발표 자료</h2>
+      <h2 data-i18n="en">Reports and slides</h2>
+      <p data-i18n="ko">작성 당시의 설계와 실험을 담은 자료입니다. 안의 수치는 현재 코드의 결과와 다를 수 있으니 최근 결과는 <a href="#results">실행 결과</a>에서 확인하세요.</p>
+      <p data-i18n="en">These documents record earlier versions, and their figures may differ from the current code. See <a href="#results">evidence</a> for recent results.</p>
     </div>
     <div class="report-grid">
+      <div class="report-card">
+        <span class="tag">2026-06</span>
+        <h3 data-i18n="ko">공개 설명 보고서</h3><h3 data-i18n="en">Public Overview</h3>
+        <p class="audience" data-i18n="ko">처음 보는 분 · 협력 검토</p>
+        <p class="audience" data-i18n="en">First-time readers · partners</p>
+        <ul>
+          <li data-i18n="ko">해결하려는 문제와 작동 방식</li><li data-i18n="en">The problem and how the system works</li>
+          <li data-i18n="ko">재현 명령과 당시 결과</li><li data-i18n="en">Commands and results at the time</li>
+          <li data-i18n="ko">확인한 것과 남은 과제</li><li data-i18n="en">What is verified and what is not</li>
+        </ul>
+        <a href="report/SDACS_Public_Project_Report_2026.docx" class="download-btn" download>Public Report.docx</a>
+      </div>
       <div class="report-card">
         <span class="tag">v6 — Technical</span>
         <h3 data-i18n="ko">기술 상세 보고서</h3><h3 data-i18n="en">Technical Report</h3>
@@ -694,39 +706,29 @@
         <ul>
           <li data-i18n="ko">APF 인력/척력 벡터장 수식</li><li data-i18n="en">APF attractive/repulsive field equations</li>
           <li data-i18n="ko">CBS 제약 전파 알고리즘</li><li data-i18n="en">CBS constraint propagation algorithm</li>
-          <li data-i18n="ko">CPA 90초 look-ahead 수학</li><li data-i18n="en">CPA 90s look-ahead math</li>
-          <li data-i18n="ko">특허 분석 + 벤치마크</li><li data-i18n="en">Patent analysis + benchmark tables</li>
-          <li data-i18n="ko">1.6 MB · 15개 figure</li><li data-i18n="en">1.6 MB · 15 figures</li>
+          <li data-i18n="ko">CPA 90초 앞 예측 계산</li><li data-i18n="en">CPA 90 s look-ahead</li>
         </ul>
         <a href="report/SDACS_Final_Report_v6.docx" class="download-btn" download>v6.docx</a>
       </div>
       <div class="report-card easy">
         <span class="tag">v7 — Easy</span>
         <h3 data-i18n="ko">일반인용 보고서</h3><h3 data-i18n="en">Easy-Read Report</h3>
-        <p class="audience" data-i18n="ko">비전공자 · 일반 청중 · 발표 대상</p>
-        <p class="audience" data-i18n="en">Non-experts · general audience · pitch-ready</p>
+        <p class="audience" data-i18n="ko">비전공자 · 일반 청중</p>
+        <p class="audience" data-i18n="en">Non-experts · general audience</p>
         <ul>
-          <li data-i18n="ko">자석 · 신호등 · 카풀앱 비유</li><li data-i18n="en">Magnet / traffic-light / carpool metaphors</li>
-          <li data-i18n="ko">한 줄 요약 박스 + 용어 사전</li><li data-i18n="en">One-line summaries + glossary</li>
-          <li data-i18n="ko">"1000번 중 999번 안전" 숫자 번역</li><li data-i18n="en">"999 of 1000 flights are safe" framing</li>
-          <li data-i18n="ko">철새 떼 · 게임 GPU 일상 예시</li><li data-i18n="en">Bird flocks & gaming GPUs as analogies</li>
-          <li data-i18n="ko">1.6 MB · 동일 15개 figure</li><li data-i18n="en">1.6 MB · same 15 figures</li>
+          <li data-i18n="ko">자석 · 신호등 · 카풀앱 비유</li><li data-i18n="en">Magnet, traffic-light and carpool metaphors</li>
+          <li data-i18n="ko">한 줄 요약과 용어 사전</li><li data-i18n="en">One-line summaries and a glossary</li>
         </ul>
         <a href="report/SDACS_Final_Report_v7_Easy.docx" class="download-btn" download>v7.docx</a>
       </div>
-    </div>
-    <div class="report-grid" style="margin-top:24px;">
       <div class="report-card easy">
-        <span class="tag">Patent Filing Package</span>
-        <h3 data-i18n="ko">특허 출원 패키지</h3><h3 data-i18n="en">Patent Filing Package</h3>
-        <p class="audience" data-i18n="ko">변리사 · 심사관 · 투자자</p>
-        <p class="audience" data-i18n="en">Patent Attorneys · Examiners · Investors</p>
+        <span class="tag">Patent</span>
+        <h3 data-i18n="ko">특허 준비 자료</h3><h3 data-i18n="en">Patent Working Papers</h3>
+        <p class="audience" data-i18n="ko">변리사 · 공동 연구자</p>
+        <p class="audience" data-i18n="en">Patent attorneys · co-researchers</p>
         <ul>
-          <li data-i18n="ko">발명신고서 (v3)</li><li data-i18n="en">Invention Disclosure Form (v3)</li>
-          <li data-i18n="ko">특허 청구범위 초안 (독립항 3, 종속항 12)</li><li data-i18n="en">Draft Patent Claims (Ind 3, Dep 12)</li>
-          <li data-i18n="ko">요약서 및 대표도면 설명</li><li data-i18n="en">Abstract & Representative Figure</li>
-          <li data-i18n="ko">선행기술 조사 보고서 (KIPRIS, Google)</li><li data-i18n="en">Prior Art Search Report</li>
-          <li data-i18n="ko">시스템 다이어그램 (Mermaid)</li><li data-i18n="en">System Diagrams (Mermaid HTML)</li>
+          <li data-i18n="ko">발명신고서와 청구범위 초안</li><li data-i18n="en">Invention disclosure and draft claims</li>
+          <li data-i18n="ko">선행기술 조사와 시스템 그림</li><li data-i18n="en">Prior-art search and system diagrams</li>
         </ul>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <a href="patent/SDACS_발명신고서_v3.docx" class="download-btn" style="flex: 1; padding: 8px;" download>발명신고서</a>
@@ -737,15 +739,15 @@
       </div>
     </div>
     <div style="text-align:center;margin-top:28px;font-size:14px;color:var(--text-muted)">
-      <span data-i18n="ko">추가 자료: </span><span data-i18n="en">Also: </span>
+      <span data-i18n="ko">발표 자료: </span><span data-i18n="en">Slides: </span>
+      <a href="presentation/SDACS_Presentation_v7.pptx" download><span data-i18n="ko">최종 발표 (pptx)</span><span data-i18n="en">Final presentation (pptx)</span></a> ·
+      <a href="presentation/SDACS_Capstone_Presentation.pptx" download><span data-i18n="ko">캡스톤 발표 (pptx)</span><span data-i18n="en">Capstone deck (pptx)</span></a> ·
+      <a href="presentation/SDACS_Public_Project_Overview_2026.pptx" download><span data-i18n="ko">공개 소개 (pptx)</span><span data-i18n="en">Public overview (pptx)</span></a>
+      <br/>
+      <span data-i18n="ko">특허 추가 자료: </span><span data-i18n="en">More patent papers: </span>
       <a href="patent/SDACS_Professor_Briefing.pptx" download>교수 미팅용 브리핑 (pptx)</a> ·
       <a href="patent/SDACS_MonteCarlo_Summary.xlsx" download>Monte Carlo 검증 (xlsx)</a> ·
-      <a href="patent/SDACS_Filing_Roadmap_Budget.xlsx" download>출원 로드맵 및 예산 (xlsx)</a> ·
-      <a href="presentation/SDACS_Capstone_Presentation.pptx" download>Capstone Deck (pptx)</a> ·
-      <a href="government_presentation.md">정부기관 발표자료</a> ·
-      <a href="government_presentation_script.md">정부기관 발표 스크립트</a> ·
-      <a href="guides/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="guides/user-manual.html" data-i18n="en">User Manual</a> ·
-      <a href="guides/gpu-benchmark.html">GPU Benchmark</a>
+      <a href="patent/SDACS_Filing_Roadmap_Budget.xlsx" download>출원 로드맵 및 예산 (xlsx)</a>
     </div>
   </div>
 </section>
@@ -755,27 +757,18 @@
   <div class="container">
     <div class="section-header">
       <span class="section-label">Gallery</span>
-      <h2 data-i18n="ko">이미지 갤러리</h2>
-      <h2 data-i18n="en">Figure Gallery</h2>
-      <p data-i18n="ko">아키텍처 · 알고리즘 · 성능 벤치마크 15종 (클릭하여 크게 보기)</p>
-      <p data-i18n="en">Architecture · algorithms · benchmarks — 15 figures (click to zoom)</p>
+      <h2 data-i18n="ko">설계 그림</h2>
+      <h2 data-i18n="en">Design drawings</h2>
+      <p data-i18n="ko">설계 단계에서 그린 그림 5점과 지금의 3D 화면입니다. 센서 융합은 구상 단계이며 아직 구현하지 않았습니다. 누르면 크게 볼 수 있습니다.</p>
+      <p data-i18n="en">Five drawings from the design stage and the current 3D view. Sensor fusion is a concept and is not implemented. Select one to enlarge it.</p>
     </div>
     <div class="gallery-grid" id="gallery-grid">
-      <div class="gallery-item" data-caption="01. Hero Banner — SDACS 개요"><img src="images/hero_banner_converted.png" alt="Hero Banner" loading="lazy"/><div class="caption">01. Hero Banner</div></div>
-      <div class="gallery-item" data-caption="02. System Architecture — 4계층 구조"><img src="images/architecture_converted.png" alt="System Architecture" loading="lazy"/><div class="caption">02. System Architecture</div></div>
-      <div class="gallery-item" data-caption="03. Detection Pipeline — DETECT→IDENTIFY→TIMER→WARN→RETREAT"><img src="images/detection_pipeline_converted.png" alt="Detection Pipeline" loading="lazy"/><div class="caption">03. Detection Pipeline</div></div>
-      <div class="gallery-item" data-caption="04. Algorithm Flow — 충돌 회피 파이프라인"><img src="images/algorithm_flow_converted.png" alt="Algorithm Flow" loading="lazy"/><div class="caption">04. Algorithm Flow</div></div>
-      <div class="gallery-item" data-caption="05. Flight Phase FSM — 비행 상태 머신"><img src="images/flight_phase_fsm_converted.png" alt="Flight Phase FSM" loading="lazy"/><div class="caption">05. Flight Phase FSM</div></div>
-      <div class="gallery-item" data-caption="06. Sensor Fusion — Camera+LiDAR+RF+Kalman"><img src="images/sensor_fusion_converted.png" alt="Sensor Fusion" loading="lazy"/><div class="caption">06. Sensor Fusion</div></div>
-      <div class="gallery-item" data-caption="07. Performance Comparison — Rule-based vs SDACS"><img src="images/performance_comparison_converted.png" alt="Performance Comparison" loading="lazy"/><div class="caption">07. Performance Comparison</div></div>
-      <div class="gallery-item" data-caption="08. Idea 1 — Drone as Radar"><img src="images/idea1_drone_radar.png" alt="Drone as Radar" loading="lazy"/><div class="caption">08. Drone as Radar</div></div>
-      <div class="gallery-item" data-caption="09. Idea 2 — Distributed APF"><img src="images/idea2_distributed_apf.png" alt="Distributed APF" loading="lazy"/><div class="caption">09. Distributed APF</div></div>
-      <div class="gallery-item" data-caption="10. Idea 3 — Multi-Layer Safety Net"><img src="images/idea3_multi_layer_safety.png" alt="Multi Layer Safety" loading="lazy"/><div class="caption">10. Multi-Layer Safety</div></div>
-      <div class="gallery-item" data-caption="11. Idea 4 — Weather Adaptive Control"><img src="images/idea4_weather_adaptive.png" alt="Weather Adaptive" loading="lazy"/><div class="caption">11. Weather Adaptive</div></div>
-      <div class="gallery-item" data-caption="12. Scenario KPI Radar — 7대 광역시 벤치마크"><img src="images/scenario_kpi_radar.png" alt="Scenario KPI Radar" loading="lazy"/><div class="caption">12. Scenario KPI Radar</div></div>
-      <div class="gallery-item" data-caption="13. Advisory Latency — 1초 이내 대응"><img src="images/advisory_latency.png" alt="Advisory Latency" loading="lazy"/><div class="caption">13. Advisory Latency</div></div>
-      <div class="gallery-item" data-caption="14. Throughput vs Drones — 스케일링 커브"><img src="images/throughput_vs_drones.png" alt="Throughput vs Drones" loading="lazy"/><div class="caption">14. Throughput vs Drones</div></div>
-      <div class="gallery-item" data-caption="15. Conflict Resolution Heatmap"><img src="images/conflict_resolution_heatmap.png" alt="Conflict Resolution Heatmap" loading="lazy"/><div class="caption">15. Conflict Resolution Heatmap</div></div>
+      <div class="gallery-item" data-caption="01. System Architecture — 4계층 구조"><img src="images/architecture_converted.png" alt="System Architecture" loading="lazy"/><div class="caption">01. System Architecture</div></div>
+      <div class="gallery-item" data-caption="02. Detection Pipeline — 탐지 → 식별 → 경고 → 퇴각"><img src="images/detection_pipeline_converted.png" alt="Detection Pipeline" loading="lazy"/><div class="caption">02. Detection Pipeline</div></div>
+      <div class="gallery-item" data-caption="03. Algorithm Flow — 충돌 회피 순서"><img src="images/algorithm_flow_converted.png" alt="Algorithm Flow" loading="lazy"/><div class="caption">03. Algorithm Flow</div></div>
+      <div class="gallery-item" data-caption="04. Flight Phase FSM — 비행 상태 전이"><img src="images/flight_phase_fsm_converted.png" alt="Flight Phase FSM" loading="lazy"/><div class="caption">04. Flight Phase FSM</div></div>
+      <div class="gallery-item" data-caption="05. Sensor Fusion — 카메라·LiDAR·RF 융합 (구상)"><img src="images/sensor_fusion_converted.png" alt="Sensor Fusion" loading="lazy"/><div class="caption">05. Sensor Fusion</div></div>
+      <div class="gallery-item" data-caption="06. 3D Simulator — 현재 브라우저 화면"><img src="images/auto/sim_swarm_3d.png" alt="3D Simulator" loading="lazy"/><div class="caption">06. 3D Simulator</div></div>
     </div>
   </div>
 </section>
@@ -785,10 +778,8 @@
   <div class="container">
     <div class="section-header">
       <span class="section-label">Resources</span>
-      <h2 data-i18n="ko">리소스 허브</h2>
-      <h2 data-i18n="en">Resource Hub</h2>
-      <p data-i18n="ko">프로젝트의 모든 페이지를 한곳에서 — 시뮬레이터, 문서, 보고서, 발표 자료</p>
-      <p data-i18n="en">Every project page in one place — simulators, docs, reports, and presentations.</p>
+      <h2 data-i18n="ko">바로 가기</h2>
+      <h2 data-i18n="en">Resources</h2>
     </div>
 
     <div class="resource-category">
@@ -801,102 +792,46 @@
           <p data-i18n="en">Change two start times and check both overlap and lateness.</p>
         </a>
         <a class="resource-card" href="simulator.html">
-          <div class="rc-icon">🚀</div>
-          <span class="rc-tag">LATEST</span>
-          <h4 data-i18n="ko">메인 3D 시뮬레이터</h4><h4 data-i18n="en">Main 3D Simulator</h4>
+          <div class="rc-icon" aria-hidden="true">🚀</div>
+          <h4 data-i18n="ko">3D 시뮬레이터</h4><h4 data-i18n="en">3D Simulator</h4>
           <p data-i18n="ko">모의 비행을 실행하고 경고 기록과 기체 상태를 나란히 확인하세요.</p>
           <p data-i18n="en">Run a scenario and compare event logs with individual aircraft states.</p>
         </a>
         <a class="resource-card" href="maritime_detection_simulator.html">
-          <div class="rc-icon">🚢</div>
-          <span class="rc-tag">NEW</span>
-          <h4 data-i18n="ko">해양 소형선 감지</h4><h4 data-i18n="en">Maritime Small-Vessel Detection</h4>
-          <p data-i18n="ko">대형 모선 레이더·AIS로 7~15m 소형선 탐지·식별. CPA/TCPA 경보, 5개 시나리오.</p>
-          <p data-i18n="en">Mother-ship radar + AIS detecting 7–15 m vessels. CPA/TCPA alerts, 5 scenarios.</p>
-        </a>
-        <a class="resource-card" href="offline_demo_backup.html">
-          <div class="rc-icon">📋</div>
-          <h4 data-i18n="ko">오프라인 데모 백업</h4><h4 data-i18n="en">Offline Demo Backup</h4>
-          <p data-i18n="ko">발표 라이브 시연 실패 시 사용하는 정적 백업 페이지.</p>
-          <p data-i18n="en">Static fallback page for live demo failure during presentations.</p>
+          <div class="rc-icon" aria-hidden="true">🚢</div>
+          <h4 data-i18n="ko">해양 소형선 탐지</h4><h4 data-i18n="en">Maritime Small-Vessel Detection</h4>
+          <p data-i18n="ko">큰 배의 레이더와 AIS로 7~15m 소형선을 찾고 접근 경보를 확인합니다. 시나리오 5개.</p>
+          <p data-i18n="en">Mother-ship radar and AIS detecting 7–15 m vessels, with closest-approach alerts and 5 scenarios.</p>
         </a>
       </div>
     </div>
 
     <div class="resource-category">
-      <h3 data-i18n="ko">문서</h3><h3 data-i18n="en">Documentation</h3>
+      <h3 data-i18n="ko">문서</h3><h3 data-i18n="en">Documentation (KO)</h3>
       <div class="resource-grid">
-        <a class="resource-card" href="guides/user-manual.html">
-          <div class="rc-icon">📖</div>
-          <h4 data-i18n="ko">사용자 매뉴얼</h4><h4 data-i18n="en">User Manual</h4>
-          <p data-i18n="ko">설치, CLI, 시나리오, GPU, Docker, REST API, FAQ.</p>
-          <p data-i18n="en">Installation, CLI, scenarios, GPU, Docker, REST API, FAQ.</p>
+        <a class="resource-card" target="_blank" rel="noopener" href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/user_manual.md">
+          <div class="rc-icon" aria-hidden="true">📖</div>
+          <h4 data-i18n="ko">사용 설명서</h4><h4 data-i18n="en">User Manual</h4>
+          <p data-i18n="ko">설치, 명령어, 시나리오, 대시보드, Docker, API.</p>
+          <p data-i18n="en">Installation, commands, scenarios, dashboard, Docker and API.</p>
         </a>
-        <a class="resource-card" href="guides/architecture.html">
-          <div class="rc-icon">🏗️</div>
-          <h4 data-i18n="ko">시스템 아키텍처</h4><h4 data-i18n="en">System Architecture</h4>
-          <p data-i18n="ko">4-Layer 아키텍처, 데이터 흐름, GPU 가속 모듈 설명.</p>
-          <p data-i18n="en">4-Layer architecture, data flow, GPU acceleration modules.</p>
+        <a class="resource-card" target="_blank" rel="noopener" href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/architecture.md">
+          <div class="rc-icon" aria-hidden="true">🏗️</div>
+          <h4 data-i18n="ko">시스템 구조</h4><h4 data-i18n="en">Architecture</h4>
+          <p data-i18n="ko">계층별 역할과 데이터 흐름, GPU 계산 범위.</p>
+          <p data-i18n="en">Layers, data flow and what runs on the GPU.</p>
         </a>
-        <a class="resource-card" href="guides/gpu-benchmark.html">
-          <div class="rc-icon">⚡</div>
-          <h4>GPU Benchmark</h4>
-          <p data-i18n="ko">RTX 5070 Ti — APF 엔진 CPU vs GPU 성능 비교 리포트.</p>
-          <p data-i18n="en">RTX 5070 Ti — APF engine CPU vs GPU performance comparison.</p>
+        <a class="resource-card" target="_blank" rel="noopener" href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/REPRODUCIBILITY.md">
+          <div class="rc-icon" aria-hidden="true">🔁</div>
+          <h4 data-i18n="ko">재현 방법</h4><h4 data-i18n="en">Reproducibility</h4>
+          <p data-i18n="ko">고정한 패키지와 시드로 벤치마크를 다시 실행합니다.</p>
+          <p data-i18n="en">Re-run the benchmark with pinned packages and seeds.</p>
         </a>
-        <a class="resource-card" href="patent/SDACS_System_Diagrams.html">
-          <div class="rc-icon">📐</div>
-          <h4 data-i18n="ko">특허 시스템 다이어그램</h4><h4 data-i18n="en">Patent System Diagrams</h4>
-          <p data-i18n="ko">Mermaid 기반 특허 도면 시각화 (10종).</p>
-          <p data-i18n="en">Mermaid-based patent figure visualizations (10 diagrams).</p>
-        </a>
-      </div>
-    </div>
-
-    <div class="resource-category">
-      <h3 data-i18n="ko">테스트 & 분석</h3><h3 data-i18n="en">Testing & Analysis</h3>
-      <div class="resource-grid">
-        <a class="resource-card" href="scenario_comparison.html">
-          <div class="rc-icon">📊</div>
-          <h4 data-i18n="ko">시나리오 비교 대시보드</h4><h4 data-i18n="en">Scenario Dashboard</h4>
-          <p data-i18n="ko">기존 시나리오의 경고와 충돌 기록을 비교합니다.</p>
-          <p data-i18n="en">Compare warnings and collision records from earlier scenarios.</p>
-        </a>
-        <a class="resource-card" href="test_report.html">
-          <div class="rc-icon">🧪</div>
-          <h4 data-i18n="ko">pytest 테스트 리포트</h4><h4 data-i18n="en">pytest Test Report</h4>
-          <p data-i18n="ko">이전 버전에서 저장한 자동 시험 결과입니다.</p>
-          <p data-i18n="en">Archived results from an earlier test run.</p>
-        </a>
-      </div>
-    </div>
-
-    <div class="resource-category">
-      <h3 data-i18n="ko">발표 자료</h3><h3 data-i18n="en">Presentations</h3>
-      <div class="resource-grid">
-        <a class="resource-card" href="guides/presentation-script.html">
-          <div class="rc-icon">🎤</div>
-          <h4 data-i18n="ko">최종 발표 스크립트</h4><h4 data-i18n="en">Final Presentation Script</h4>
-          <p data-i18n="ko">Capstone 최종 발표 진행 스크립트.</p>
-          <p data-i18n="en">Capstone final defense presentation script.</p>
-        </a>
-        <a class="resource-card" href="guides/midterm-presentation-script.html">
-          <div class="rc-icon">🎓</div>
-          <h4 data-i18n="ko">중간 발표 스크립트</h4><h4 data-i18n="en">Midterm Presentation Script</h4>
-          <p data-i18n="ko">Capstone 중간 발표 진행 스크립트.</p>
-          <p data-i18n="en">Capstone midterm presentation script.</p>
-        </a>
-        <a class="resource-card" href="handout.html">
-          <div class="rc-icon">📄</div>
-          <h4 data-i18n="ko">발표 핸드아웃 (A4)</h4><h4 data-i18n="en">Presentation Handout (A4)</h4>
-          <p data-i18n="ko">A4 1장 분량 인쇄용 요약 핸드아웃.</p>
-          <p data-i18n="en">One-page A4 printable summary handout.</p>
-        </a>
-        <a class="resource-card" href="go.html">
-          <div class="rc-icon">🔗</div>
-          <h4 data-i18n="ko">빠른 접속 허브 (QR)</h4><h4 data-i18n="en">Quick Access Hub (QR)</h4>
-          <p data-i18n="ko">QR 코드 하나로 시뮬레이터, 보고서, GitHub 모두 연결.</p>
-          <p data-i18n="en">One QR code links to simulator, reports, and GitHub.</p>
+        <a class="resource-card" target="_blank" rel="noopener" href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/SDACS_API.md">
+          <div class="rc-icon" aria-hidden="true">⌨️</div>
+          <h4 data-i18n="ko">브라우저 API</h4><h4 data-i18n="en">Browser API</h4>
+          <p data-i18n="ko">3D 시뮬레이터를 콘솔이나 스크립트로 조작하는 함수.</p>
+          <p data-i18n="en">Functions for driving the 3D simulator from a script.</p>
         </a>
       </div>
     </div>
@@ -914,14 +849,6 @@
       <a class="btn btn-primary" href="simulator.html">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
         <span data-i18n="ko">메인 3D 시뮬레이터</span><span data-i18n="en">Main 3D Simulator</span>
-      </a>
-      <a class="btn btn-secondary" href="scenario_comparison.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
-        <span data-i18n="ko">시나리오 비교</span><span data-i18n="en">Scenario Comparison</span>
-      </a>
-      <a class="btn btn-secondary" href="test_report.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <span data-i18n="ko">테스트 리포트</span><span data-i18n="en">Test Report</span>
       </a>
       <a class="btn btn-secondary" href="#resources">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
@@ -959,26 +886,19 @@
         <h4 data-i18n="ko">프로젝트</h4><h4 data-i18n="en">Project</h4>
         <ul>
           <li><a href="https://github.com/sun475300-sudo/swarm-drone-atc" target="_blank" rel="noopener">GitHub</a></li>
-          <li><a href="report/SDACS_Final_Report_v6.docx" download>Report v6</a></li>
-          <li><a href="report/SDACS_Final_Report_v7_Easy.docx" download>Report v7 (Easy)</a></li>
-          <li><a href="report/SDACS_Technical_Report_v3.docx" download>Technical Report v3</a></li>
-          <li><a href="simulator.html">Main 3D Simulator</a></li>
-          <li><a href="scenario_comparison.html" data-i18n="ko">시나리오 비교</a><a href="scenario_comparison.html" data-i18n="en">Scenarios</a></li>
-          <li><a href="test_report.html">Test Report</a></li>
-          <li><a href="handout.html" data-i18n="ko">핸드아웃</a><a href="handout.html" data-i18n="en">Handout</a></li>
-          <li><a href="go.html" data-i18n="ko">빠른 접속 허브</a><a href="go.html" data-i18n="en">Quick Hub</a></li>
+          <li><a data-signal href="sky-signal.html"><span data-i18n="ko">하늘의 신호등</span><span data-i18n="en">Traffic lights for drones</span></a></li>
+          <li><a href="simulator.html"><span data-i18n="ko">3D 시뮬레이터</span><span data-i18n="en">3D Simulator</span></a></li>
+          <li><a href="maritime_detection_simulator.html"><span data-i18n="ko">해양 소형선 탐지</span><span data-i18n="en">Maritime detection</span></a></li>
+          <li><a href="go.html"><span data-i18n="ko">빠른 접속 (QR)</span><span data-i18n="en">Quick access (QR)</span></a></li>
         </ul>
       </div>
       <div>
         <h4 data-i18n="ko">문서</h4><h4 data-i18n="en">Docs</h4>
         <ul>
-          <li><a href="guides/architecture.html">Architecture</a></li>
-          <li><a href="guides/user-manual.html" data-i18n="ko">사용자 매뉴얼</a><a href="guides/user-manual.html" data-i18n="en">User Manual</a></li>
-          <li><a href="guides/gpu-benchmark.html">GPU Benchmark</a></li>
-          <li><a href="guides/presentation-script.html" data-i18n="ko">최종 발표 스크립트</a><a href="guides/presentation-script.html" data-i18n="en">Final Script</a></li>
-          <li><a href="guides/midterm-presentation-script.html" data-i18n="ko">중간 발표 스크립트</a><a href="guides/midterm-presentation-script.html" data-i18n="en">Midterm Script</a></li>
-          <li><a href="offline_demo_backup.html" data-i18n="ko">오프라인 데모</a><a href="offline_demo_backup.html" data-i18n="en">Offline Demo</a></li>
-          <li><a href="patent/SDACS_System_Diagrams.html" data-i18n="ko">특허 다이어그램</a><a href="patent/SDACS_System_Diagrams.html" data-i18n="en">Patent Diagrams</a></li>
+          <li><a href="#reports"><span data-i18n="ko">보고서와 발표 자료</span><span data-i18n="en">Reports and slides</span></a></li>
+          <li><a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/user_manual.md" target="_blank" rel="noopener"><span data-i18n="ko">사용 설명서</span><span data-i18n="en">User Manual</span></a></li>
+          <li><a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/architecture.md" target="_blank" rel="noopener"><span data-i18n="ko">시스템 구조</span><span data-i18n="en">Architecture</span></a></li>
+          <li><a href="https://github.com/sun475300-sudo/swarm-drone-atc/blob/main/docs/validation/run-report.md" target="_blank" rel="noopener"><span data-i18n="ko">실행 점검 결과</span><span data-i18n="en">Test report</span></a></li>
         </ul>
       </div>
       <div>

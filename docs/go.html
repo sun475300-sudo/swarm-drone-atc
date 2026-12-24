@@ -19,7 +19,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
   <link rel="apple-touch-icon" sizes="180x180" href="favicon-180.png" />
-  <link rel="manifest" href="site.webmanifest" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#0055AA" />
 
   <style>
@@ -147,38 +147,48 @@
       <div class="pill-row">
         <span class="pill">Mokpo National University</span>
         <span class="pill">장선우</span>
-        <span class="pill">2026-04</span>
       </div>
     </header>
 
-    <a href="swarm_3d_simulator_v2.html" class="card" aria-label="3D 시뮬레이터 v2 열기">
+    <a href="sky-signal.html" class="card">
+      <div class="row">
+        <span class="icon" aria-hidden="true">🚦</span>
+        <div>
+          <div class="title">하늘의 신호등</div>
+          <div class="desc">두 팀의 비행 시간을 바꿔 구역 중복과 마감을 비교</div>
+        </div>
+        <span class="arrow" aria-hidden="true">→</span>
+      </div>
+    </a>
+
+    <a href="simulator.html" class="card">
       <div class="row">
         <span class="icon" aria-hidden="true">🚀</span>
         <div>
-          <div class="title">3D 시뮬레이터 v2 (신규)</div>
-          <div class="desc">Three.js r175 · PBR · 4 카메라 모드 · 8 시나리오 · 5 드론 종류</div>
+          <div class="title">3D 시뮬레이터</div>
+          <div class="desc">브라우저에서 바로 실행하는 군집드론 모의 관제</div>
         </div>
         <span class="arrow" aria-hidden="true">→</span>
       </div>
     </a>
 
-    <a href="swarm_3d_simulator.html" class="card" aria-label="3D 시뮬레이터 v1 열기">
+    <a href="maritime_detection_simulator.html" class="card">
       <div class="row">
-        <span class="icon" aria-hidden="true">🎮</span>
+        <span class="icon" aria-hidden="true">🚢</span>
         <div>
-          <div class="title">3D 시뮬레이터 v1</div>
-          <div class="desc">기존 안정판 — 원본 버전</div>
+          <div class="title">해양 소형선 탐지</div>
+          <div class="desc">레이더와 AIS로 7~15m 소형선을 찾는 모의실험</div>
         </div>
         <span class="arrow" aria-hidden="true">→</span>
       </div>
     </a>
 
-    <a href="./" class="card" aria-label="랜딩 페이지">
+    <a href="./" class="card">
       <div class="row">
         <span class="icon" aria-hidden="true">🏠</span>
         <div>
           <div class="title">프로젝트 홈</div>
-          <div class="desc">개요 · 아키텍처 · 결과 · 갤러리</div>
+          <div class="desc">개요 · 모의 비행 결과 · 검증 절차</div>
         </div>
         <span class="arrow" aria-hidden="true">→</span>
       </div>
@@ -189,42 +199,9 @@
         <span class="icon" aria-hidden="true">📄</span>
         <div>
           <div class="title">최종 보고서 (v6 / Word)</div>
-          <div class="desc">SDACS_Final_Report_v6.docx</div>
+          <div class="desc">2026년 4월 작성본</div>
         </div>
         <span class="arrow" aria-hidden="true">↓</span>
-      </div>
-    </a>
-
-    <a href="scenario_comparison.html" class="card">
-      <div class="row">
-        <span class="icon" aria-hidden="true">📊</span>
-        <div>
-          <div class="title">시나리오 비교 대시보드</div>
-          <div class="desc">38,400회 Monte Carlo 결과 — 알고리즘별 KPI</div>
-        </div>
-        <span class="arrow" aria-hidden="true">→</span>
-      </div>
-    </a>
-
-    <a href="test_report.html" class="card">
-      <div class="row">
-        <span class="icon" aria-hidden="true">✓</span>
-        <div>
-          <div class="title">테스트 리포트</div>
-          <div class="desc">pytest 커버리지 + junit 결과</div>
-        </div>
-        <span class="arrow" aria-hidden="true">→</span>
-      </div>
-    </a>
-
-    <a href="AUDIT_2026-04-20.md" class="card">
-      <div class="row">
-        <span class="icon" aria-hidden="true">📋</span>
-        <div>
-          <div class="title">개선 감사 리포트</div>
-          <div class="desc">리포 전체 개선 항목 58개 (P0–P3)</div>
-        </div>
-        <span class="arrow" aria-hidden="true">→</span>
       </div>
     </a>
 
@@ -233,7 +210,7 @@
         <span class="icon" aria-hidden="true">💻</span>
         <div>
           <div class="title">GitHub 저장소</div>
-          <div class="desc">sun475300-sudo/swarm-drone-atc — 전체 소스</div>
+          <div class="desc">전체 소스와 재현 방법</div>
         </div>
         <span class="arrow" aria-hidden="true">↗</span>
       </div>

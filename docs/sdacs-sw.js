@@ -1,16 +1,16 @@
 // SDACS static shell. Never serve dashboard/API responses from a simulation cache.
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'sdacs-static-' + SCOPE.pathname + '-';
-const CACHE = PREFIX + 'v3';
+const CACHE = PREFIX + 'v4';
 const PRECACHE = [
-  'swarm_3d_simulator.html',
+  'simulator.html',
   'manifest.webmanifest',
   'vendor/three/three.module.js',
   'vendor/three/addons/controls/OrbitControls.js',
 ];
-// The repository root, standalone build and Pages share this worker. Some assets
-// only exist in one of them, so missing optional files must not cancel installation.
-const OPTIONAL = ['index.html', 'simulator.html', 'sky-signal.html', 'maritime_detection_simulator.html'];
+// A copy of the simulator may be served without the site pages, so missing
+// optional files must not cancel installation.
+const OPTIONAL = ['index.html', 'sky-signal.html', 'maritime_detection_simulator.html', 'swarm_3d_simulator.html'];
 const ASSETS = new Set([...PRECACHE, ...OPTIONAL]);
 
 self.addEventListener('install', event => {

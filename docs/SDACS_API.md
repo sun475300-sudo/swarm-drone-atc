@@ -1,446 +1,215 @@
-# 📚 `window._sdacs` API — Phase 200 (Unity) 완료 시점
+# 브라우저 시뮬레이터 API (`window._sdacs`)
 
-*자동 생성: 2026-07-30 (`scripts/extract_sdacs_api.py` 라이브 실측 추출 · maturity 등급 포함)*
+[3D 시뮬레이터](simulator.html)를 연 뒤 브라우저 콘솔이나 자동화 스크립트에서 쓰는 함수와 값입니다.
+이 문서는 `scripts/extract_sdacs_api.py`가 실제 페이지를 읽어 만듭니다. 직접 고치지 마세요.
 
-**총 414 항목** (maturity 분류 대상 411 + 분류 헬퍼 3) — MEGA 10 + HYPER 40 + STELLAR 50 + ULTIMATE 50 + POST-UNIVERSE 50 = **200 Phase**
+```js
+_sdacs.startSim();                                     // 시작
+const id = _sdacs.selectDrone(0);                      // 첫 기체 선택
+_sdacs.atcCommand(id, 'HOLD');                         // 정지 명령
+_sdacs.injectDynamicNFZ(0, 0, 200, 30);                // 반경 200m 비행금지구역을 30초 동안 추가
+_sdacs.stats;                                          // 충돌·근접·충돌위험 기록 수
+```
 
-## 🎯 성숙도 분포 (Phase 201-207 정직성 공시)
+| 단계 | 개수 | 뜻 |
+|---|---:|---|
+| production | 112 | 실제 계산을 하고 회귀 테스트로 확인하는 항목 |
+| beta | 83 | 동작하지만 단순화된 모델이거나 외부 연동 검증이 남은 항목 |
 
-| 등급 | 개수 | 의미 |
-|---|:-:|---|
-| 🟢 production | 112 | 실측 검증 + 회귀 + 실 알고리즘 |
-| 🔵 beta | 86 | 기능 동작 + E2E 검증, 일부 외부 의존 |
-| 🟡 mock | 110 | 결정적 mock, 인터페이스만 안정 |
-| ⚪ speculative | 103 | 미래 비전 스텁, 호출 안전성만 보장 |
-| 🛠 helper | 3 | `apiMaturity` · `maturityReport` 분류기 자체 |
-
-실시간 조회: `window._sdacs.apiMaturity(name)` · `window._sdacs.maturityReport()`
-
-## 📑 전체 API (알파벳순)
-
-| Kind | Name | Maturity |
+| 종류 | 이름 | 단계 |
 |---|---|---|
-| `method` | **`acousticAddObserver`** | 🔵 beta |
-| `get` | **`acousticEnabled`** | 🔵 beta |
-| `get` | **`acousticObservers`** | 🔵 beta |
-| `get` | **`acousticStats`** | 🔵 beta |
-| `method` | **`adversarialCheck`** | 🔵 beta |
-| `get` | **`adversarialDetected`** | 🔵 beta |
-| `get` | **`adversarialDrones`** | 🔵 beta |
-| `get` | **`adversarialPolicies`** | 🔵 beta |
-| `get` | **`adversarialPolicy`** | 🔵 beta |
-| `get` | **`adversarialSafetyResponse`** | 🔵 beta |
-| `get` | **`airborne`** | 🟢 production |
-| `method` | **`algae124Power`** | ⚪ speculative |
-| `get` | **`ambientAudio`** | 🟢 production |
-| `get` | **`anaHeatmap`** | 🟢 production |
-| `get` | **`anaKpiWindow`** | 🟢 production |
-| `get` | **`analysisMode`** | 🟢 production |
-| `method` | **`annealingSolve`** | 🟡 mock |
-| `method` | **`apiMaturity`** | 🛠 (helper) |
-| `method` | **`applyMobileLOD`** | 🟢 production |
-| `method` | **`arAddPin`** | 🔵 beta |
-| `method` | **`arClearPins`** | 🔵 beta |
-| `get` | **`arEnabled`** | 🔵 beta |
-| `method` | **`arEnter`** | 🔵 beta |
-| `method` | **`arExit`** | 🔵 beta |
-| `get` | **`arPins`** | 🔵 beta |
-| `get` | **`atcAudio`** | 🟢 production |
-| `method` | **`atcCommand`** | 🟢 production |
-| `get` | **`atcControlled`** | 🟢 production |
-| `get` | **`atcLog`** | 🟢 production |
-| `method` | **`atmo116Harvest`** | ⚪ speculative |
-| `method` | **`audioDopplerShift`** | 🟡 mock |
-| `get` | **`audioEngineState`** | 🟡 mock |
-| `method` | **`audioSetListener`** | 🟡 mock |
-| `get` | **`availableLangs`** | 🟢 production |
-| `method` | **`bacteria123Spawn`** | ⚪ speculative |
-| `get` | **`batteryAgeStats`** | 🔵 beta |
-| `method` | **`bciActivate`** | 🟡 mock |
-| `method` | **`beyondEarthAddDebris`** | 🟡 mock |
-| `method` | **`beyondEarthSetMode`** | 🟡 mock |
-| `get` | **`beyondEarthState`** | 🟡 mock |
-| `method` | **`bioDeg115SetLife`** | ⚪ speculative |
-| `method` | **`biofluor129Emit`** | ⚪ speculative |
-| `method` | **`bird126Partner`** | ⚪ speculative |
-| `method` | **`caac139Compat`** | ⚪ speculative |
-| `value` | **`camera`** | 🔵 beta |
-| `get` | **`camMode`** | 🟢 production |
-| `method` | **`captureScreenshot`** | 🔵 beta |
-| `method` | **`causalAddEdge`** | 🟡 mock |
-| `get` | **`causalDag`** | 🟡 mock |
-| `method` | **`causalDoQuery`** | 🟡 mock |
-| `method` | **`cesiumGlobalInit`** | 🟡 mock |
-| `get` | **`cesiumGlobalState`** | 🟡 mock |
-| `get` | **`choreoPattern`** | 🟢 production |
-| `get` | **`choreoPatterns`** | 🟢 production |
-| `method` | **`clearAdversarial`** | 🔵 beta |
-| `method` | **`clearAllAtc`** | 🟢 production |
-| `method` | **`clearChoreography`** | 🟢 production |
-| `method` | **`clearHover`** | 🟢 production |
-| `method` | **`clearMulti`** | 🟢 production |
-| `get` | **`climateScore`** | 🟡 mock |
-| `method` | **`closeGallery`** | 🟢 production |
-| `method` | **`cloudBurstScale`** | 🟡 mock |
-| `get` | **`cloudBurstState`** | 🟡 mock |
-| `get` | **`conflictPairs`** | 🔵 beta |
-| `method` | **`connectFederationPeer`** | 🔵 beta |
-| `method` | **`consciousness143Experiment`** | ⚪ speculative |
-| `value` | **`controls`** | 🔵 beta |
-| `method` | **`copilotExecute`** | 🔵 beta |
-| `get` | **`copilotHistory`** | 🔵 beta |
-| `method` | **`copilotPlan`** | 🔵 beta |
-| `get` | **`cpaMarker`** | 🟢 production |
-| `get` | **`cpaPairsCount`** | 🟢 production |
-| `method` | **`crdtAddOp`** | 🔵 beta |
-| `get` | **`crdtEnabled`** | 🔵 beta |
-| `method` | **`crdtMerge`** | 🔵 beta |
-| `get` | **`crdtSiteId`** | 🔵 beta |
-| `method` | **`crdtSnapshot`** | 🔵 beta |
-| `method` | **`crossBorderTransit`** | 🟡 mock |
-| `get` | **`crossBorderTransitsLog`** | 🟡 mock |
-| `method` | **`cuasDetect`** | 🔵 beta |
-| `get` | **`cuasEnabled`** | 🔵 beta |
-| `method` | **`cuasEngage`** | 🔵 beta |
-| `get` | **`cuasEngagements`** | 🔵 beta |
-| `get` | **`cuasLog`** | 🔵 beta |
-| `get` | **`cuasMode`** | 🔵 beta |
-| `get` | **`cuasModes`** | 🔵 beta |
-| `method` | **`daoCreateProposal`** | 🟡 mock |
-| `method` | **`deselectDrone`** | 🟢 production |
-| `get` | **`distributedShards`** | 🔵 beta |
-| `method` | **`distributedSimAddShard`** | 🟡 mock |
-| `method` | **`distributedSimRebalance`** | 🟡 mock |
-| `method` | **`dna122Store`** | ⚪ speculative |
-| `get` | **`dni`** | 🔵 beta |
-| `method` | **`dpu109Offload`** | ⚪ speculative |
-| `get` | **`droneCount`** | 🟢 production |
-| `method` | **`dtwinApplyGPI`** | 🔵 beta |
-| `method` | **`dtwinDecodeGPI`** | 🔵 beta |
-| `get` | **`dtwinEnabled`** | 🔵 beta |
-| `method` | **`dtwinSetOrigin`** | 🔵 beta |
-| `get` | **`dtwinStats`** | 🔵 beta |
-| `get` | **`dynamicNfzList`** | 🟢 production |
-| `method` | **`easa137Integrate`** | ⚪ speculative |
-| `get` | **`economyState`** | 🟡 mock |
-| `method` | **`enableAcoustic`** | 🔵 beta |
-| `method` | **`enableClimate`** | 🔵 beta |
-| `method` | **`enableCrdt`** | 🔵 beta |
-| `method` | **`enableCuas`** | 🔵 beta |
-| `method` | **`enableDtwin`** | 🔵 beta |
-| `method` | **`enableGpu50k`** | 🔵 beta |
-| `method` | **`enablePqc`** | 🔵 beta |
-| `method` | **`enableWindField`** | 🟢 production |
-| `method` | **`esportsAddPlayer`** | 🟡 mock |
-| `get` | **`esportsPlayers`** | 🟡 mock |
-| `method` | **`esportsScore`** | 🟡 mock |
-| `method` | **`eternalMission146Start`** | ⚪ speculative |
-| `value` | **`experimental`** | 🛠 (helper) |
-| `method` | **`explainDecision`** | 🟡 mock |
-| `get` | **`explainLastMethod`** | 🟡 mock |
-| `method` | **`exportCSV`** | 🔵 beta |
-| `method` | **`exportHTML`** | 🔵 beta |
-| `method` | **`exportLatexKpi`** | 🟢 production |
-| `method` | **`exportMD`** | 🔵 beta |
-| `method` | **`exportMission`** | 🟢 production |
-| `method` | **`exportPNG`** | 🔵 beta |
-| `method` | **`eyeTrackAdd`** | 🟡 mock |
-| `method` | **`eyeTrackBuildHeatmap`** | 🟡 mock |
-| `get` | **`eyeTrackPointCount`** | 🟡 mock |
-| `method` | **`faa138Part108`** | ⚪ speculative |
-| `get` | **`failed`** | 🟢 production |
-| `get` | **`federationGhostCount`** | 🔵 beta |
-| `get` | **`federationGhosts`** | 🔵 beta |
-| `get` | **`federationInfo`** | 🔵 beta |
-| `get` | **`federationPeerConnected`** | 🔵 beta |
-| `get` | **`federationPeerFrames`** | 🔵 beta |
-| `get` | **`fedLearnHistory`** | 🟡 mock |
-| `method` | **`fedLearnRound`** | 🟡 mock |
-| `get` | **`fedLearnState`** | 🟡 mock |
-| `method` | **`focusDrone`** | 🟢 production |
-| `get` | **`forecastData`** | 🟢 production |
-| `method` | **`forecastFlyableHours`** | 🟢 production |
-| `method` | **`forecastQueryHour`** | 🟢 production |
-| `method` | **`fpga106AddInstance`** | ⚪ speculative |
-| `get` | **`galleryOpen`** | 🟢 production |
-| `method` | **`generateForecast`** | 🟢 production |
-| `method` | **`getSelected`** | 🟢 production |
-| `method` | **`global140Adopt`** | ⚪ speculative |
-| `method` | **`goLive`** | 🔵 beta |
-| `method` | **`gpu100kInit`** | 🟡 mock |
-| `get` | **`gpu100kStats`** | 🟡 mock |
-| `method` | **`gpu50kBuild`** | 🔵 beta |
-| `get` | **`gpu50kEnabled`** | 🔵 beta |
-| `method` | **`gpu50kQuery`** | 🔵 beta |
-| `get` | **`gpu50kStats`** | 🔵 beta |
-| `method` | **`graphene113Boost`** | ⚪ speculative |
-| `method` | **`hitlAdd`** | 🟡 mock |
-| `method` | **`hitlConnect`** | 🟡 mock |
-| `get` | **`hitlNodes`** | 🟡 mock |
-| `method` | **`hoverDrone`** | 🟢 production |
-| `method` | **`icao132Adopt`** | ⚪ speculative |
-| `method` | **`ieee134Standard`** | ⚪ speculative |
-| `method` | **`importMission`** | 🟢 production |
-| `method` | **`injClearAll`** | 🟢 production |
-| `method` | **`injectDynamicNFZ`** | 🟢 production |
-| `method` | **`injectFault`** | 🟢 production |
-| `method` | **`injectRogue`** | 🟢 production |
-| `method` | **`injectScenario`** | 🟢 production |
-| `get` | **`injStats`** | 🟢 production |
-| `method` | **`insect127Join`** | ⚪ speculative |
-| `get` | **`instanceCount`** | 🟢 production |
-| `method` | **`isaacSimLoadUSD`** | 🟡 mock |
-| `get` | **`isaacSimState`** | 🟡 mock |
-| `get` | **`isMobile`** | 🟢 production |
-| `method` | **`iso133Cert`** | ⚪ speculative |
-| `method` | **`itu135AllocateFreq`** | ⚪ speculative |
-| `get` | **`landed`** | 🟢 production |
-| `get` | **`lang`** | 🟢 production |
-| `get` | **`layers`** | 🟢 production |
-| `get` | **`liveMode`** | 🔵 beta |
-| `method` | **`living130Spawn`** | ⚪ speculative |
-| `method` | **`maturityReport`** | 🛠 (helper) |
-| `method` | **`mecAdd`** | 🟡 mock |
-| `method` | **`mecAssign`** | 🟡 mock |
-| `get` | **`mecNodes`** | 🟡 mock |
-| `get` | **`mecWorkloads`** | 🟡 mock |
-| `accessor` | **`megaCull`** | 🟢 production |
-| `get` | **`megaMode`** | 🟢 production |
-| `method` | **`megaScale110SetCurrent`** | ⚪ speculative |
-| `method` | **`meta119Activate`** | ⚪ speculative |
-| `method` | **`missionAdd`** | 🟢 production |
-| `method` | **`missionAssignTemplate`** | 🟢 production |
-| `method` | **`missionClearAll`** | 🟢 production |
-| `get` | **`missions`** | 🟢 production |
-| `method` | **`missionTemplate`** | 🟢 production |
-| `get` | **`mobileLOD`** | 🟢 production |
-| `method` | **`multiDomainHandoff`** | 🟡 mock |
-| `get` | **`multiDomainHandoffLog`** | 🟡 mock |
-| `method` | **`multiSelect`** | 🟢 production |
-| `get` | **`multiSelection`** | 🟢 production |
-| `method` | **`mycelium125Repair`** | ⚪ speculative |
-| `method` | **`nano111Spawn`** | ⚪ speculative |
-| `method` | **`nationalASAddAirport`** | 🟡 mock |
-| `get` | **`nationalASAirports`** | 🟡 mock |
-| `method` | **`nationalASInitKorea`** | 🟡 mock |
-| `method` | **`neuromorphic108Spike`** | ⚪ speculative |
-| `method` | **`neuron121Connect`** | ⚪ speculative |
-| `method` | **`notamAdd`** | 🟢 production |
-| `get` | **`notamCount`** | 🟢 production |
-| `method` | **`notamImportJson`** | 🟢 production |
-| `get` | **`notams`** | 🟢 production |
-| `method` | **`olfactorySpray`** | 🟡 mock |
-| `method` | **`openGallery`** | 🟢 production |
-| `method` | **`optane104Snapshot`** | ⚪ speculative |
-| `method` | **`p151Galactic`** | ⚪ speculative |
-| `method` | **`p152DarkMatter`** | ⚪ speculative |
-| `method` | **`p153Pulsar`** | ⚪ speculative |
-| `method` | **`p154Wormhole`** | ⚪ speculative |
-| `method` | **`p155GravWave`** | ⚪ speculative |
-| `method` | **`p156Antimatter`** | ⚪ speculative |
-| `method` | **`p157BlackHole`** | ⚪ speculative |
-| `method` | **`p158CosmicRayShield`** | ⚪ speculative |
-| `method` | **`p159Interstellar`** | ⚪ speculative |
-| `method` | **`p160GalacticCoverage`** | ⚪ speculative |
-| `method` | **`p161Retrocausal`** | ⚪ speculative |
-| `method` | **`p162CausalityLoop`** | ⚪ speculative |
-| `method` | **`p163Tachyon`** | ⚪ speculative |
-| `method` | **`p164BlockUniverse`** | ⚪ speculative |
-| `method` | **`p165SpacetimeEdit`** | ⚪ speculative |
-| `method` | **`p166CollapseCtrl`** | ⚪ speculative |
-| `method` | **`p167QuantumEraser`** | ⚪ speculative |
-| `method` | **`p168Decoherence`** | ⚪ speculative |
-| `method` | **`p169TimelineBranch`** | ⚪ speculative |
-| `method` | **`p170RealityEdit`** | ⚪ speculative |
-| `method` | **`p171DigitalHuman`** | ⚪ speculative |
-| `method` | **`p172MindUpload`** | ⚪ speculative |
-| `method` | **`p173MemoryEncode`** | ⚪ speculative |
-| `method` | **`p174DreamShare`** | ⚪ speculative |
-| `method` | **`p175Telepathy`** | ⚪ speculative |
-| `method` | **`p176Empathy`** | ⚪ speculative |
-| `method` | **`p177FreeWillSample`** | ⚪ speculative |
-| `method` | **`p178PersonalityTransfer`** | ⚪ speculative |
-| `method` | **`p179SoulContinuity`** | ⚪ speculative |
-| `method` | **`p180ConsciousDrone`** | ⚪ speculative |
-| `method` | **`p181HeatDeath`** | ⚪ speculative |
-| `method` | **`p182EntropyReverse`** | ⚪ speculative |
-| `method` | **`p183InfoPreserve`** | ⚪ speculative |
-| `method` | **`p184BoltzmannPrevent`** | ⚪ speculative |
-| `method` | **`p185SimHypothesis`** | ⚪ speculative |
-| `method` | **`p186VacuumShield`** | ⚪ speculative |
-| `method` | **`p187StrangeletContain`** | ⚪ speculative |
-| `method` | **`p188GreyGooMitigate`** | ⚪ speculative |
-| `method` | **`p189PaperclipPrevent`** | ⚪ speculative |
-| `method` | **`p190ExistRisk`** | ⚪ speculative |
-| `method` | **`p191BeyondMath`** | ⚪ speculative |
-| `method` | **`p192BeyondLogic`** | ⚪ speculative |
-| `method` | **`p193BeyondPhysics`** | ⚪ speculative |
-| `method` | **`p194BeyondComputation`** | ⚪ speculative |
-| `method` | **`p195BeyondTime`** | ⚪ speculative |
-| `method` | **`p196BeyondSpace`** | ⚪ speculative |
-| `method` | **`p197BeyondExistence`** | ⚪ speculative |
-| `method` | **`p198PureInformation`** | ⚪ speculative |
-| `method` | **`p199UniversalIdentity`** | ⚪ speculative |
-| `method` | **`p200UnityAchieved`** | ⚪ speculative |
-| `method` | **`parallel148Universe`** | ⚪ speculative |
-| `get` | **`perf`** | 🟢 production |
-| `method` | **`petaflop101Activate`** | ⚪ speculative |
-| `method` | **`photogrammetryImport`** | 🟡 mock |
-| `get` | **`photogrammetryScenes`** | 🟡 mock |
-| `method` | **`photonic103Init`** | ⚪ speculative |
-| `method` | **`piezo117Generate`** | ⚪ speculative |
-| `method` | **`planetarySetBody`** | 🟡 mock |
-| `get` | **`planetaryState`** | 🟡 mock |
-| `get` | **`postUniverseStats`** | ⚪ speculative |
-| `get` | **`pqcEnabled`** | 🔵 beta |
-| `get` | **`pqcStats`** | 🔵 beta |
-| `get` | **`predHorizon`** | 🟢 production |
-| `get` | **`predTrail`** | 🟢 production |
-| `get` | **`procCityBuildingCount`** | 🟡 mock |
-| `method` | **`procCityGenerate`** | 🟡 mock |
-| `method` | **`progMatter120Reshape`** | ⚪ speculative |
-| `method` | **`publicDemoDailyChallenge`** | 🟡 mock |
-| `get` | **`publicDemoLeaderboard`** | 🟡 mock |
-| `method` | **`publicDemoLeaderboardAdd`** | 🟡 mock |
-| `method` | **`qkdExchangeKey`** | 🟡 mock |
-| `method` | **`quantum102Hash`** | ⚪ speculative |
-| `get` | **`quantumState`** | 🟡 mock |
-| `method` | **`rdma105AddHost`** | ⚪ speculative |
-| `method` | **`realityBlur144Set`** | ⚪ speculative |
-| `get` | **`recording`** | 🟢 production |
-| `method` | **`recursion142Sim`** | ⚪ speculative |
-| `value` | **`renderer`** | 🔵 beta |
-| `get` | **`replay`** | 🔵 beta |
-| `get` | **`replayFrames`** | 🟢 production |
-| `method` | **`replaySeek`** | 🔵 beta |
-| `get` | **`replayState`** | 🟢 production |
-| `method` | **`replayStep`** | 🔵 beta |
-| `method` | **`reportDataURL`** | 🟢 production |
-| `method` | **`rfc131Submit`** | ⚪ speculative |
-| `method` | **`rlhfFeedback`** | 🟡 mock |
-| `get` | **`rlhfState`** | 🟡 mock |
-| `method` | **`ros2SubscribeTopic`** | 🟡 mock |
-| `get` | **`ros2Topics`** | 🟡 mock |
-| `method` | **`sampleWindAt`** | 🟢 production |
-| `get` | **`satelliteConstellation`** | 🟡 mock |
-| `get` | **`satelliteCount`** | 🟡 mock |
-| `method` | **`satelliteHandoff`** | 🟡 mock |
-| `method` | **`satelliteInit`** | 🟡 mock |
-| `method` | **`satelliteVisibleAt`** | 🟡 mock |
-| `get` | **`scenarioCategories`** | 🟢 production |
-| `value` | **`scene`** | 🔵 beta |
-| `method` | **`selectDrone`** | 🟢 production |
-| `method` | **`selectScenario`** | 🟢 production |
-| `method` | **`selfAware141Activate`** | ⚪ speculative |
-| `method` | **`selfHeal114Cycle`** | ⚪ speculative |
-| `method` | **`sensorFusionEffectiveNoise`** | 🟡 mock |
-| `method` | **`sensorFusionSetFilter`** | 🟡 mock |
-| `get` | **`sensorFusionState`** | 🟡 mock |
-| `method` | **`sensorFusionToggle`** | 🟡 mock |
-| `method` | **`setAmbientAudio`** | 🟢 production |
-| `method` | **`setAnaHeatmap`** | 🟢 production |
-| `method` | **`setAnalysisView`** | 🟢 production |
-| `method` | **`setAtcAudio`** | 🟢 production |
-| `method` | **`setCamMode`** | 🟢 production |
-| `method` | **`setCpaMarker`** | 🟢 production |
-| `method` | **`setCuasMode`** | 🔵 beta |
-| `method` | **`setLang`** | 🟢 production |
-| `method` | **`setLayer`** | 🟢 production |
-| `method` | **`setPredHorizon`** | 🟢 production |
-| `method` | **`setPredTrail`** | 🟢 production |
-| `method` | **`setRain`** | 🟢 production |
-| `method` | **`setSnow`** | 🟢 production |
-| `method` | **`setSunAuto`** | 🟢 production |
-| `method` | **`setSunCycle`** | 🟢 production |
-| `method` | **`setSunHour`** | 🟢 production |
-| `method` | **`setVelArrow`** | 🟢 production |
-| `method` | **`setWindRegime`** | 🟢 production |
-| `get` | **`simRunning`** | 🟢 production |
-| `get` | **`simTime`** | 🟢 production |
-| `method` | **`singularityMetaverseConnect`** | 🟡 mock |
-| `method` | **`singularitySelfImprove`** | 🟡 mock |
-| `get` | **`singularityState`** | 🟡 mock |
-| `method` | **`singularityStdProposal`** | 🟡 mock |
-| `method` | **`skybrushConnect`** | 🟡 mock |
-| `get` | **`skybrushConnected`** | 🟡 mock |
-| `method` | **`smartDust112Deploy`** | ⚪ speculative |
-| `method` | **`societyAddReport`** | 🟡 mock |
-| `get` | **`societyInsurancePrices`** | 🟡 mock |
-| `method` | **`societyInsuranceQuote`** | 🟡 mock |
-| `get` | **`societyReports`** | 🟡 mock |
-| `method` | **`solar118SetEff`** | ⚪ speculative |
-| `method` | **`soraAssess`** | 🟢 production |
-| `method` | **`spawnAdversarial`** | 🔵 beta |
-| `method` | **`startChoreography`** | 🟢 production |
-| `method` | **`startRecording`** | 🟢 production |
-| `method` | **`startSim`** | 🟢 production |
-| `get` | **`stats`** | 🟢 production |
-| `value` | **`stellar51DelegatedGroups`** | 🟡 mock |
-| `method` | **`stellar51DelegateGroup`** | 🟡 mock |
-| `get` | **`stellar51Groups`** | 🟡 mock |
-| `method` | **`stellar51Recommend`** | 🟡 mock |
-| `method` | **`stellar51Revoke`** | 🟡 mock |
-| `method` | **`stellar51Tick`** | 🟡 mock |
-| `method` | **`stopRecording`** | 🟢 production |
-| `method` | **`stopSim`** | 🟢 production |
-| `method` | **`streamingReplayPush`** | 🟡 mock |
-| `get` | **`streamingStats`** | 🔵 beta |
-| `get` | **`sunEnabled`** | 🟢 production |
-| `get` | **`sunHour`** | 🟢 production |
-| `method` | **`symbiotic128Bond`** | ⚪ speculative |
-| `method` | **`timeCompressReset`** | 🟡 mock |
-| `method` | **`timeCompressSet`** | 🟡 mock |
-| `method` | **`timeLoop147Iterate`** | ⚪ speculative |
-| `method` | **`toe149Unify`** | ⚪ speculative |
-| `method` | **`tpu107Inference`** | ⚪ speculative |
-| `method` | **`translator145Add`** | ⚪ speculative |
-| `method` | **`triggerMissionImport`** | 🟢 production |
-| `method` | **`tutorialNext`** | 🟢 production |
-| `method` | **`tutorialStart`** | 🟢 production |
-| `method` | **`tutorialStatus`** | 🟢 production |
-| `method` | **`uamPriceQuote`** | 🟡 mock |
-| `method` | **`ue5ExportScene`** | 🟡 mock |
-| `get` | **`ue5SceneCount`** | 🟡 mock |
-| `method` | **`ugvAdd`** | 🟡 mock |
-| `get` | **`ugvs`** | 🟡 mock |
-| `get` | **`ultimate101_110Stats`** | ⚪ speculative |
-| `get` | **`ultimate111_150Stats`** | ⚪ speculative |
-| `method` | **`ultimateExpandCoverage`** | 🟡 mock |
-| `get` | **`ultimateState`** | 🟡 mock |
-| `method` | **`ultimateUnProposal`** | 🟡 mock |
-| `method` | **`un136Resolution`** | ⚪ speculative |
-| `method` | **`universeOS150Deploy`** | ⚪ speculative |
-| `method` | **`utmFederationAdd`** | 🔵 beta |
-| `method` | **`utmFederationHandoff`** | 🔵 beta |
-| `get` | **`utmFederationHandoffLog`** | 🔵 beta |
-| `get` | **`utmFederationInstances`** | 🔵 beta |
-| `method` | **`utmFederationSync`** | 🔵 beta |
-| `method` | **`uuvAcousticBudget`** | 🟡 mock |
-| `method` | **`uuvAdd`** | 🟡 mock |
-| `get` | **`uuvVehicles`** | 🟡 mock |
-| `get` | **`velArrow`** | 🟢 production |
-| `method` | **`videoProcEncode`** | 🟡 mock |
-| `get` | **`videoProcStats`** | 🟡 mock |
-| `get` | **`visibleInstances`** | 🟢 production |
-| `method` | **`voiceMacroDefine`** | 🟡 mock |
-| `method` | **`voiceMacroExecute`** | 🟡 mock |
-| `get` | **`voiceMacros`** | 🟡 mock |
-| `get` | **`weather`** | 🟢 production |
-| `get` | **`windFieldEnabled`** | 🟢 production |
-| `get` | **`windFieldStats`** | 🟢 production |
-| `get` | **`windRegime`** | 🟢 production |
-| `get` | **`wsConnected`** | 🔵 beta |
-| `get` | **`wsFrames`** | 🔵 beta |
-| `get` | **`xrFrontierState`** | 🟡 mock |
-| `get` | **`xrPresenting`** | 🔵 beta |
-| `get` | **`xrSupported`** | 🔵 beta |
-
-## 🔗 참고
-
-- [`SIMULATOR_MEGA_PLAN.md`](SIMULATOR_MEGA_PLAN.md) — Phase 1-9
-- [`SIMULATOR_HYPER_PLAN.md`](SIMULATOR_HYPER_PLAN.md) — Phase 11-50
-- [`SIMULATOR_STELLAR_PLAN.md`](SIMULATOR_STELLAR_PLAN.md) — Phase 51-100
-- [`SIMULATOR_ULTIMATE_PLAN.md`](SIMULATOR_ULTIMATE_PLAN.md) — Phase 101-150
-- [`SIMULATOR_POST_UNIVERSE_PLAN.md`](SIMULATOR_POST_UNIVERSE_PLAN.md) — Phase 151-200
-- [`RELEASE_GUIDE.md`](RELEASE_GUIDE.md)
-- [`CHANGELOG.md`](../CHANGELOG.md)
+| 함수 | `acousticAddObserver` | beta |
+| 값 | `acousticEnabled` | beta |
+| 값 | `acousticObservers` | beta |
+| 값 | `acousticStats` | beta |
+| 값 | `adversarialDrones` | beta |
+| 값 | `adversarialPolicies` | beta |
+| 값 | `adversarialPolicy` | beta |
+| 값 | `adversarialSafetyResponse` | beta |
+| 값 | `airborne` | production |
+| 값 | `ambientAudio` | production |
+| 값 | `anaHeatmap` | production |
+| 값 | `anaKpiWindow` | production |
+| 값 | `analysisMode` | production |
+| 함수 | `apiMaturity` | beta |
+| 함수 | `applyMobileLOD` | production |
+| 함수 | `arAddPin` | beta |
+| 함수 | `arClearPins` | beta |
+| 값 | `arEnabled` | beta |
+| 함수 | `arEnter` | beta |
+| 함수 | `arExit` | beta |
+| 값 | `arPins` | beta |
+| 값 | `atcAudio` | production |
+| 함수 | `atcCommand` | production |
+| 값 | `atcControlled` | production |
+| 값 | `atcLog` | production |
+| 값 | `availableLangs` | production |
+| 값 | `batteryAgeStats` | beta |
+| 값 | `camera` | beta |
+| 값 | `camMode` | production |
+| 함수 | `captureScreenshot` | beta |
+| 값 | `choreoPattern` | production |
+| 값 | `choreoPatterns` | production |
+| 함수 | `clearAdversarial` | beta |
+| 함수 | `clearAllAtc` | production |
+| 함수 | `clearChoreography` | production |
+| 함수 | `clearHover` | production |
+| 함수 | `clearMulti` | production |
+| 함수 | `closeGallery` | production |
+| 값 | `conflictPairs` | beta |
+| 함수 | `connectFederationPeer` | beta |
+| 값 | `controls` | beta |
+| 함수 | `copilotExecute` | beta |
+| 값 | `copilotHistory` | beta |
+| 함수 | `copilotPlan` | beta |
+| 값 | `cpaMarker` | production |
+| 값 | `cpaPairsCount` | production |
+| 함수 | `crdtAddOp` | beta |
+| 값 | `crdtEnabled` | beta |
+| 함수 | `crdtMerge` | beta |
+| 값 | `crdtSiteId` | beta |
+| 함수 | `crdtSnapshot` | beta |
+| 함수 | `cuasDetect` | beta |
+| 값 | `cuasEnabled` | beta |
+| 함수 | `cuasEngage` | beta |
+| 값 | `cuasEngagements` | beta |
+| 값 | `cuasLog` | beta |
+| 값 | `cuasMode` | beta |
+| 값 | `cuasModes` | beta |
+| 함수 | `deselectDrone` | production |
+| 값 | `dni` | beta |
+| 값 | `droneCount` | production |
+| 함수 | `dtwinApplyGPI` | beta |
+| 함수 | `dtwinDecodeGPI` | beta |
+| 값 | `dtwinEnabled` | beta |
+| 함수 | `dtwinSetOrigin` | beta |
+| 값 | `dtwinStats` | beta |
+| 값 | `dynamicNfzList` | production |
+| 함수 | `enableAcoustic` | beta |
+| 함수 | `enableCrdt` | beta |
+| 함수 | `enableCuas` | beta |
+| 함수 | `enableDtwin` | beta |
+| 함수 | `enableGpu50k` | beta |
+| 함수 | `enablePqc` | beta |
+| 함수 | `enableWindField` | production |
+| 함수 | `exportCSV` | beta |
+| 함수 | `exportHTML` | beta |
+| 함수 | `exportLatexKpi` | production |
+| 함수 | `exportMD` | beta |
+| 함수 | `exportMission` | production |
+| 함수 | `exportPNG` | beta |
+| 값 | `failed` | production |
+| 값 | `federationGhostCount` | beta |
+| 값 | `federationGhosts` | beta |
+| 값 | `federationInfo` | beta |
+| 값 | `federationPeerConnected` | beta |
+| 값 | `federationPeerFrames` | beta |
+| 함수 | `focusDrone` | production |
+| 값 | `forecastData` | production |
+| 함수 | `forecastFlyableHours` | production |
+| 함수 | `forecastQueryHour` | production |
+| 값 | `galleryOpen` | production |
+| 함수 | `generateForecast` | production |
+| 함수 | `getSelected` | production |
+| 함수 | `goLive` | beta |
+| 함수 | `gpu50kBuild` | beta |
+| 값 | `gpu50kEnabled` | beta |
+| 함수 | `gpu50kQuery` | beta |
+| 값 | `gpu50kStats` | beta |
+| 함수 | `hoverDrone` | production |
+| 함수 | `importMission` | production |
+| 함수 | `injClearAll` | production |
+| 함수 | `injectDynamicNFZ` | production |
+| 함수 | `injectFault` | production |
+| 함수 | `injectRogue` | production |
+| 함수 | `injectScenario` | production |
+| 값 | `injStats` | production |
+| 값 | `instanceCount` | production |
+| 값 | `isMobile` | production |
+| 값 | `landed` | production |
+| 값 | `lang` | production |
+| 값 | `layers` | production |
+| 값 | `liveMode` | beta |
+| 함수 | `maturityReport` | beta |
+| 값(변경 가능) | `megaCull` | production |
+| 값 | `megaMode` | production |
+| 함수 | `missionAdd` | production |
+| 함수 | `missionAssignTemplate` | production |
+| 함수 | `missionClearAll` | production |
+| 값 | `missions` | production |
+| 함수 | `missionTemplate` | production |
+| 값 | `mobileLOD` | production |
+| 함수 | `multiSelect` | production |
+| 값 | `multiSelection` | production |
+| 함수 | `notamAdd` | production |
+| 값 | `notamCount` | production |
+| 함수 | `notamImportJson` | production |
+| 값 | `notams` | production |
+| 함수 | `openGallery` | production |
+| 값 | `perf` | production |
+| 값 | `pqcEnabled` | beta |
+| 값 | `pqcStats` | beta |
+| 값 | `predHorizon` | production |
+| 값 | `predTrail` | production |
+| 값 | `recording` | production |
+| 값 | `renderer` | beta |
+| 값 | `replay` | beta |
+| 값 | `replayFrames` | production |
+| 함수 | `replaySeek` | beta |
+| 값 | `replayState` | production |
+| 함수 | `replayStep` | beta |
+| 함수 | `reportDataURL` | production |
+| 함수 | `sampleWindAt` | production |
+| 값 | `scenarioCategories` | production |
+| 값 | `scene` | beta |
+| 함수 | `selectDrone` | production |
+| 함수 | `selectScenario` | production |
+| 함수 | `setAmbientAudio` | production |
+| 함수 | `setAnaHeatmap` | production |
+| 함수 | `setAnalysisView` | production |
+| 함수 | `setAtcAudio` | production |
+| 함수 | `setCamMode` | production |
+| 함수 | `setCpaMarker` | production |
+| 함수 | `setCuasMode` | beta |
+| 함수 | `setLang` | production |
+| 함수 | `setLayer` | production |
+| 함수 | `setPredHorizon` | production |
+| 함수 | `setPredTrail` | production |
+| 함수 | `setRain` | production |
+| 함수 | `setSnow` | production |
+| 함수 | `setSunAuto` | production |
+| 함수 | `setSunCycle` | production |
+| 함수 | `setSunHour` | production |
+| 함수 | `setVelArrow` | production |
+| 함수 | `setWindRegime` | production |
+| 값 | `simRunning` | production |
+| 값 | `simTime` | production |
+| 함수 | `soraAssess` | production |
+| 함수 | `spawnAdversarial` | beta |
+| 함수 | `startChoreography` | production |
+| 함수 | `startRecording` | production |
+| 함수 | `startSim` | production |
+| 값 | `stats` | production |
+| 함수 | `stopRecording` | production |
+| 함수 | `stopSim` | production |
+| 값 | `sunEnabled` | production |
+| 값 | `sunHour` | production |
+| 함수 | `triggerMissionImport` | production |
+| 함수 | `tutorialNext` | production |
+| 함수 | `tutorialStart` | production |
+| 함수 | `tutorialStatus` | production |
+| 함수 | `utmFederationAdd` | beta |
+| 함수 | `utmFederationHandoff` | beta |
+| 값 | `utmFederationHandoffLog` | beta |
+| 값 | `utmFederationInstances` | beta |
+| 함수 | `utmFederationSync` | beta |
+| 값 | `velArrow` | production |
+| 값 | `visibleInstances` | production |
+| 값 | `weather` | production |
+| 값 | `windFieldEnabled` | production |
+| 값 | `windFieldStats` | production |
+| 값 | `windRegime` | production |
+| 값 | `wsConnected` | beta |
+| 값 | `wsFrames` | beta |
+| 값 | `xrPresenting` | beta |
+| 값 | `xrSupported` | beta |

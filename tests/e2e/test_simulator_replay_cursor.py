@@ -10,65 +10,14 @@
 """
 from __future__ import annotations
 
-import http.server
-import os
-import socketserver
-import threading
-import time
-from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+WAIT_FOR = "window._sdacs.replayFrames > 3"
 
 
 @pytest.fixture(scope="module")
-def http_server():
-    class Quiet(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *a, **kw):
-            pass
-
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), Quiet)
-    port = httpd.server_address[1]
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    os.chdir(ROOT)
-    time.sleep(0.2)
-    yield f"http://127.0.0.1:{port}"
-    httpd.shutdown()
-    httpd.server_close()
-
-
-@pytest.fixture(scope="module")
-def page(http_server):
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-        pg = ctx.new_page()
-        pg.goto(f"{http_server}/swarm_3d_simulator.html",
-                wait_until="networkidle", timeout=20000)
-        pg.wait_for_function("window._sdacs && window._sdacs.droneCount > 0", timeout=15000)
-        # 일정 시간 시뮬 진행 → recorder 가 프레임 누적
-        # 견고화: 느린 CI 헤드리스 (SwiftShader) 에서 15s 내 5 프레임 미충족 플레이크 →
-        # 타임아웃 45s + 임계 3 (R1-R5 검증에 3프레임이면 충분, last/mid index 분리 가능).
-        pg.evaluate("window._sdacs.startSim()")
-        try:
-            pg.wait_for_function("window._sdacs.replayFrames > 3", timeout=45000)
-        except Exception:
-            # 타임아웃 시 진단 정보 출력 — 향후 플레이크 root cause 즉시 식별 (frames/simTime/perf)
-            diag = pg.evaluate(
-                "({ frames: window._sdacs && window._sdacs.replayFrames, "
-                "simTime: window._sdacs && window._sdacs.simTime, "
-                "fps: window._sdacs && window._sdacs.perf && window._sdacs.perf.fps, "
-                "cpuMs: window._sdacs && window._sdacs.perf && window._sdacs.perf.cpuMs, "
-                "drones: window._sdacs && window._sdacs.droneCount, "
-                "airborne: window._sdacs && window._sdacs.airborne })"
-            )
-            print(f"\n[replay_cursor fixture timeout] {diag}", flush=True)
-            raise
-        yield pg
-        ctx.close()
-        browser.close()
+def page(page):
+    return page[0]
 
 
 def test_replay_state_api_is_production(page):

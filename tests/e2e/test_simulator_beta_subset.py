@@ -6,47 +6,12 @@ mock과 달리 beta는 "기능이 동작한다"를 보장해야 한다.
 """
 from __future__ import annotations
 
-import http.server
-import os
-import socketserver
-import threading
-import time
-from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-
 
 @pytest.fixture(scope="module")
-def http_server():
-    class Quiet(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *a, **kw):
-            pass
-
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), Quiet)
-    port = httpd.server_address[1]
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    os.chdir(ROOT)
-    time.sleep(0.2)
-    yield f"http://127.0.0.1:{port}"
-    httpd.shutdown()
-    httpd.server_close()
-
-
-@pytest.fixture(scope="module")
-def page(http_server):
-    pw = pytest.importorskip("playwright.sync_api")
-    with pw.sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-        pg = ctx.new_page()
-        pg.goto(f"{http_server}/swarm_3d_simulator.html",
-                wait_until="networkidle", timeout=20000)
-        pg.wait_for_function("window._sdacs && window._sdacs.droneCount > 0", timeout=15000)
-        yield pg
-        ctx.close()
-        browser.close()
+def page(page):
+    return page[0]
 
 
 def test_beta_copilot_plan_returns_structured_response(page):

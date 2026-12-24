@@ -317,9 +317,9 @@ def cmd_visualize_3d(args: argparse.Namespace) -> None:
     from functools import partial
     from pathlib import Path
 
-    root = Path(__file__).parent
-    if not (root / "swarm_3d_simulator.html").exists():
-        print("❌ swarm_3d_simulator.html 파일을 찾을 수 없습니다.")
+    root = Path(__file__).parent / "docs"
+    if not (root / "simulator.html").exists():
+        print("❌ docs/simulator.html 파일을 찾을 수 없습니다.")
         return
 
     start_port = int(getattr(args, "port", 0) or 8123)
@@ -337,7 +337,7 @@ def cmd_visualize_3d(args: argparse.Namespace) -> None:
         print(f"❌ 사용 가능한 포트를 찾지 못했습니다 ({start_port}-{start_port + 19}).")
         return
 
-    url = f"http://127.0.0.1:{port}/swarm_3d_simulator.html"
+    url = f"http://127.0.0.1:{port}/simulator.html"
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     print(f"\n🌐 Three.js 3D 시뮬레이터: {url}")
     print("   브라우저가 자동으로 열립니다. 종료하려면 Ctrl+C 를 누르세요.\n")

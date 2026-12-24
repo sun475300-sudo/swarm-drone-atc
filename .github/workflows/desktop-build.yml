@@ -12,10 +12,10 @@ on:
     paths:
       - 'desktop/**'
       - 'tests/e2e/smoke_desktop_app.mjs'
-      - 'tests/e2e/test_desktop_phase12.py'
-      - 'swarm_3d_simulator.html'
-      - 'maritime_detection_simulator.html'
-      - 'vendor/three/**'
+      - 'tests/e2e/test_desktop.py'
+      - 'docs/simulator.html'
+      - 'docs/maritime_detection_simulator.html'
+      - 'docs/vendor/three/**'
       - 'package.json'
       - '.github/workflows/desktop-build.yml'
 
@@ -55,7 +55,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/appimage-check"
           "$RUNNER_TEMP/appimage-check/bin/python" -m pip install pytest
-          "$RUNNER_TEMP/appimage-check/bin/python" -m pytest -q -o addopts="" --noconftest tests/e2e/test_desktop_phase12.py
+          "$RUNNER_TEMP/appimage-check/bin/python" -m pytest -q -o addopts="" --noconftest tests/e2e/test_desktop.py
 
       - name: Build (Windows)
         if: matrix.os == 'windows-latest'
@@ -110,7 +110,7 @@ jobs:
           merge-multiple: true
 
       - name: Create / update release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3  # v3.1.0
         with:
           files: |
             dist/*.exe
@@ -131,8 +131,8 @@ jobs:
             - **Linux**: `*.AppImage` 다운로드 → `chmod +x` → 실행
 
             ### 포함된 시뮬레이터
-            - 군집 드론 3D 시뮬레이터 (`swarm_3d_simulator.html`)
-            - 해양 탐지 시뮬레이터 (`maritime_detection_simulator.html`)
+            - 군집드론 3D 시뮬레이터
+            - 해양 소형선 탐지 시뮬레이터
 
             전체 소스: https://github.com/${{ github.repository }}
         env:

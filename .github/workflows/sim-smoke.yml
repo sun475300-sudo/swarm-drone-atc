@@ -1,164 +1,86 @@
 name: Simulator Smoke Test
 
-# swarm_3d_simulator.html(메인 ATC 시뮬레이터)와 maritime_detection_simulator.html(해양)
-# 의 _sdacs/_mds API를 헤드리스 브라우저로 검증.
-# Phase 1-9 (ATC/TAC/CIN/CAM/MIS/INJ/ANA/AUD/MOB) Playwright E2E 통합.
+# 공개 사이트와 브라우저 시뮬레이터(docs/)를 헤드리스 브라우저로 확인한다.
 on:
   push:
-    paths:
-      - 'docs/index.html'
-      - 'docs/sky-signal.html'
-      - 'examples/sky_signal*'
-      - 'swarm_3d_simulator.html'
-      - 'maritime_detection_simulator.html'
-      - 'scripts/build_simulator.py'
-      - 'docs/maritime_detection_simulator.html'
+    branches: [main]
+    paths: &paths
+      - 'docs/*.html'
       - 'docs/manifest.webmanifest'
       - 'docs/sdacs-sw.js'
       - 'docs/vendor/three/**'
-      - 'vendor/three/**'
-      - 'docs/swarm_3d_simulator.html'
-      - 'docs/simulator.html'
-      - 'manifest.webmanifest'
-      - 'sdacs-sw.js'
-      - 'tests/e2e/**'
-      - 'simulation/ws_bridge.py'
+      - 'docs/SDACS_API.md'
+      - 'examples/sky_signal*'
       - 'scripts/extract_sdacs_api.py'
+      - 'scripts/serve.py'
+      - 'simulation/ws_bridge.py'
+      - 'tests/e2e/**'
       - '.github/workflows/sim-smoke.yml'
   pull_request:
-    paths:
-      - 'docs/index.html'
-      - 'docs/sky-signal.html'
-      - 'examples/sky_signal*'
-      - 'swarm_3d_simulator.html'
-      - 'maritime_detection_simulator.html'
-      - 'scripts/build_simulator.py'
-      - 'docs/maritime_detection_simulator.html'
-      - 'docs/manifest.webmanifest'
-      - 'docs/sdacs-sw.js'
-      - 'docs/vendor/three/**'
-      - 'vendor/three/**'
-      - 'docs/swarm_3d_simulator.html'
-      - 'docs/simulator.html'
-      - 'manifest.webmanifest'
-      - 'sdacs-sw.js'
-      - 'tests/e2e/**'
-      - 'simulation/ws_bridge.py'
-      - 'scripts/extract_sdacs_api.py'
-      - '.github/workflows/sim-smoke.yml'
+    paths: *paths
   workflow_dispatch:
 
-jobs:
-  js-syntax:
-    name: JS 구문 검사 (node --check)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-      - name: Extract + check swarm script
-        run: |
-          python3 -c "
-          import re
-          for f in ['swarm_3d_simulator.html', 'maritime_detection_simulator.html']:
-              s = open(f).read()
-              m = re.search(r'<script type=\"module\">(.*?)</script>', s, re.DOTALL)
-              if m:
-                  out = f.replace('.html', '_extracted.mjs')
-                  open('/tmp/' + out, 'w').write(m.group(1))
-                  print(f'extracted: /tmp/{out} ({len(m.group(1))} chars)')
-          "
-          node --check /tmp/swarm_3d_simulator_extracted.mjs
-          node --check /tmp/maritime_detection_simulator_extracted.mjs
+permissions:
+  contents: read
 
+concurrency:
+  group: sim-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
   smoke-node:
-    name: Node 헤드리스 스모크 (smoke_sim.mjs · smoke_maritime.mjs)
+    name: Node smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SDACS_PYTHON: python3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
-      - name: Install Playwright + Chromium
+      - name: Install Playwright and bridge runtime
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
+          python3 -m pip install numpy simpy scipy pyyaml websockets
 
-      - name: Install federation bridge runtime
-        run: python3 -m pip install numpy simpy scipy pyyaml websockets
-
-      - name: Serve simulator
+      - name: Serve docs/
         run: |
-          python3 -m http.server 8123 >/tmp/httpd.log 2>&1 &
-          for i in $(seq 1 20); do
-            if curl -sf -o /dev/null http://localhost:8123/swarm_3d_simulator.html; then echo "server up"; break; fi
-            sleep 1
-          done
+          python3 scripts/serve.py --no-browser --port 8123 >/tmp/httpd.log 2>&1 &
+          curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8123/simulator.html
 
-      - name: Verify fleet list ordering and the bilingual website
-        run: |
-          node tests/e2e/fleet_preview.mjs
-          node tests/e2e/sky_signal.mjs
-          node tests/e2e/offline_cache.mjs
-
-      - name: Verify read-only simulation snapshots
-        run: node tests/e2e/bridge_snapshot.mjs
-
-      - name: Run swarm smoke test
-        env:
-          SIM_URL: http://localhost:8123/swarm_3d_simulator.html
-        run: node tests/e2e/smoke_sim.mjs
-
-      - name: Run maritime smoke test
-        env:
-          SIM_URL: http://localhost:8123/maritime_detection_simulator.html
-        run: node tests/e2e/smoke_maritime.mjs
-
-      - name: Run two-instance federation smoke test
-        env:
-          SDACS_PYTHON: python3
-        run: node tests/e2e/federation_two_instance.mjs
+      - run: npm run smoke:fleet
+      - run: npm run smoke:site
+      - run: npm run smoke:offline
+      - run: npm run smoke:bridge
+      - run: npm run smoke
+      - run: npm run smoke:maritime
+      - run: npm run smoke:federation
 
   smoke-pytest:
-    name: Python Playwright E2E (200 Phase 통합 — MEGA·HYPER·STELLAR·ULTIMATE·POST-UNIVERSE)
+    name: Python Playwright E2E
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Setup Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
-      - name: Install pytest + playwright (python)
+      - name: Install pytest and Playwright
+        # numpy·pyyaml은 tests/conftest.py, pytest-cov는 pyproject.toml의 기본 옵션에 필요하다.
         run: |
           python -m pip install --upgrade pip
-          # numpy/pyyaml: 공유 tests/conftest.py가 collection 단계에서 numpy를 import하므로 필수
-          # pytest-cov: pyproject.toml addopts의 --cov/--no-cov 인자를 인식시키기 위해 필요
           pip install pytest pytest-xdist pytest-cov playwright numpy pyyaml hypothesis
           python -m playwright install --with-deps chromium
 
-      - name: Run all 200-Phase E2E
-        run: |
-          python -m pytest tests/e2e/ -v --no-cov -n auto \
-            --ignore=tests/e2e/test_desktop_phase12.py  # AppImage 빌드 필요, 별도 job
+      # AppImage 내용 확인은 빌드가 필요해 desktop-build.yml에서 실행한다.
+      - name: Run browser tests
+        run: python -m pytest tests/e2e/ -v --no-cov -n auto --ignore=tests/e2e/test_desktop.py
 
-      - name: API 문서 정합성 게이트 (Track G-2 — 실측 vs SDACS_API.md/sdacs.d.ts)
+      - name: Check that the API document matches the page
         run: python scripts/extract_sdacs_api.py --check
-
-      - name: Verify tracked Pages files and rebuild the standalone simulator
-        run: |
-          python scripts/build_simulator.py --check --sync-only
-          python scripts/build_simulator.py
-          python scripts/build_simulator.py --check --dist build/simulator

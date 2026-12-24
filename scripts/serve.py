@@ -2,7 +2,7 @@
 """SDACS 로컬 시뮬레이터 런처 — 정적 HTML을 http:// 로 서빙한다.
 
 HTML을 파일 더블클릭(file://)으로 열면 three.js ES 모듈이 브라우저 CORS
-정책에 막혀 로드되지 않아 화면이 뜨지 않는다. 이 스크립트는 저장소 루트를
+정책에 막혀 로드되지 않아 화면이 뜨지 않는다. 이 스크립트는 공개 사이트와 같은 docs/ 폴더를
 로컬 HTTP 서버로 제공해 시뮬레이터가 정상 동작하도록 한다.
 
 사용법:
@@ -21,11 +21,11 @@ import threading
 import webbrowser
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+SITE_ROOT = Path(__file__).resolve().parent.parent / "docs"
 
-# 실행 가능한 시뮬레이터 페이지 (저장소 루트 기준 상대 경로)
+# 실행 가능한 시뮬레이터 페이지 (docs/ 기준 상대 경로)
 PAGES = {
-    "swarm": "swarm_3d_simulator.html",
+    "swarm": "simulator.html",
     "maritime": "maritime_detection_simulator.html",
 }
 
@@ -55,13 +55,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     page = PAGES[args.page]
-    if not (REPO_ROOT / page).exists():
+    if not (SITE_ROOT / page).exists():
         print(f"[ERROR] 페이지를 찾을 수 없습니다: {page}", file=sys.stderr)
         return 1
 
     port = _find_open_port(args.port, args.host)
     handler = functools.partial(
-        http.server.SimpleHTTPRequestHandler, directory=str(REPO_ROOT)
+        http.server.SimpleHTTPRequestHandler, directory=str(SITE_ROOT)
     )
     httpd = http.server.ThreadingHTTPServer((args.host, port), handler)
 
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 60)
     print("  SDACS 시뮬레이터 서버 시작")
     print(f"  URL : {url}")
-    print(f"  루트: {REPO_ROOT}")
+    print(f"  루트: {SITE_ROOT}")
     print("  중지: Ctrl+C")
     print("=" * 60)
 

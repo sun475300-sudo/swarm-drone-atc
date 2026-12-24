@@ -1,138 +1,53 @@
-# P719 — SDACS 보안 감사 CI 워크플로우
-# 트리거: main 브랜치 push, PR, 매주 월요일 09:00 KST (00:00 UTC)
 name: Security Audit
 
-"on":
+on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   schedule:
-    # 매주 월요일 09:00 KST = 00:00 UTC
-    - cron: "0 0 * * 1"
+    - cron: "0 0 * * 1"  # 매주 월요일 09:00 KST
 
 permissions:
   contents: read
-  security-events: write  # SARIF 업로드에 필요
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # --------------------------------------------------------------------------
-  # Bandit — Python 정적 보안 분석
-  # --------------------------------------------------------------------------
-  bandit:
-    name: Bandit Static Analysis
+  python:
+    name: Bandit and pip-audit
     runs-on: ubuntu-latest
     steps:
-      - name: 저장소 체크아웃
-        uses: actions/checkout@v7
-
-      - name: Python 3.11 설정
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          cache: pip
+      - run: pip install bandit pip-audit
+      - name: Static analysis (medium 이상이면 실패)
+        run: bandit -r api benchmarks examples main.py scripts simulation src visualization --severity-level medium --confidence-level medium
+      - name: Known vulnerabilities in pinned packages
+        run: pip-audit --disable-pip --no-deps -r requirements.lock.txt
 
-      - name: Bandit 설치
-        run: pip install bandit[toml] bandit-sarif-formatter
-
-      - name: Bandit 스캔 (SARIF 출력)
-        run: |
-          bandit -r src/ api/ \
-            --severity-level medium \
-            --confidence-level medium \
-            --format sarif \
-            --output bandit-results.sarif \
-            || true  # 결과 있어도 step 실패 방지 (SARIF 업로드 후 판단)
-
-      - name: SARIF 결과 GitHub Security 탭에 업로드
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: bandit-results.sarif
-          category: bandit
-
-      - name: Bandit 결과 텍스트 출력 (로그 확인용)
-        run: |
-          bandit -r src/ api/ \
-            --severity-level medium \
-            --confidence-level medium \
-            --format txt \
-            || echo "Bandit 이슈 발견됨 — Security 탭을 확인하세요."
-
-  # --------------------------------------------------------------------------
-  # pip-audit — CVE 의존성 취약점 스캔
-  # --------------------------------------------------------------------------
-  pip-audit:
-    name: pip-audit Dependency CVE Scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: 저장소 체크아웃
-        uses: actions/checkout@v7
-
-      - name: Python 3.11 설정
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: pip-audit 설치
-        run: pip install pip-audit
-
-      - name: requirements.txt CVE 스캔
-        run: |
-          pip-audit \
-            --requirement requirements.txt \
-            --format json \
-            --output pip-audit-results.json \
-            || true
-
-      - name: 스캔 결과 텍스트 출력
-        run: |
-          pip-audit \
-            --requirement requirements.txt \
-            --format columns \
-            || echo "pip-audit: 취약한 의존성이 발견되었습니다."
-
-      - name: 결과 아티팩트 저장
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: pip-audit-results
-          path: pip-audit-results.json
-          retention-days: 30
-
-  # --------------------------------------------------------------------------
-  # Trivy — 컨테이너 이미지 스캔
-  # --------------------------------------------------------------------------
   trivy:
-    name: Trivy Container Scan
+    name: Trivy (Dockerfile, npm, secrets)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write  # SARIF 업로드
     steps:
-      - name: 저장소 체크아웃
-        uses: actions/checkout@v7
-
-      - name: Trivy 설치
-        uses: aquasecurity/trivy-action@master
+      - uses: actions/checkout@v7
+      # 2026년 3월 이 액션의 버전 태그가 변조된 적이 있어 커밋으로 고정한다 (GHSA-69fq-xp46-6x23).
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1  # v0.35.0
         with:
           scan-type: "fs"
           scan-ref: "."
+          scanners: "vuln,secret,misconfig"
           format: "sarif"
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"
-          exit-code: "0"  # SARIF 업로드 후 별도 판단
-
-      - name: SARIF 결과 GitHub Security 탭에 업로드
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
+      - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
           category: trivy
-
-      - name: Trivy Dockerfile 전용 스캔
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: "config"
-          scan-ref: "."
-          format: "table"
-          severity: "CRITICAL,HIGH"
-          exit-code: "0"

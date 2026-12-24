@@ -6,7 +6,15 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: "0 2 * * *"  # nightly at 02:00 UTC
+    - cron: "0 2 * * 1"  # 매주 월요일 11:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -18,23 +26,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          # code_archaeology phase 파싱 테스트는 전체 git 이력이 필요하다.
-          # 기본 shallow clone(fetch-depth:1)에서는 0 commit → test_non_empty_in_this_repo 실패.
-          fetch-depth: 0
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Cache pip
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-${{ matrix.python-version }}-
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -45,58 +42,81 @@ jobs:
       - name: Lint (ruff)
         run: ruff check src/ simulation/ --select=E9,F63,F7,F82,W,I
 
-      - name: Check tracked file catalogue and Pages bookmarks
-        if: matrix.python-version == '3.11'
-        run: |
-          python scripts/repository_index.py --check
-          python scripts/prepare_pages.py
-
+      # 브라우저 테스트는 sim-smoke.yml에서 실행한다.
       - name: Run tests with coverage
         run: |
-          pytest tests/ --tb=short -q \
+          pytest tests/ --ignore=tests/e2e --tb=short -q \
             --cov=src --cov=simulation \
             --cov-report=term-missing \
-            --cov-report=xml:coverage.xml \
             --cov-fail-under=80
-
-      - name: Upload coverage report
-        if: matrix.python-version == '3.11'
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: coverage.xml
-          retention-days: 30
 
       - name: Type check (src/)
         run: mypy src/ --error-summary
 
-  benchmark:
+  wheel:
+    name: Wheel install and CLI
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main'
-    needs: test
-
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-
-      - name: Install dependencies
+      - name: Build and install in an isolated environment
         run: |
-          python -m pip install --upgrade pip
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install ".[dev]"
-
-      - name: Run nightly benchmark (20/50 drones)
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m venv /tmp/sdacs
+          /tmp/sdacs/bin/python -m pip install dist/*.whl
+      - name: Run the installed CLI outside the repository
+        working-directory: /tmp
         run: |
-          python main.py simulate --duration 60 --drones 20 --output results/bench_20.json
-          python main.py simulate --duration 60 --drones 50 --output results/bench_50.json
+          sdacs/bin/sdacs scenario --list
+          sdacs/bin/sdacs simulate --duration 5 --drones 3 --output run.json
+          sdacs/bin/sdacs benchmark --scenario 01_corridor_crossing --method orca --output bench.json
 
-      - name: Upload benchmark results
-        uses: actions/upload-artifact@v7
+  # 고정한 패키지로 벤치마크를 다시 실행해 기록해 둔 해시와 비교한다.
+  # 환경 변수는 docs/REPRODUCIBILITY.md와 같아야 한다.
+  reproducibility:
+    name: Benchmark hashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONHASHSEED: "0"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          name: benchmark-results-${{ github.sha }}
-          path: results/
-          retention-days: 90
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - run: pip install -r requirements.lock.txt
+      - run: python scripts/reproduce/verify_canonical_hashes.py
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: mismatched-results
+          path: results/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Frontend test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

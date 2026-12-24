@@ -17,6 +17,7 @@ import { chromium } from 'playwright';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SCRIPT_DIR, '..', '..');
+const SITE = path.join(ROOT, 'docs');
 const PYTHON = process.env.SDACS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const PAGE_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : 60_000;
 
@@ -99,9 +100,9 @@ async function startStaticServer() {
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-      const relative = pathname === '/' ? 'swarm_3d_simulator.html' : pathname.slice(1);
-      const target = path.resolve(ROOT, relative);
-      if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) {
+      const relative = pathname === '/' ? 'simulator.html' : pathname.slice(1);
+      const target = path.resolve(SITE, relative);
+      if (!target.startsWith(`${SITE}${path.sep}`)) {
         response.writeHead(403).end('Forbidden');
         return;
       }
@@ -133,7 +134,7 @@ function simulatorUrl(baseUrl, ownPort, peerPort, instance, peerInstance, peerOf
     peerOffsetX: String(peerOffsetX),
     peerOffsetZ: '0',
   });
-  return `${baseUrl}/swarm_3d_simulator.html?${query}`;
+  return `${baseUrl}/simulator.html?${query}`;
 }
 
 async function stopChild(child) {

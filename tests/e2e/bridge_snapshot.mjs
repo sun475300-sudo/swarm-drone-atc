@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const url = new URL(process.env.SIM_URL || 'http://127.0.0.1:8123/swarm_3d_simulator.html');
+const url = new URL(process.env.SIM_URL || 'http://127.0.0.1:8123/simulator.html');
 url.searchParams.set('live', '1');
 url.searchParams.set('ws', 'ws://127.0.0.1:8765');
 url.searchParams.set('federationPeer', 'ws://127.0.0.1:8766');

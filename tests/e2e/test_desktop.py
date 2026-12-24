@@ -1,4 +1,4 @@
-"""HYPER Phase 12 — Electron 멀티 윈도우 + IPC 시간축 동기 정적 검증.
+"""Electron 데스크톱 앱 정적 검증 (분할 화면, 창 사이 시간 동기, 패키지 구성).
 
 브라우저 환경에선 Electron 실제 IPC 호출은 불가하므로:
 1. desktop/main.js 의 멀티 윈도우/IPC 핸들러 구조 검증
@@ -75,7 +75,7 @@ def test_node_check_preload_js():
 
 
 def test_swarm_simulator_has_ipc_hook():
-    src = (ROOT / "swarm_3d_simulator.html").read_text(encoding="utf-8")
+    src = (ROOT / "docs" / "simulator.html").read_text(encoding="utf-8")
     assert "window.sdacs && window.sdacs.isElectron" in src
     assert "sendTimeTick" in src
     assert "onTimeSync" in src
@@ -83,7 +83,7 @@ def test_swarm_simulator_has_ipc_hook():
 
 
 def test_maritime_simulator_has_ipc_hook():
-    src = (ROOT / "maritime_detection_simulator.html").read_text(encoding="utf-8")
+    src = (ROOT / "docs" / "maritime_detection_simulator.html").read_text(encoding="utf-8")
     assert "window.sdacs && window.sdacs.isElectron" in src
     assert "sendTimeTick" in src
     assert "onTimeSync" in src
@@ -109,7 +109,7 @@ def test_appimage_exists_and_packaged(appimage):
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="AppImage extraction requires Linux")
-def test_appimage_includes_phase12_code(appimage, tmp_path):
+def test_appimage_contains_current_app(appimage, tmp_path):
     subprocess.run(
         [str(appimage), "--appimage-extract"],
         capture_output=True, timeout=60, cwd=tmp_path, check=True,

@@ -4,13 +4,12 @@
 실행:  python visualization/simulator_3d.py
 브라우저: http://localhost:8050
 
-이 파일은 서브모듈에서 모든 심볼을 re-export하는 파사드입니다.
-실제 구현은 아래 서브모듈에 위치합니다:
-  - _domain.py        : SimState
-  - _embedded_sim.py  : _in_nfz, _assign_goal, _step, _update, _sim_loop
-  - _scene_traces.py  : 3D trace builders, build_figure, 공역 상수
-  - _callbacks.py     : register_callbacks
-  - _layout.py        : make_layout
+구성:
+  - _domain.py        : SimState (SwarmSimulator + 화면용 지표)
+  - _engine.py        : 시뮬레이션을 실시간으로 진행하는 루프
+  - _scene_traces.py  : 3D 장면
+  - _callbacks.py     : Dash 콜백
+  - _layout.py        : 화면 배치
 """
 
 from __future__ import annotations
@@ -25,51 +24,11 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 import dash
-from dash import html
 
-# -- 레이아웃 & 콜백 --
-from visualization._callbacks import _mini_chart_layout, register_callbacks
-
-# -- 도메인 --
+from visualization._callbacks import register_callbacks
 from visualization._domain import SimState
-
-# -- 시뮬레이션 엔진 --
-from visualization._embedded_sim import (
-    _assign_goal,
-    _in_nfz,
-    _sim_loop,
-    _step,
-    _update,
-)
+from visualization._engine import _sim_loop
 from visualization._layout import make_layout
-
-# -- 공역 상수 & 3D trace builders --
-from visualization._scene_traces import (
-    _NFZ_OBSTACLES,
-    _PAD_LIST,
-    ALT_MAX,
-    ALT_MIN,
-    BOUNDS_M,
-    CORRIDOR_EW,
-    CORRIDOR_NS,
-    CRUISE_ALT,
-    LANDING_PADS,
-    NFZ_X,
-    NFZ_Y,
-    NFZ_Z,
-    PHASE_COLORS,
-    PHASE_KO,
-    _apf_vector_field,
-    _corridor_traces,
-    _ground_grid,
-    _nfz_edges,
-    _nfz_mesh,
-    _pad_trace,
-    _sector_overlay,
-    _threat_heatmap_overlay,
-    _wind_arrow,
-    build_figure,
-)
 
 # -- 전역 시뮬레이션 인스턴스 --
 SIM = SimState()
@@ -81,6 +40,11 @@ app = dash.Dash(
     title="군집드론 공역통제 3D 시뮬레이터",
     update_title=None,
 )
+# Dash 기본 부품(목록, 체크 상자, 눈금)의 밝은 배경용 글자색을 어두운 화면에 맞춘다
+app.index_string = app.index_string.replace("</head>", """<style>:root{
+--Dash-Text-Primary:#c9d1d9;--Dash-Text-Strong:#f0f6fc;--Dash-Text-Weak:#8b949e;--Dash-Text-Disabled:#6e7681;
+--Dash-Fill-Inverse-Strong:#161b22;--Dash-Fill-Interactive-Weak:#21262d;--Dash-Stroke-Strong:#6e7681;
+--Dash-Stroke-Weak:#30363d;--Dash-Fill-Primary-Hover:#21262d;--Dash-Fill-Primary-Active:#30363d}</style></head>""")
 app.layout = make_layout(SIM)
 register_callbacks(app, SIM)
 
@@ -98,4 +62,4 @@ if __name__ == "__main__":
     print("  Press [Start] button to begin simulation.")
     print("=" * 60)
 
-    app.run(debug=False, host="0.0.0.0", port=8050)
+    app.run(debug=False, host="127.0.0.1", port=8050)

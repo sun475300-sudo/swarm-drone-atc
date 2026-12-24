@@ -178,3 +178,18 @@ def test_equal_inputs_ignore_python_hash_randomization(monkeypatch):
     second = apf.compute_total_force(state, goal, [], [])
     assert np.linalg.norm(first) > 0
     np.testing.assert_array_equal(first, second)
+
+
+def test_neighbours_outside_the_batch_push_an_aircraft_away():
+    """회피 중인 기체만 계산하더라도 순항 중인 이웃이 밀어내며, 환산값을 주면 미터 거리에서도 효과가 난다."""
+    from simulation.apf_engine.apf import batch_compute_forces
+
+    own = APFState(np.array([0.0, 0.0, 60.0]), np.zeros(3), "A")
+    other = APFState(np.array([20.0, 0.0, 60.0]), np.zeros(3), "B")
+    goals = {"A": np.array([0.0, 1000.0, 60.0])}
+    alone = batch_compute_forces([own], goals, [])["A"]
+    weak = batch_compute_forces([own], goals, [], neighbor_states=[own, other])["A"]
+    strong = batch_compute_forces([own], goals, [], neighbor_states=[own, other], repulsion_scale=50.0**3)["A"]
+    assert abs(alone[0]) < 1e-9
+    assert -0.1 < weak[0] < 0.0
+    assert strong[0] < -5.0

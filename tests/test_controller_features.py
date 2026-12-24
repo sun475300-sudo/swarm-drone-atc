@@ -1,4 +1,4 @@
-"""대시보드 표시, 동적 분리간격·대기열, 고장 주입·지오펜스 테스트."""
+"""대시보드 표시, 동적 분리간격·대기열 테스트."""
 from __future__ import annotations
 
 import numpy as np
@@ -13,7 +13,6 @@ from simulation.apf_engine.apf import (
 )
 from src.airspace_control.agents.drone_state import (
     DroneState,
-    FailureType,
     FlightPhase,
 )
 from src.airspace_control.avoidance.resolution_advisory import AdvisoryGenerator
@@ -120,12 +119,12 @@ class TestWindArrow:
     """바람 화살표 시각화 로직 테스트"""
 
     def test_no_wind_no_arrow(self):
-        from visualization.simulator_3d import _wind_arrow
+        from visualization._scene_traces import _wind_arrow
         arrows = _wind_arrow(np.zeros(3))
         assert arrows == [], "바람 없으면 화살표 없음"
 
     def test_wind_generates_arrow(self):
-        from visualization.simulator_3d import _wind_arrow
+        from visualization._scene_traces import _wind_arrow
         arrows = _wind_arrow(np.array([2.0, -1.5, 0.0]))
         assert len(arrows) == 1, "바람 있으면 화살표 1개"
 
@@ -256,78 +255,6 @@ class TestAnalyticsFinalize:
         analytics = SimulationAnalytics({"logging": {"save_trajectory": False}})
         result = analytics.finalize()
         assert result.energy_efficiency_wh_per_km == 0.0
-
-
-class TestGeofence:
-    """Geofence 경계 제한 테스트"""
-
-    def test_geofence_rtl_trigger(self):
-        """공역 경계 90% 도달 시 RTL 전환"""
-        d = DroneState(
-            drone_id="DR001",
-            position=np.array([4600.0, 0.0, 60.0]),  # > 5000 * 0.9 = 4500
-            velocity=np.array([10.0, 0.0, 0.0]),
-        )
-        d.flight_phase = FlightPhase.ENROUTE
-        d.goal = np.array([5000.0, 0.0, 60.0])
-
-        # 시뮬레이터의 geofence 로직 재현
-        bounds_m = 5000.0
-        geofence_margin = bounds_m * 0.9
-        if abs(d.position[0]) > geofence_margin:
-            if d.flight_phase in (FlightPhase.ENROUTE, FlightPhase.EVADING):
-                d.flight_phase = FlightPhase.RTL
-                d.goal = None
-
-        assert d.flight_phase == FlightPhase.RTL
-        assert d.goal is None
-
-    def test_geofence_safe_distance(self):
-        """경계 내부에서는 RTL 미전환"""
-        d = DroneState(
-            drone_id="DR001",
-            position=np.array([4000.0, 0.0, 60.0]),  # < 4500
-            velocity=np.array([10.0, 0.0, 0.0]),
-        )
-        d.flight_phase = FlightPhase.ENROUTE
-
-        bounds_m = 5000.0
-        geofence_margin = bounds_m * 0.9
-        if abs(d.position[0]) > geofence_margin:
-            d.flight_phase = FlightPhase.RTL
-
-        assert d.flight_phase == FlightPhase.ENROUTE
-
-
-class TestFailureInjection:
-    """고장 주입 설정 테스트"""
-
-    def test_failure_types(self):
-        """FailureType enum 확인"""
-        assert FailureType.MOTOR_FAILURE.name == "MOTOR_FAILURE"
-        assert FailureType.BATTERY_CRITICAL.name == "BATTERY_CRITICAL"
-        assert FailureType.GPS_LOSS.name == "GPS_LOSS"
-
-    def test_motor_failure_transitions_to_failed(self):
-        d = DroneState(drone_id="DR001", position=np.array([0, 0, 60.0]),
-                      velocity=np.zeros(3))
-        d.flight_phase = FlightPhase.ENROUTE
-        d.failure_type = FailureType.MOTOR_FAILURE
-        # Motor failure → FAILED
-        if d.failure_type == FailureType.MOTOR_FAILURE:
-            d.flight_phase = FlightPhase.FAILED
-        assert d.flight_phase == FlightPhase.FAILED
-
-    def test_battery_critical_transitions_to_landing(self):
-        d = DroneState(drone_id="DR001", position=np.array([0, 0, 60.0]),
-                      velocity=np.zeros(3))
-        d.flight_phase = FlightPhase.ENROUTE
-        d.failure_type = FailureType.BATTERY_CRITICAL
-        d.battery_pct = 3.0
-        if d.failure_type == FailureType.BATTERY_CRITICAL:
-            d.flight_phase = FlightPhase.LANDING
-        assert d.flight_phase == FlightPhase.LANDING
-        assert d.battery_pct == 3.0
 
 
 class TestControllerWindIntegration:

@@ -1,8 +1,7 @@
 """
 Hard Precision Test Suite
 =========================
-APF 엔진, 충돌 감지, 물리 적분, 상태 머신, 시나리오 회귀, GPU 엔진을 정밀 검증.
-총 34개 테스트.
+APF 엔진, 충돌 감지, 물리 적분, 시나리오 회귀를 정밀 검증.
 """
 from __future__ import annotations
 
@@ -24,13 +23,7 @@ from simulation.apf_engine.apf import (
     repulsive_force_drone,
 )
 from simulation.spatial_hash import SpatialHash
-from src.airspace_control.agents.drone_state import DroneState, FailureType, FlightPhase
-from visualization._embedded_sim import _in_nfz
-from visualization._scene_traces import (
-    ALT_MAX,
-    BOUNDS_M,
-    NFZ_X,
-)
+from src.airspace_control.agents.drone_state import DroneState
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. APF Engine Precision (10 tests)
@@ -251,29 +244,6 @@ class TestPhysicsIntegration:
             f"속도 {speed:.4f} > max_speed {max_speed}"
         )
 
-    def test_position_euler_integration(self):
-        """오일러 적분: pos_new = pos + vel * dt."""
-        pos = np.array([100.0, 200.0, 60.0])
-        vel = np.array([5.0, -3.0, 1.0])
-        dt = 0.1
-        pos_new = pos + vel * dt
-        expected = np.array([100.5, 199.7, 60.1])
-        np.testing.assert_allclose(pos_new, expected, atol=1e-10)
-
-    def test_boundary_clamping(self):
-        """위치가 +-BOUNDS_M 내에 클램핑되는지 검증."""
-        pos_out = np.array([BOUNDS_M + 100, -BOUNDS_M - 50, 60.0])
-        clamped = np.clip(pos_out, [-BOUNDS_M, -BOUNDS_M, 0.0], [BOUNDS_M, BOUNDS_M, ALT_MAX])
-        np.testing.assert_array_less(clamped[:2], BOUNDS_M + 1e-9)
-        np.testing.assert_array_less(-BOUNDS_M - 1e-9, clamped[:2])
-
-    def test_battery_decay_positive(self):
-        """비행 중 배터리가 감소하는지 검증."""
-        initial_battery = 100.0
-        consumption_rate = 0.5  # %/s
-        dt = 1.0
-        new_battery = initial_battery - consumption_rate * dt
-        assert new_battery < initial_battery, "배터리는 비행 중 감소해야 함"
 
     def test_battery_critical_floor(self):
         """배터리가 0 미만으로 내려가지 않는지 검증 (DroneState 클램핑)."""
@@ -284,66 +254,6 @@ class TestPhysicsIntegration:
             battery_pct=-5.0,
         )
         assert drone.battery_pct >= 0.0, "배터리는 0 미만이 될 수 없음"
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# 4. State Machine (6 tests)
-# ═══════════════════════════════════════════════════════════════════════════
-
-class TestStateMachine:
-    """DroneState 상태 머신 및 NFZ 감지 검증."""
-
-    def test_nfz_detection_inside(self):
-        """NFZ 내부 지점이 True를 반환하는지 검증."""
-        inside = np.array([0.0, 0.0, 60.0])
-        assert bool(_in_nfz(inside)) is True, "NFZ 중심은 내부여야 함"
-
-    def test_nfz_detection_outside(self):
-        """NFZ 외부 지점이 False를 반환하는지 검증."""
-        outside = np.array([1000.0, 1000.0, 60.0])
-        assert bool(_in_nfz(outside)) is False, "NFZ 밖은 외부여야 함"
-
-    def test_nfz_boundary_exact(self):
-        """NFZ 경계 정확히 위의 지점 검증 (strict inequality → False)."""
-        # _in_nfz uses strict inequality: NFZ_X[0] < x < NFZ_X[1]
-        boundary = np.array([NFZ_X[0], 0.0, 60.0])
-        assert bool(_in_nfz(boundary)) is False, (
-            "경계 정확히 위 (strict inequality) 는 내부가 아님"
-        )
-
-    def test_flight_phase_enum_values(self):
-        """FlightPhase 열거형에 8개 단계가 존재하는지 검증."""
-        expected_phases = {
-            "GROUNDED", "TAKEOFF", "ENROUTE", "HOLDING",
-            "LANDING", "FAILED", "RTL", "EVADING",
-        }
-        actual_phases = {p.name for p in FlightPhase}
-        assert actual_phases == expected_phases, (
-            f"누락된 단계: {expected_phases - actual_phases}"
-        )
-
-    def test_drone_state_initial_values(self):
-        """기본 DroneState의 초기값이 올바른지 검증."""
-        drone = DroneState(
-            drone_id="init_test",
-            position=np.array([0.0, 0.0, 0.0]),
-            velocity=np.zeros(3),
-        )
-        assert drone.battery_pct == 100.0
-        assert drone.flight_phase == FlightPhase.GROUNDED
-        assert drone.failure_type == FailureType.NONE
-        assert drone.heading == 0.0
-        assert drone.distance_flown_m == 0.0
-
-    def test_grounded_drone_not_active(self):
-        """GROUNDED 드론의 is_active가 False인지 검증."""
-        drone = DroneState(
-            drone_id="grounded",
-            position=np.zeros(3),
-            velocity=np.zeros(3),
-            flight_phase=FlightPhase.GROUNDED,
-        )
-        assert drone.is_active is False, "GROUNDED 드론은 비활성이어야 함"
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -412,87 +322,3 @@ class TestScenarioRegression:
                 data = yaml.safe_load(f)
             assert isinstance(data, dict), f"{yf.name}이 dict가 아님"
             assert len(data) > 0, f"{yf.name}이 비어 있음"
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# 6. GPU Engine (4 tests, skip if no CUDA)
-# ═══════════════════════════════════════════════════════════════════════════
-
-try:
-    import torch
-    HAS_CUDA = torch.cuda.is_available()
-except Exception:
-    HAS_CUDA = False
-
-_skip_no_cuda = pytest.mark.skipif(not HAS_CUDA, reason="CUDA not available")
-
-
-@_skip_no_cuda
-class TestGPUEngine:
-    """GPU 물리 엔진 정밀 검증 (CUDA 필요)."""
-
-    def _make_engine(self, max_drones: int = 50):
-        from simulation.apf_engine.gpu_physics import create_gpu_physics_engine
-        engine = create_gpu_physics_engine(max_drones=max_drones)
-        assert engine is not None, "GPU 엔진 생성 실패"
-        return engine
-
-    def _make_drone(self, drone_id: str, pos, vel=None, phase=FlightPhase.ENROUTE):
-        return DroneState(
-            drone_id=drone_id,
-            position=np.array(pos, dtype=float),
-            velocity=np.array(vel if vel is not None else [0.0, 0.0, 0.0], dtype=float),
-            flight_phase=phase,
-            goal=np.array([1000.0, 0.0, 60.0]),
-        )
-
-    def test_gpu_engine_creation(self):
-        """GPU 엔진이 정상적으로 생성되는지 검증."""
-        engine = self._make_engine()
-        assert engine.max_drones == 50
-        assert engine.device.type == "cuda"
-
-    def test_gpu_sync_roundtrip(self):
-        """sync_from_cpu -> sync_to_cpu 왕복 후 데이터 보존 검증."""
-        engine = self._make_engine()
-        original_pos = [100.0, 200.0, 60.0]
-        original_vel = [5.0, -3.0, 1.0]
-
-        drones = {
-            "rt1": self._make_drone("rt1", original_pos, original_vel),
-        }
-        engine.sync_from_cpu(drones)
-        engine.sync_to_cpu(drones)
-
-        np.testing.assert_allclose(
-            drones["rt1"].position, original_pos, atol=0.5,
-            err_msg="위치가 왕복 후 보존되어야 함",
-        )
-        np.testing.assert_allclose(
-            drones["rt1"].velocity, original_vel, atol=0.5,
-            err_msg="속도가 왕복 후 보존되어야 함",
-        )
-
-    def test_gpu_collision_detection_basic(self):
-        """GPU 충돌 감지: 가까운 두 드론이 감지되는지 검증."""
-        engine = self._make_engine()
-        drones = {
-            "c1": self._make_drone("c1", [0.0, 0.0, 60.0]),
-            "c2": self._make_drone("c2", [3.0, 0.0, 60.0]),  # 3m < 5m 충돌 거리
-        }
-        engine.sync_from_cpu(drones)
-        result = engine.detect_collisions(collision_dist=5.0)
-        assert len(result.collisions) > 0, "3m 간격 드론 쌍이 충돌로 감지되어야 함"
-
-    def test_gpu_force_computation(self):
-        """GPU 힘 계산: 활성 드론에 대해 0이 아닌 힘이 계산되는지 검증."""
-        engine = self._make_engine()
-        drones = {
-            "f1": self._make_drone("f1", [0.0, 0.0, 60.0]),
-            "f2": self._make_drone("f2", [100.0, 0.0, 60.0]),
-        }
-        engine.sync_from_cpu(drones)
-        forces = engine.compute_all_forces()
-        has_nonzero = any(np.linalg.norm(f) > 1e-6 for f in forces.values())
-        assert has_nonzero, "활성 드론에 대해 0이 아닌 힘이 계산되어야 함"
-

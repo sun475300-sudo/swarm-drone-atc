@@ -234,7 +234,7 @@ def make_layout(sim: SimState) -> html.Div:
                             html.Div([
                                 dcc.Checklist(
                                     id="wind-check",
-                                    options=[{"label": " 🌬 바람 (2 m/s 동남풍)", "value": "on"}],
+                                    options=[{"label": " 🌬 바람 (2.5 m/s 북서풍)", "value": "on"}],
                                     value=[],
                                     style={"color": "#c9d1d9", "fontSize": "11px",
                                            "marginTop": "14px"},
@@ -267,13 +267,13 @@ def make_layout(sim: SimState) -> html.Div:
 
                             html.Hr(style={"borderColor": "#21262d", "margin": "14px 0"}),
 
-                            # GPU 메트릭
-                            html.Div("🟢 GPU 가속",
+                            # 연산 정보
+                            html.Div("⚙ 연산",
                                      style={"color": "#00ff88", "fontSize": "12px",
                                             "fontWeight": "600", "marginBottom": "8px"}),
                             html.Div(id="gpu-stats"),
 
-                            # GPU 사용률 상세
+                            # 연산 부하
                             html.Div(id="gpu-utilization",
                                      style={"marginTop": "6px"}),
 

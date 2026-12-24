@@ -102,6 +102,20 @@ def _translate_scenario(raw: dict[str, Any]) -> dict[str, Any]:
     return cfg
 
 
+def _load_scenario(name: str) -> dict[str, Any]:
+    yaml_path = _SCENARIO_DIR / f"{name}.yaml"
+    if not yaml_path.exists():
+        raise FileNotFoundError(f"시나리오 파일 없음: {yaml_path}\n사용 가능: {list_scenarios()}")
+    return yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+
+
+def scenario_config(name: str) -> dict[str, Any]:
+    """명명된 시나리오의 SwarmSimulator 설정 (실행 시간은 제외)."""
+    cfg = _translate_scenario(_load_scenario(name))
+    cfg.pop("_duration_s", None)
+    return cfg
+
+
 # ── 시나리오 목록 ─────────────────────────────────────────────────────────
 
 def list_scenarios() -> list[str]:
@@ -123,17 +137,7 @@ def run_scenario(
     """
     from simulation.simulator import SwarmSimulator
 
-    yaml_path = _SCENARIO_DIR / f"{scenario_name}.yaml"
-    if not yaml_path.exists():
-        available = list_scenarios()
-        raise FileNotFoundError(
-            f"시나리오 파일 없음: {yaml_path}\n"
-            f"사용 가능: {available}"
-        )
-
-    with open(yaml_path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
-
+    raw = _load_scenario(scenario_name)
     scenario_cfg = _translate_scenario(raw)
     configured_duration = scenario_cfg.pop("_duration_s", 600.0)
     duration_s = float(configured_duration if duration_override_s is None else duration_override_s)
@@ -248,10 +252,7 @@ def main() -> None:
     if args.list or not args.scenario:
         print("사용 가능한 시나리오:")
         for name in list_scenarios():
-            yaml_path = _SCENARIO_DIR / f"{name}.yaml"
-            with open(yaml_path, encoding="utf-8") as f:
-                raw = yaml.safe_load(f)
-            desc = raw.get("description", "").replace("\u2014", "-")
+            desc = _load_scenario(name).get("description", "").replace("\u2014", "-")
             print(f"  {name:<35} {desc}")
         return
 

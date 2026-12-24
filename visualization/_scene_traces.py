@@ -3,10 +3,6 @@
 
 All functions are pure (side-effect-free) except those that read from a
 SimState instance (build_figure, _sector_overlay, _threat_heatmap_overlay).
-This module intentionally owns the airspace constants so that
-visualization/simulator_3d.py can import them from here — avoiding a circular
-dependency during the PR#B refactor (constants will migrate to _domain.py in
-PR#C).
 """
 
 from __future__ import annotations
@@ -20,6 +16,8 @@ from simulation.apf_engine.apf import (
     APFState,
     compute_total_force,
 )
+from simulation.cbs_planner.cbs import GRID_RESOLUTION
+from simulation.simulator import SwarmSimulator
 from simulation.threat_assessment import ThreatLevel
 from src.airspace_control.agents.drone_state import (
     DroneState,
@@ -32,31 +30,17 @@ if TYPE_CHECKING:
 
 
 # ─────────────────────────────────────────────────────────────
-# 공역 상수  (will be moved to _domain.py in PR#C)
+# 공역 상수
 # ─────────────────────────────────────────────────────────────
 BOUNDS_M   = 5000.0   # ±5 km
 ALT_MAX    = 120.0    # m AGL
 ALT_MIN    = 30.0     # m AGL
 CRUISE_ALT = 60.0     # 기본 순항 고도
 
-# NFZ — 중심 1 km × 1 km 박스
-NFZ_X = (-500.0, 500.0)
-NFZ_Y = (-500.0, 500.0)
-NFZ_Z = (0.0, 120.0)
-
-# 착륙 패드 (x, y, z=0)
-LANDING_PADS: dict[str, np.ndarray] = {
-    "PAD_NW":     np.array([-3000.0,  3000.0, 0.0]),
-    "PAD_NE":     np.array([ 3000.0,  3000.0, 0.0]),
-    "PAD_SW":     np.array([-3000.0, -3000.0, 0.0]),
-    "PAD_SE":     np.array([ 3000.0, -3000.0, 0.0]),
-    "PAD_CENTER": np.array([    0.0,     0.0, 0.0]),
-}
+# 비행금지구역과 착륙장은 엔진 값을 그대로 그린다
+NFZ_RADIUS_M = SwarmSimulator.NFZ[0]["radius_m"]
+LANDING_PADS = SwarmSimulator.LANDING_PADS
 _PAD_LIST = list(LANDING_PADS.values())
-
-# 회랑 웨이포인트 (m 단위)
-CORRIDOR_EW = [np.array([x * 1000, 0.0, 60.0]) for x in (-5, -2.5, 0, 2.5, 5)]
-CORRIDOR_NS = [np.array([0.0, y * 1000, 80.0]) for y in (-5, -2.5, 0, 2.5, 5)]
 
 # 비행 단계별 색상
 PHASE_COLORS: dict[FlightPhase, str] = {
@@ -90,38 +74,26 @@ CAMERA_PRESETS: dict[str, dict] = {
     "NFZ 클로즈업": dict(eye=dict(x=0.4, y=-0.5, z=0.3), up=dict(x=0, y=0, z=1)),
 }
 
-# 장애물 포인트 (NFZ 경계 샘플)
-_NFZ_OBSTACLES: list[np.ndarray] = [
-    np.array([  0.0,    0.0, CRUISE_ALT]),
-    np.array([ 500.0,   0.0, CRUISE_ALT]),
-    np.array([-500.0,   0.0, CRUISE_ALT]),
-    np.array([  0.0,  500.0, CRUISE_ALT]),
-    np.array([  0.0, -500.0, CRUISE_ALT]),
-    np.array([ 400.0,  400.0, CRUISE_ALT]),
-    np.array([-400.0,  400.0, CRUISE_ALT]),
-    np.array([ 400.0, -400.0, CRUISE_ALT]),
-    np.array([-400.0, -400.0, CRUISE_ALT]),
-]
-
-
 # ─────────────────────────────────────────────────────────────
 # 3D Figure 생성
 # ─────────────────────────────────────────────────────────────
 
+def _nfz_circle(points: int = 48) -> tuple[np.ndarray, np.ndarray]:
+    angle = np.linspace(0.0, 2.0 * np.pi, points, endpoint=False)
+    return NFZ_RADIUS_M * np.cos(angle), NFZ_RADIUS_M * np.sin(angle)
+
+
 def _nfz_mesh() -> go.Mesh3d:
-    """NFZ 반투명 박스"""
-    x0, x1 = NFZ_X
-    y0, y1 = NFZ_Y
-    z0, z1 = NFZ_Z
-    vx = [x0, x1, x1, x0, x0, x1, x1, x0]
-    vy = [y0, y0, y1, y1, y0, y0, y1, y1]
-    vz = [z0, z0, z0, z0, z1, z1, z1, z1]
-    ii = [0, 0,  4, 4,  0, 0,  2, 2,  0, 0,  1, 1]
-    jj = [1, 2,  5, 6,  1, 5,  3, 7,  3, 7,  2, 6]
-    kk = [2, 3,  6, 7,  5, 4,  7, 6,  7, 4,  6, 5]
+    """NFZ 반투명 원기둥 옆면"""
+    x, y = _nfz_circle()
+    n = len(x)
+    lower = np.arange(n)
+    after = (lower + 1) % n
     return go.Mesh3d(
-        x=vx, y=vy, z=vz,
-        i=ii, j=jj, k=kk,
+        x=np.tile(x, 2), y=np.tile(y, 2), z=np.repeat([0.0, ALT_MAX], n),
+        i=np.concatenate([lower, after]),
+        j=np.concatenate([after, after + n]),
+        k=np.concatenate([lower + n, lower + n]),
         color="#FF1744",
         opacity=0.25,
         flatshading=True,
@@ -133,45 +105,16 @@ def _nfz_mesh() -> go.Mesh3d:
 
 
 def _nfz_edges() -> list[go.Scatter3d]:
-    """NFZ 외곽선"""
-    x0, x1 = NFZ_X
-    y0, y1 = NFZ_Y
-    traces = []
-    for z in NFZ_Z:
-        traces.append(go.Scatter3d(
-            x=[x0, x1, x1, x0, x0],
-            y=[y0, y0, y1, y1, y0],
-            z=[z, z, z, z, z],
+    """NFZ 위아래 외곽선"""
+    x, y = _nfz_circle()
+    return [
+        go.Scatter3d(
+            x=np.append(x, x[0]), y=np.append(y, y[0]), z=np.full(len(x) + 1, z),
             mode="lines",
             line=dict(color="#FF5252", width=4, dash="dot"),
             showlegend=False, hoverinfo="skip",
-        ))
-    # 수직 모서리
-    for cx, cy in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]:
-        traces.append(go.Scatter3d(
-            x=[cx, cx], y=[cy, cy], z=list(NFZ_Z),
-            mode="lines",
-            line=dict(color="#FF5252", width=1, dash="dot"),
-            showlegend=False, hoverinfo="skip",
-        ))
-    return traces
-
-
-def _corridor_traces() -> list[go.Scatter3d]:
-    """회랑 중심선"""
-    def make(pts, color, name):
-        return go.Scatter3d(
-            x=[p[0] for p in pts],
-            y=[p[1] for p in pts],
-            z=[p[2] for p in pts],
-            mode="lines",
-            line=dict(color=color, width=8),
-            opacity=0.75,
-            name=name,
         )
-    return [
-        make(CORRIDOR_EW, "#448AFF", "동서 회랑 (60 m)"),
-        make(CORRIDOR_NS, "#69F0AE", "남북 회랑 (80 m)"),
+        for z in (0.0, ALT_MAX)
     ]
 
 
@@ -339,8 +282,8 @@ def _apf_vector_field(drones: list[DroneState], wind: np.ndarray) -> list:
             goal[2] = z_sample
 
             force = compute_total_force(
-                probe, goal, neighbors, _NFZ_OBSTACLES,
-                wind_speed=wind_speed,
+                probe, goal, neighbors, [],
+                wind_speed=wind_speed, repulsion_scale=GRID_RESOLUTION**3,
             )
             mag = float(np.linalg.norm(force))
             if mag < 0.01:
@@ -356,22 +299,24 @@ def _apf_vector_field(drones: list[DroneState], wind: np.ndarray) -> list:
     if not gx:
         return []
 
-    mags = np.sqrt(np.array(fu)**2 + np.array(fv)**2 + np.array(fw)**2)
-    max_mag = float(np.max(mags)) if len(mags) > 0 else 1.0
-
-    return [go.Cone(
-        x=gx, y=gy, z=gz,
-        u=fu, v=fv, w=fw,
-        sizemode="scaled",
-        sizeref=max_mag * 2.0,
-        anchor="tail",
-        colorscale=[[0, "#1a237e"], [0.5, "#42A5F5"], [1, "#FF7043"]],
-        cmin=0, cmax=max_mag,
-        opacity=0.4,
-        showscale=False,
-        name="APF 벡터 필드",
-        hovertemplate="Force: %{u:.1f}, %{v:.1f}, %{w:.1f}<extra>APF</extra>",
+    vectors = np.column_stack([fu, fv, fw])
+    longest = float(np.linalg.norm(vectors, axis=1).max())
+    return [_vector_lines(
+        np.column_stack([gx, gy, gz]), vectors * [400.0 / longest, 400.0 / longest, 0.0],
+        color="#42A5F5", width=3, name="APF 벡터 필드",
     )]
+
+
+def _vector_lines(starts: np.ndarray, vectors: np.ndarray, color: str, width: float, name: str) -> go.Scatter3d:
+    """시작점에서 벡터만큼 뻗은 선분들. 높이 축척이 수평과 달라 Cone은 화면을 덮으므로 쓰지 않는다."""
+    ends = starts + vectors
+    x, y, z = (
+        [v for a, b in zip(starts[:, k], ends[:, k], strict=True) for v in (float(a), float(b), None)] for k in range(3)
+    )
+    return go.Scatter3d(
+        x=x, y=y, z=z, mode="lines", line=dict(color=color, width=width),
+        opacity=0.8, name=name, hoverinfo="skip", showlegend=True,
+    )
 
 
 def _wind_arrow(wind: np.ndarray) -> list[go.Scatter3d]:
@@ -495,10 +440,6 @@ def build_figure(sim: SimState) -> go.Figure:
     # NFZ
     fig.add_trace(_nfz_mesh())
     for t in _nfz_edges():
-        fig.add_trace(t)
-
-    # 회랑
-    for t in _corridor_traces():
         fig.add_trace(t)
 
     # 착륙 패드 (헬리패드 링)
@@ -627,8 +568,7 @@ def build_figure(sim: SimState) -> go.Figure:
     # NFZ 근접 경고 (NFZ 경계 200m 이내 활성 드론)
     nfz_warn = [d for d in drones if d.is_active and d.flight_phase not in
                 (FlightPhase.GROUNDED, FlightPhase.LANDING)
-                and NFZ_X[0] - 200 < d.position[0] < NFZ_X[1] + 200
-                and NFZ_Y[0] - 200 < d.position[1] < NFZ_Y[1] + 200]
+                and np.hypot(d.position[0], d.position[1]) < NFZ_RADIUS_M + 200]
     if nfz_warn:
         fig.add_trace(go.Scatter3d(
             x=[d.position[0] for d in nfz_warn],
@@ -646,30 +586,12 @@ def build_figure(sim: SimState) -> go.Figure:
             name="NFZ 경고",
         ))
 
-    # 속도 벡터 — Cone 3D (활성 드론 최대 30기)
-    active = [d for d in drones if d.is_active and d.speed > 0.5][:30]
+    # 진행 방향 — 지금 속도로 15초 뒤 위치까지 이은 선
+    active = [d for d in drones if d.is_active and d.speed > 0.5]
     if active:
-        cx, cy, cz, cu, cv, cw = [], [], [], [], [], []
-        for d in active:
-            cx.append(d.position[0])
-            cy.append(d.position[1])
-            cz.append(d.position[2])
-            cu.append(float(d.velocity[0]))
-            cv.append(float(d.velocity[1]))
-            cw.append(float(d.velocity[2]))
-        max_spd = max(d.speed for d in active)
-        fig.add_trace(go.Cone(
-            x=cx, y=cy, z=cz,
-            u=cu, v=cv, w=cw,
-            sizemode="scaled",
-            sizeref=max_spd * 1.2,
-            anchor="tail",
-            colorscale=[[0, "#26C6DA"], [0.5, "#80CBC4"], [1, "#FFD54F"]],
-            cmin=0, cmax=max_spd,
-            opacity=0.7,
-            showscale=False,
-            name="속도 벡터",
-            hovertemplate="속도: %{u:.1f}, %{v:.1f}, %{w:.1f}<extra></extra>",
+        fig.add_trace(_vector_lines(
+            np.array([d.position for d in active]), np.array([d.velocity for d in active]) * 15.0,
+            color="#FFD54F", width=3, name="15초 뒤 위치",
         ))
 
     fig.update_layout(

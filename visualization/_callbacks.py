@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
 import plotly.graph_objects as go
 from dash import Input, Output, State, callback_context, html
 
@@ -48,10 +47,12 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
         Input("btn-pause", "n_clicks"),
         Input("btn-reset", "n_clicks"),
         State("slider-drones", "value"),
+        State("dropdown-scenario", "value"),
+        State("wind-check", "value"),
         State("store-run", "data"),
         prevent_initial_call=True,
     )
-    def _ctrl(start, pause, reset, n_drones, running):
+    def _ctrl(start, pause, reset, n_drones, scenario, wind, running):
         ctx = callback_context
         if not ctx.triggered:
             return running
@@ -64,7 +65,8 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
             return False
         if btn == "btn-reset":
             sim.running = False
-            sim.reset(int(n_drones or 30))
+            sim.reset(int(n_drones or 30), scenario or "default")
+            sim.set_wind(bool(wind))
             return False
         return running
 
@@ -75,7 +77,7 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
     )
     def _wind(value):
         with sim.lock:
-            sim.wind = np.array([2.0, -1.5, 0.0]) if (value and "on" in value) else np.zeros(3)
+            sim.set_wind(bool(value))
         return ""
 
     @app.callback(
@@ -108,9 +110,10 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
     @app.callback(
         Output("_dummy-scenario", "children"),
         Input("dropdown-scenario", "value"),
+        State("wind-check", "value"),
         prevent_initial_call=True,
     )
-    def _apply_scenario(scenario: str):
+    def _apply_scenario(scenario: str, wind):
         drone_counts = {
             "default":                      30,
             "high_density":                 80,
@@ -125,7 +128,8 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
         }
         n = drone_counts.get(scenario, 30)
         sim.running = False
-        sim.reset(n)
+        sim.reset(n, scenario)
+        sim.set_wind(bool(wind))
         return ""
 
     @app.callback(
@@ -376,33 +380,10 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
             showlegend=False, height=60,
         )
 
-        # ── GPU 메트릭 패널
-        try:
-            from simulation.apf_engine import get_apf_backend_info
-            gpu_info = get_apf_backend_info()
-            gpu_name = gpu_info.get("gpu", "N/A") or "CPU"
-            gpu_backend = gpu_info.get("backend", "numpy")
-            gpu_vram = gpu_info.get("vram_gb", "")
-            is_gpu = gpu_info.get("device", "cpu") != "cpu" and gpu_name != "CPU"
-            mode_label = "GPU" if is_gpu else "CPU"
-            mode_color = "#00ff88" if is_gpu else "#FF9800"
-            gpu_children = [
-                _stat("연산 모드", mode_label),
-                _stat("백엔드", gpu_backend),
-                _stat("디바이스", gpu_name),
-            ]
-            if gpu_vram:
-                gpu_children.append(_stat("VRAM", f"{gpu_vram} GB"))
-            if gpu_info.get("n_gpus", 0) > 1:
-                gpu_children.append(_stat("GPU 수", str(gpu_info["n_gpus"])))
-            if gpu_info.get("multi_gpu"):
-                gpu_children.append(_stat("멀티GPU", "활성"))
-        except Exception:
-            gpu_children = [_stat("연산 모드", "CPU"), _stat("백엔드", "numpy-cpu")]
-            mode_color = "#FF9800"
-        gpu_div = html.Div(gpu_children)
+        # ── 연산 패널 (엔진은 CPU로 계산한다. GPU 비교는 scripts/benchmark_gpu.py)
+        gpu_div = html.Div([_stat("연산 모드", "CPU"), _stat("백엔드", "NumPy")])
 
-        # ── GPU 사용률 (타이밍 기반)
+        # ── 연산 부하 (타이밍 기반)
         gpu_util_children = []
         if tick_times:
             recent = tick_times[-20:]
@@ -410,9 +391,9 @@ def register_callbacks(app: dash.Dash, sim: SimState) -> None:
             max_tick = max(recent)
             gpu_util_children.append(_stat("평균 틱", f"{avg_tick:.1f} ms"))
             gpu_util_children.append(_stat("최대 틱", f"{max_tick:.1f} ms"))
-            load_pct = min(avg_tick / 100.0 * 100, 100)
+            load_pct = min(avg_tick / 50.0 * 100, 100)  # 화면 한 틱은 50 ms
             gpu_util_children.append(
-                _gpu_progress_bar("연산 부하", load_pct, 100.0, color=mode_color))
+                _gpu_progress_bar("연산 부하", load_pct, 100.0, color="#FF9800"))
         gpu_util_div = html.Div(gpu_util_children)
 
         # ── FPS / 틱 레이트

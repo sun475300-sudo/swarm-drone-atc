@@ -169,13 +169,11 @@ class TestVisualizationImports:
 
     def test_simulator_3d_imports(self):
         import visualization.simulator_3d as sim3d
-        assert hasattr(sim3d, 'build_figure')
-        assert hasattr(sim3d, 'SimState')
-        assert hasattr(sim3d, '_sector_overlay')
-        assert hasattr(sim3d, '_threat_heatmap_overlay')
+        assert len(sim3d.SIM.drones) == 30
+        assert sim3d.app.layout is not None
 
     def test_simstate_has_subsystems(self):
-        from visualization.simulator_3d import SimState
+        from visualization._domain import SimState
         state = SimState()
         assert hasattr(state, 'threat_engine')
         assert hasattr(state, 'sector_mgr')
@@ -184,7 +182,7 @@ class TestVisualizationImports:
         assert hasattr(state, 'tick_times_ms')
 
     def test_simstate_reset_clears_subsystems(self):
-        from visualization.simulator_3d import SimState
+        from visualization._domain import SimState
         state = SimState()
         state.threat_engine.assess(collision_count=1)
         state.timeline.add("TEST", t=1.0)
@@ -195,7 +193,8 @@ class TestVisualizationImports:
         assert len(state.tick_times_ms) == 0
 
     def test_build_figure_runs(self):
-        from visualization.simulator_3d import SimState, build_figure
+        from visualization._domain import SimState
+        from visualization._scene_traces import build_figure
         state = SimState()
         state.reset(5)
         fig = build_figure(state)

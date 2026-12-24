@@ -2,7 +2,7 @@
 
 [전체 순서 · All](README.md) · [← 이전](09-project.md)
 
-파일 276개 · 53개 경로
+파일 277개 · 53개 경로
 
 ## [archive/browser-checks/screenshots](../../archive/browser-checks/screenshots) (8)
 
@@ -418,7 +418,7 @@
 - [`sdacs-deploy-linux.tgz`](../../archive/site-packages/sdacs-deploy-linux.tgz)
 - [`sdacs-deploy.tgz`](../../archive/site-packages/sdacs-deploy.tgz)
 
-## [docs/archive](../../docs/archive) (18)
+## [docs/archive](../../docs/archive) (19)
 
 - [`_RESUME_STATUS_20260421.md`](../../docs/archive/_RESUME_STATUS_20260421.md)
 - [`ADDITIONAL_WORK_PLAN_2026-05-15.md`](../../docs/archive/ADDITIONAL_WORK_PLAN_2026-05-15.md)
@@ -434,6 +434,7 @@
 - [`REFACTOR_DESIGN_2026-05-18.md`](../../docs/archive/REFACTOR_DESIGN_2026-05-18.md)
 - [`REGRESSION_NOTES_2026-04-26.md`](../../docs/archive/REGRESSION_NOTES_2026-04-26.md)
 - [`RUFF_AUDIT_2026-05-03.md`](../../docs/archive/RUFF_AUDIT_2026-05-03.md)
+- [`STATUS_REPORT.md`](../../docs/archive/STATUS_REPORT.md)
 - [`TASK_LIST_2026-04-25.md`](../../docs/archive/TASK_LIST_2026-04-25.md)
 - [`verification_report.md`](../../docs/archive/verification_report.md)
 - [`WEATHER_DISTURBANCE_SMOKE_2026-05-18.md`](../../docs/archive/WEATHER_DISTURBANCE_SMOKE_2026-05-18.md)

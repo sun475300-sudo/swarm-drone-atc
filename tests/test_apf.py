@@ -164,3 +164,17 @@ class TestAPFWindyMode:
         rep_calm = np.linalg.norm(f_calm.get("A", np.zeros(3)))
         rep_wind = np.linalg.norm(f_wind.get("A", np.zeros(3)))
         assert rep_wind >= rep_calm
+
+
+def test_equal_inputs_ignore_python_hash_randomization(monkeypatch):
+    from simulation.apf_engine import apf
+
+    state = APFState(drone_id="DR044", position=np.array([0.0, 0.0, 60.0]), velocity=np.zeros(3))
+    goal = np.array([40.0, 0.0, 60.0])
+    monkeypatch.setattr(apf, "attractive_force", lambda *args: np.zeros(3))
+    monkeypatch.setattr(apf, "hash", lambda value: 1, raising=False)
+    first = apf.compute_total_force(state, goal, [], [])
+    monkeypatch.setattr(apf, "hash", lambda value: 2, raising=False)
+    second = apf.compute_total_force(state, goal, [], [])
+    assert np.linalg.norm(first) > 0
+    np.testing.assert_array_equal(first, second)

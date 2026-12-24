@@ -48,7 +48,7 @@
 
 | 기준 id | 차원 | 심각도 | 증거 |
 |---|---|---|---|
-| `repro-pinned-deps` | reproducibility | CRITICAL | `requirements.lock.txt`·`Dockerfile.reproducible`·`docs/REPRODUCIBILITY.md`·`scripts/independent_reproduction.sh` |
+| `repro-pinned-deps` | reproducibility | CRITICAL | `requirements.lock.txt`·`docker/Dockerfile.reproducible`·`docs/REPRODUCIBILITY.md`·`scripts/independent_reproduction.sh` |
 | `license-file` | licensing | CRITICAL | `LICENSE` |
 | `archival-durable` | archival | CRITICAL | `.zenodo.json`·`CITATION.cff` **+ Phase 489 판정 REDUNDANT** |
 | `citation-metadata` | identity | IMPORTANT | `CITATION.cff`·`.zenodo.json` |

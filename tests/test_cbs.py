@@ -51,3 +51,25 @@ class TestGridResolution:
     def test_reasonable_range(self):
         # 격자 해상도가 1~500m 사이여야 함
         assert 1.0 <= GRID_RESOLUTION <= 500.0
+
+
+def test_equal_cost_branches_ignore_object_addresses(monkeypatch):
+    from itertools import count
+
+    from simulation.cbs_planner import cbs
+
+    bounds = {"x": [0, 2], "y": [0, 2], "z": [0, 1]}
+    starts = {"A": GridNode(0, 1, 0), "B": GridNode(1, 0, 0)}
+    goals = {"A": GridNode(2, 1, 0), "B": GridNode(1, 2, 0)}
+    paths = []
+    for direction in [1, -1]:
+        addresses = count(1, direction)
+        monkeypatch.setattr(cbs, "id", lambda obj: next(addresses), raising=False)
+        paths.append(cbs.cbs_plan(starts, goals, bounds))
+    assert paths[0] == paths[1]
+    assert cbs.detect_conflict(paths[0]) is None
+    assert paths[0]["A"][1] == starts["A"]
+    # A zero node budget still returns the initial candidate for analysis.
+    baseline = cbs.cbs_plan(starts, goals, bounds, max_ct_nodes=0)
+    assert set(baseline) == set(starts)
+    assert cbs.detect_conflict(baseline) is not None

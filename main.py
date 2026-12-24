@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import os
 import sys
 
@@ -64,11 +65,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
     print(result.summary_table())
 
     # 이벤트 타임라인 요약
-    events = sim.analytics.events
-    event_counts: dict[str, int] = {}
-    for ev in events:
-        event_counts[ev["type"]] = event_counts.get(ev["type"], 0) + 1
-
+    event_counts = sim.analytics.event_counts
     if event_counts:
         print("\n┌──────────────────────────────┬──────────────────┐")
         print("│ 이벤트 유형                  │ 발생 횟수        │")
@@ -105,7 +102,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
         out_path = Path(output_arg)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(result.to_dict(), f, indent=2, sort_keys=True)
+            json.dump(result.to_report_dict(), f, indent=2, sort_keys=True, allow_nan=False)
         print(f"[simulate] wrote {out_path}")
 
 
@@ -114,6 +111,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
 def cmd_scenario(args: argparse.Namespace) -> None:
     """명명된 시나리오를 n회 실행하고 집계 KPI를 출력 (--list 시 시나리오 목록만 표시)"""
     _setup_logging(getattr(args, "log_level", "INFO"))
+    from simulation.analytics import report_values
     from simulation.scenario_runner import list_scenarios, run_scenario
 
     if args.list or not args.name:
@@ -145,24 +143,29 @@ def cmd_scenario(args: argparse.Namespace) -> None:
         n_runs=runs,
         seed=seed,
         duration_override_s=duration_override_s,
+        verbose=False,
     )
 
+    results = [report_values(row) for row in results]
     for i, row in enumerate(results):
         print(f"-- Run #{i+1} --")
         for k, v in row.items():
             if k not in ("run_idx", "config_params"):
-                print(f"  {k}: {v}")
+                print(f"  {k}: {v if v is not None else 'N/A'}")
         print()
 
-    if runs > 1:
+    valid = [r for r in results if "error" not in r and r.get("collision_count", -1) >= 0]
+    if runs > 1 and valid:
         import numpy as np
-        numeric_keys = [k for k, v in results[0].items()
-                        if isinstance(v, (int, float)) and k != "run_idx"]
-        print("==== 집계 결과 ====")
-        for k in numeric_keys:
-            vals = [r[k] for r in results if k in r]
-            print(f"  {k}: mean={np.mean(vals):.3f}  std={np.std(vals):.3f}")
-        print()
+        print(f"==== 집계 결과 ({len(valid)}/{runs}) ====")
+        for key in valid[0]:
+            if key in ("seed", "run_idx"):
+                continue
+            vals = [r[key] for r in valid if isinstance(r.get(key), (int, float))]
+            if vals:
+                print(f"  {key}: mean={np.mean(vals):.3f}  std={np.std(vals):.3f}  n={len(vals)}")
+    if len(valid) != runs:
+        raise SystemExit(1)
 
 
 # ── monte-carlo ──────────────────────────────────────────────
@@ -294,7 +297,7 @@ def cmd_visualize(args: argparse.Namespace) -> None:
 
     print(f"\n🛸 3D 실시간 대시보드 시작: http://127.0.0.1:{port}")
     print("  ▶ 시작 버튼을 눌러 시뮬레이션을 실행하세요.\n")
-    app.run(debug=False, host="0.0.0.0", port=port)
+    app.run(debug=False, host=getattr(args, "host", "0.0.0.0"), port=port)
 
 
 # ── visualize-3d ────────────────────────────────────────────
@@ -547,6 +550,7 @@ def main() -> None:
 
     # ── visualize ───────────────────────────────────────────────
     p_vis = sub.add_parser("visualize", help="3D 대시보드 실행 (Dash/Plotly)")
+    p_vis.add_argument("--host", default="0.0.0.0", help="대시보드 바인드 호스트")
     p_vis.add_argument("--port",     type=int,   default=8050, help="대시보드 포트")
     p_vis.add_argument("--drones",   type=int,   default=30, help="데모 드론 수")
     p_vis.add_argument("--log-level", default="INFO")
@@ -589,6 +593,11 @@ def main() -> None:
     p_ops.add_argument("--stem", default=None, help="artifact filename stem")
 
     args = parser.parse_args()
+    if args.command in ("simulate", "scenario"):
+        if args.duration is not None and (not math.isfinite(args.duration) or args.duration <= 0):
+            parser.error("--duration must be finite and positive")
+        if getattr(args, "drones", 1) < 1 or getattr(args, "runs", 1) < 1:
+            parser.error("--drones and --runs must be positive")
 
     dispatch = {
         "simulate":      cmd_simulate,

@@ -71,12 +71,8 @@ def _make_fake_sim_modules():
             for event in ("CONFLICT", "CONFLICT", "NEAR_MISS", "ADVISORY_ISSUED"):
                 self.analytics.record_event(event, 0.1)
 
-        def _spawn_drones(self) -> None:
-            return None
-
-        def _apf_batch_loop(self):
-            if False:
-                yield  # generator 형태 유지
+        def start(self) -> None:
+            self.env.process(self.controller.run())
 
     fake_sim = types.SimpleNamespace(SwarmSimulator=FakeSwarmSimulator)
     fake_apf = types.SimpleNamespace(

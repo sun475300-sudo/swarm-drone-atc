@@ -693,7 +693,7 @@ graph TD
 ## 16. 참고 문서
 
 - [`SIMULATOR_ULTRA_PLAN.md`](SIMULATOR_ULTRA_PLAN.md) — 9 트랙 개요
-- [`STATUS_REPORT.md`](../STATUS_REPORT.md) — 본 세션 PR 머지 현황
+- [`STATUS_REPORT.md`](archive/STATUS_REPORT.md) — 본 세션 PR 머지 현황
 - [`ULTRA_PLAN.md`](ULTRA_PLAN.md) — Phase 691-755 잔여 5항목
 - 시뮬레이터 본체: `swarm_3d_simulator.html` 7,515 line (Phase 1 완료 후)
 - ATC 콘솔 구현 커밋: `eecfd81` (2026-06-04)

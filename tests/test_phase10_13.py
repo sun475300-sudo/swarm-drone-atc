@@ -374,6 +374,8 @@ class TestIntegrationPhase10to13:
     def test_simulation_result_acceptance(self):
         r = SimulationResult(
             collision_count=0,
+            conflicts_total=20,
+            completed_legs=4,
             conflict_resolution_rate_pct=99.8,
             route_efficiency_mean=1.05,
         )

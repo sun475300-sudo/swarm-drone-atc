@@ -4,11 +4,11 @@
 # reproduce every number in our paper bit-for-bit identically (within FP tolerance).
 #
 # What this image does NOT contain:
-#   - GPU / CUDA — for that use Dockerfile.gpu
+#   - GPU / CUDA — for that use docker/Dockerfile.gpu
 #   - Dash UI deps — this image is headless-only
 #
 # Build:
-#   docker build -t sdacs-repro:0.1.0 -f Dockerfile.reproducible .
+#   docker build -t sdacs-repro:0.1.0 -f docker/Dockerfile.reproducible .
 #
 # Run (a single scenario with deterministic seed):
 #   docker run --rm -v "$(pwd)/results:/app/results" sdacs-repro:0.1.0 \

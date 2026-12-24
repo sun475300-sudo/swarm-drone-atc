@@ -144,7 +144,7 @@ def _build_check_map(root: pathlib.Path) -> dict[str, tuple[bool, str]]:
         "conftest.py", "pyproject.toml",
         "requirements.txt", "requirements.lock.txt",
         ".gitignore", "Makefile",
-        "Dockerfile", "Dockerfile.reproducible",
+        "Dockerfile", "docker/Dockerfile.reproducible",
         "LICENSE", "CODE_OF_CONDUCT.md", "SECURITY.md",
         "simulation/curriculum_slide_package.py",
         "simulation/onboarding_automation.py",
@@ -158,7 +158,7 @@ def _build_check_map(root: pathlib.Path) -> dict[str, tuple[bool, str]]:
 
     has_arch = e["CLAUDE.md"] or e["docs/ARCHITECTURE.md"]
     has_ci = d[".github/workflows"]
-    has_docker = e["Dockerfile"] or e["Dockerfile.reproducible"]
+    has_docker = e["Dockerfile"] or e["docker/Dockerfile.reproducible"]
 
     return {
         "doc_readme": (e["README.md"], "README.md"),

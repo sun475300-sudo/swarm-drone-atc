@@ -50,12 +50,10 @@ from typing import Any
 SUPPORT_WINDOW_MAJORS = 3
 RELEASE_CADENCE_WEEKS = 8
 
-# 상류 최신 stable major 의 *수동 스냅샷*. 리포에 상류 캘린더가 없으므로 본
-# 상수를 정직한 단일 출처로 둔다. 갱신 시 날짜를 함께 고친다.
-#   2026-06-19 기준 Electron 최신 stable = 42 (리포 Dependabot PR #277 이
-#   39→42 를 제안 중 = 상류가 42 를 내놓았다는 실측 증거).
-OBSERVED_LATEST_STABLE_MAJOR = 42
-OBSERVED_LATEST_AS_OF = "2026-06-19"
+# 설치 버전과 독립적으로 관리하는 공식 릴리스 기준일.
+# https://releases.electronjs.org/release/v45.7.0
+OBSERVED_LATEST_STABLE_MAJOR = 45
+OBSERVED_LATEST_AS_OF = "2026-12-16"
 
 # 리포 핀 출처.
 _PACKAGE_JSON = "package.json"
@@ -246,7 +244,7 @@ _DEMO_RUNTIMES: tuple[ElectronRuntime, ...] = (
     ElectronRuntime(42, 42),  # CURRENT
     ElectronRuntime(41, 42),  # SUPPORTED
     ElectronRuntime(40, 42),  # ENDING
-    ElectronRuntime(39, 42),  # EOL (리포 현 핀)
+    ElectronRuntime(39, 42),  # EOL (이전 39 핀의 2026년 6월 판정)
     ElectronRuntime(32, 39),  # EOL (현 32→39 표류 교훈)
 )
 

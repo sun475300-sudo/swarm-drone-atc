@@ -103,6 +103,10 @@ def test_simulate_output_writes_json(tmp_path: Path):
     for key in ("collision_count", "conflicts_total", "n_drones", "duration_s"):
         assert key in data, f"누락된 KPI 키: {key}"
     assert data["n_drones"] == 3
+    assert data["completed_legs"] == 0
+    assert data["route_efficiency_mean"] is None
+    assert data["route_efficiency_max"] is None
+    assert data["conflict_resolution_rate_pct"] is None
 
 
 def test_main_imports_without_error():
@@ -123,3 +127,15 @@ def test_main_imports_without_error():
     )
     assert result.returncode == 0, f"stderr: {result.stderr}"
     assert "OK" in result.stdout
+
+
+@pytest.mark.parametrize("args", [
+    ("simulate", "--duration", "nan"),
+    ("simulate", "--drones", "-1", "--duration", "1"),
+    ("scenario", "route_conflict", "--runs", "0"),
+    ("scenario", "route_conflict", "--duration", "0"),
+])
+def test_rejects_invalid_simulation_input_at_command_line(args):
+    response = _run_help(*args)
+    assert response.returncode == 2
+    assert "Traceback" not in response.stderr

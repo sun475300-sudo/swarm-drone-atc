@@ -54,19 +54,9 @@ else
     exit 1
 fi
 
-# ── 3) 4 사본 md5 일치 ──
+# ── 3) 시뮬레이터와 Pages 배포 파일 대조 ──
 step "3) Simulator copy sync"
-UNIQ=$(md5sum swarm_3d_simulator.html visualization/swarm_3d_simulator.html \
-              docs/simulator.html docs/swarm_3d_simulator.html \
-       | awk '{print $1}' | sort -u | wc -l)
-if [[ "$UNIQ" == "1" ]]; then
-    echo "✅ 사본 동기화: 군집 4 사본 md5 일치" | tee -a "$SUMMARY"
-else
-    echo "❌ 사본 불일치 — md5sum 결과:" | tee -a "$SUMMARY"
-    md5sum swarm_3d_simulator.html visualization/swarm_3d_simulator.html \
-           docs/simulator.html docs/swarm_3d_simulator.html | tee -a "$SUMMARY"
-    exit 1
-fi
+python3 scripts/build_simulator.py --sync-only --check | tee -a "$SUMMARY"
 
 # ── 4) JS 구문 ──
 step "4) Simulator JS syntax"

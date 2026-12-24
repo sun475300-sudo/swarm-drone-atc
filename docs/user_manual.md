@@ -263,13 +263,13 @@ docker run sdacs python main.py simulate --duration 60
 
 ```bash
 # GPU 이미지 빌드
-docker build -f Dockerfile.gpu -t sdacs-gpu .
+docker build -f docker/Dockerfile.gpu -t sdacs-gpu .
 
 # GPU 컨테이너 실행
 docker run --gpus all -p 8050:8050 sdacs-gpu
 
 # docker-compose로 실행
-docker compose -f docker-compose.gpu.yml up
+docker compose -f docker/docker-compose.gpu.yml up
 ```
 
 ### Docker Compose
@@ -279,7 +279,7 @@ docker compose -f docker-compose.gpu.yml up
 docker compose up
 
 # GPU 모드
-docker compose -f docker-compose.gpu.yml up
+docker compose -f docker/docker-compose.gpu.yml up
 
 # 백그라운드 실행
 docker compose up -d

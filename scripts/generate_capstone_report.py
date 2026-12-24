@@ -222,7 +222,7 @@ def main():
         ("Python 회귀 pytest", "4,140 / 4,140 (100%)"),
         ("종합 자동 검증", "4,387 / 4,389 (99.95%)"),
         ("CI 워크플로우", "매 push 247 E2E + 회귀 4,140 자동 실행"),
-        ("사본 동기화", "swarm/maritime md5 일치 (root·visualization·docs ×2)"),
+        ("사본 동기화", "군집·해양 원본과 Pages 배포 파일 비교 (build_simulator.py --check --sync-only)"),
     ])
 
     add_heading(doc, "4.2 성능 지표", level=2)

@@ -17,12 +17,7 @@ python scripts/build_simulator.py --check
 python scripts/prepare_pages.py
 ```
 
-`--check`이 성공하면 다음 사본과 정적 산출물이 정본과 일치합니다.
-
-- `visualization/swarm_3d_simulator.html`
-- `docs/swarm_3d_simulator.html`
-- `docs/simulator.html`
-- `build/simulator/`
+처음 내려받았을 때 `python scripts/build_simulator.py --sync-only --check`로 군집·해양 HTML, 매니페스트, 서비스 워커, Three.js 의존성을 Pages 파일과 대조합니다. `build/simulator/`는 Git에서 제외했습니다. 배포본을 만든 다음 `--check`로 이 폴더의 파일과 시작 페이지까지 확인합니다.
 
 이전 문서 URL은 배포용 체크아웃에서만 `scripts/prepare_pages.py --publish`로 복원합니다. [이동 목록](../docs/repository/moved.md)을 참조하세요.
 

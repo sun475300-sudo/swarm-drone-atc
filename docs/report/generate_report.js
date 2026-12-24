@@ -222,7 +222,7 @@ const ch2 = [
       ["WeatherModel", "simulation/weather.py", "3종 기상 모델"],
       ["Analytics", "simulation/analytics.py", "이벤트/KPI 수집"],
       ["3D Dashboard", "visualization/simulator_3d.py", "Dash 실시간 대시보드"],
-      ["HTML Simulator", "visualization/swarm_3d_simulator.html", "Three.js 42개 시나리오"],
+      ["HTML Simulator", "swarm_3d_simulator.html", "Three.js 42개 시나리오"],
       ["Monte Carlo", "simulation/monte_carlo.py", "대규모 SLA 검증"],
     ],
     [2200, 3200, 3670]

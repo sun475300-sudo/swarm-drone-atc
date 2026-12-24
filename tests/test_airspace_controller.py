@@ -308,3 +308,107 @@ class TestMultipleTelemetry:
         comm_bus.send(CommMessage("B1", "CONTROLLER", tm, 1.0, "telemetry"))
         env.run(until=1.1)
         assert controller._active_drones["B1"].battery_pct == 75.5
+
+
+def test_expired_cells_cleared_without_enough_active_aircraft(controller):
+    controller._voronoi_cells = {"old": object()}
+    controller._refresh_voronoi()
+    assert controller._voronoi_cells == {}
+
+
+def test_smaller_simulation_area_applies_to_partition_and_grid(controller, monkeypatch):
+    from src.airspace_control.agents.drone_state import DroneState, FlightPhase
+    from src.airspace_control.controller import airspace_controller as ctrl
+
+    seen = {}
+    controller.config["airspace"] = {"bounds_km": {"x": [-2.5, 2.5], "y": [-2.5, 2.5]}}
+    for i in range(3):
+        d = DroneState(str(i), np.array([i, i + 1, 60.0]), np.zeros(3), flight_phase=FlightPhase.ENROUTE)
+        controller._active_drones[d.drone_id] = d
+
+    def partition(positions, bounds):
+        seen["partition"] = bounds["x"]
+        return {}
+
+    def plan(starts, goals, bounds, **kwargs):
+        seen["grid"] = bounds["y"]
+        return {}
+
+    monkeypatch.setattr(ctrl, "compute_voronoi_partition", partition)
+    monkeypatch.setattr(ctrl, "cbs_plan", plan)
+    controller._refresh_voronoi()
+    controller._cbs_plan_batch([])
+    assert seen["partition"] == [-2500, 2500]
+    cells = int(2500 / ctrl.GRID_RESOLUTION)
+    assert seen["grid"] == [-cells, cells]
+
+
+def test_partition_owner_must_be_near_requested_point(controller):
+    from types import SimpleNamespace
+
+    from src.airspace_control.agents.drone_state import DroneState, FlightPhase
+
+    controller._voronoi_cells["A"] = SimpleNamespace(
+        vertices=[(-2000, -2000), (2000, -2000), (2000, 2000), (-2000, 2000)],
+    )
+    d = DroneState("A", np.array([0.0, 0.0, 60.0]), np.zeros(3), flight_phase=FlightPhase.ENROUTE)
+    controller._active_drones["A"] = d
+    assert controller._check_voronoi_conflict("B", np.array([1000, 0, 60])) == ""
+    assert controller._check_voronoi_conflict("B", np.array([20, 0, 60])) == "A"
+    d.flight_phase = FlightPhase.GROUNDED
+    assert controller._check_voronoi_conflict("B", np.array([20, 0, 60])) == ""
+
+
+def test_rejected_requests_are_not_planned(controller, comm_bus, env, monkeypatch):
+    responses = []
+    monkeypatch.setattr(controller, "_check_voronoi_conflict", lambda *_: "busy")
+    monkeypatch.setattr(controller.planner, "plan_route", lambda **kw: pytest.fail("planned rejected request"))
+    monkeypatch.setattr(controller, "_cbs_plan_batch", lambda *_: pytest.fail("scheduled rejected request"))
+    for i in range(3):
+        comm_bus.subscribe(str(i), lambda m: responses.append(m.payload))
+        controller._pending.append(ClearanceRequest(
+            str(i), np.zeros(3), np.array([1000.0, 0, 60]), 1, 0.0,
+        ))
+    controller._process_clearances(1.0)
+    env.run(until=1.1)
+    assert len(responses) == 3
+    assert all(not r.approved and not r.assigned_waypoints for r in responses)
+
+
+def test_disabled_cbs_and_inactive_throughput_window(controller, monkeypatch):
+    controller._disable_cbs = True
+    monkeypatch.setattr(controller, "_cbs_plan_batch", lambda *_: pytest.fail("disabled solver ran"))
+    for i in range(3):
+        controller._pending.append(ClearanceRequest(
+            str(i), np.array([i * 100, 0, 0.0]), np.array([1000, i * 100, 60]), 1, 0.0,
+        ))
+    controller._process_clearances(1.0)
+    assert controller._clearances_per_sec == pytest.approx(3 / 60)
+    assert controller._cbs_attempts == 0 and controller._astar_count == 3
+    controller._process_clearances(61.0)
+    assert controller._clearances_per_sec == 0
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("origin", np.array([np.nan, 0.0, 0.0])),
+    ("destination", np.array([1000.0, 1000.0])),
+    ("priority", "wrong"),
+    ("timestamp_s", float("nan")),
+    ("timestamp_s", -1.0),
+    ("drone_id", []),
+])
+def test_invalid_request_cannot_abort_another_departure(controller, comm_bus, env, field, value):
+    from simulation.analytics import SimulationAnalytics
+
+    controller.analytics = SimulationAnalytics({})
+    invalid = ClearanceRequest("invalid", np.zeros(3), np.array([1000.0, 1000.0, 60.0]), 1, 0.0)
+    setattr(invalid, field, value)
+    valid = ClearanceRequest("valid", np.array([1500.0, 0.0, 0.0]), np.array([2000.0, 1000.0, 60.0]), 1, 0.0)
+    responses = []
+    comm_bus.subscribe("valid", lambda message: responses.append(message.payload))
+    controller._pending.extend([invalid, valid])
+    controller._process_clearances(1.0)
+    env.run(until=1.1)
+    assert len(responses) == 1 and responses[0].approved
+    assert controller.analytics.event_counts == {"CLEARANCE_INVALID": 1, "CLEARANCE_APPROVED": 1}
+    assert set(controller._active_routes) == {"valid"}

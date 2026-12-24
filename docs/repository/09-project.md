@@ -2,16 +2,14 @@
 
 [전체 순서 · All](README.md) · [← 이전](08-delivery.md) · [다음 →](10-archive.md)
 
-파일 89개 · 16개 경로
+파일 88개 · 17개 경로
 
-## [저장소 루트 / Root](../../) (18)
+## [저장소 루트 / Root](../../) (16)
 
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
 - [`SECURITY.md`](../../SECURITY.md)
 - [`CHANGELOG.md`](../../CHANGELOG.md)
-- [`VERSION.md`](../../VERSION.md)
 - [`ROADMAP.md`](../../ROADMAP.md)
-- [`STATUS_REPORT.md`](../../STATUS_REPORT.md)
 - [`LICENSE`](../../LICENSE)
 - [`CITATION.cff`](../../CITATION.cff)
 - [`pyproject.toml`](../../pyproject.toml)
@@ -24,6 +22,10 @@
 - [`.gitignore`](../../.gitignore)
 - [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml)
 - [`.zenodo.json`](../../.zenodo.json)
+
+## [docs](../../docs) (1)
+
+- [`VERSION.md`](../../docs/VERSION.md)
 
 ## [requirements](../../requirements) (5)
 

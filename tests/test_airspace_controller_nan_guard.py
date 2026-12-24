@@ -135,3 +135,33 @@ class TestUpdateDroneStateNaNGuard:
             _tm("D009", [100.0, 200.0, 50.0], [5.0, math.nan, 0.0])
         )
         assert "D009" not in ctrl._active_drones
+
+
+def test_first_message_has_real_charge_and_rejected_updates_leave_it_intact():
+    ctrl = _make_controller()
+    tm = _tm("D010", [1, 2, 60], [3, 4, 0])
+    tm.battery_pct = 71
+    ctrl._update_drone_state(tm)
+    d = ctrl._active_drones["D010"]
+    assert d.battery_pct == 71
+    for field, value in [
+        ("position", [0, 1, 2, 3]), ("position", [[1, 2, 3]]),
+        ("velocity", ["invalid", 0, 0]), ("velocity", None),
+        ("battery_pct", float("nan")), ("battery_pct", 110),
+        ("timestamp_s", float("inf")), ("timestamp_s", float("nan")),
+        ("flight_phase", "UNKNOWN"), ("flight_phase", None),
+    ]:
+        update = _tm("D010", [20, 30, 60], [0, 0, 0], timestamp=2)
+        setattr(update, field, value)
+        ctrl._update_drone_state(update)
+        assert d.last_update_s == 0.5 and d.battery_pct == 71
+        np.testing.assert_array_equal(d.position, [1, 2, 60])
+
+
+def test_role_is_carried_over_during_simulation():
+    from simulation.simulator import SwarmSimulator
+
+    sim = SwarmSimulator(seed=42, scenario_cfg={"drones": {"default_count": 12}})
+    sim.run(duration_s=2)
+    for name, d in sim._drones.items():
+        assert sim.controller._active_drones[name].profile_name == d.profile_name

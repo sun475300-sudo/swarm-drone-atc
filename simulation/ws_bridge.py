@@ -89,18 +89,14 @@ async def _run_simulation(drones: int, seed: int, port: int, host: str = "127.0.
     cfg = {"drones": {"default_count": drones}}
     sim = SwarmSimulator(seed=seed, scenario_cfg=cfg)
 
-    # SwarmSimulator.run()이 일괄 실행 패턴이라, 라이브 스트리밍을 위해
-    # 드론 스폰 + 컨트롤러/APF 루프를 명시적으로 시작해 incremental tick.
-    sim._spawn_drones()
-    sim.env.process(sim.controller.run())
-    sim.env.process(sim._apf_batch_loop())
+    # Include the periodic analytics loop used by batch simulations.
+    sim.start()
 
     # SimPy 환경을 0.1초씩 진행하면서 스냅샷 전송
-    dt = 0.1
     tick = 0
     while True:
-        sim.env.run(until=sim.env.now + dt)
         tick += 1
+        sim.env.run(until=tick / 10)
 
         # 모의 시간 0.5초마다 전송한다. 실제 수신 간격은 실행 속도에 따라 달라진다.
         if tick % 5 != 0:

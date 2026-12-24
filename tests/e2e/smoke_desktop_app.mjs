@@ -17,7 +17,8 @@ const executableArg = process.argv.find((arg) => arg.startsWith('--exe='));
 const customExecutable = executableArg ? executableArg.slice('--exe='.length) : null;
 const packaged = process.argv.includes('--packaged') || portable || Boolean(customExecutable);
 const repoRoot = process.cwd();
-const packageVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
+const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+const packageVersion = manifest.version;
 const packagedExe = customExecutable
   ? path.resolve(customExecutable)
   : portable
@@ -111,6 +112,9 @@ const app = await electron.launch(launchOptions);
 
 try {
   const page = await app.firstWindow();
+  const expected = manifest.devDependencies.electron;
+  const runtime = await app.evaluate(() => process.versions.electron);
+  assert(runtime === expected, `Running Electron ${runtime} matches package.json (${expected})`);
   const pageErrors = [];
   const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));

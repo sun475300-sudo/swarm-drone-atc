@@ -25,7 +25,7 @@
 - **[공개 프로젝트 설명 보고서](report/SDACS_Public_Project_Report_2026.docx)** — 일반 대중용 5페이지 DOCX
 - **[공개 프로젝트 소개 발표자료](presentation/SDACS_Public_Project_Overview_2026.pptx)** — 10장 PPTX
 - **[Phase Matrix HTML](phase_matrix.html)** — 200 Phase 시각 인덱스 (인터랙티브)
-- **[VERSION.md](../VERSION.md)** — 단일 버전 진실
+- **[VERSION.md](VERSION.md)** — 현재 빌드 도구와 과거 배포 기록
 - **[CHANGELOG.md](../CHANGELOG.md)** — v1.0-1.5 통합 이력
 
 ## 🌟 시뮬레이터 200 Phase (MEGA + HYPER + STELLAR + ULTIMATE + POST-UNIVERSE 완료)
@@ -91,7 +91,7 @@
 |---|---|
 | [README.md](../README.md) | 프로젝트 개요·뱃지·빠른 시작 |
 | [ROADMAP.md](../ROADMAP.md) | Phase 1-755 전체 로드맵 |
-| [STATUS_REPORT.md](../STATUS_REPORT.md) | 트랙별 KPI 종합 보고 |
+| [STATUS_REPORT.md](archive/STATUS_REPORT.md) | 2026년 7월 진척 보고서 |
 | [ULTRA_PLAN.md](ULTRA_PLAN.md) | 4-Sprint 종합 실행 계획 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 기여·후속 캡스톤 인수 |
 | [CHANGELOG.md](CHANGELOG.md) | 버전 히스토리 |

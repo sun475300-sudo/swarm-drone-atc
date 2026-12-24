@@ -2,7 +2,7 @@
 
 [전체 순서 · All](README.md) · [← 이전](01-start.md) · [다음 →](03-software.md)
 
-파일 600개 · 6개 경로
+파일 598개 · 6개 경로
 
 ## [simulation](../../simulation) (575)
 
@@ -607,7 +607,7 @@
 - [`swarm_3d_simulator.html`](../../swarm_3d_simulator.html)
 - [`maritime_detection_simulator.html`](../../maritime_detection_simulator.html)
 
-## [visualization](../../visualization) (12)
+## [visualization](../../visualization) (10)
 
 - [`__init__.py`](../../visualization/__init__.py)
 - [`_callbacks.py`](../../visualization/_callbacks.py)
@@ -617,9 +617,7 @@
 - [`_scene_traces.py`](../../visualization/_scene_traces.py)
 - [`advanced_dashboard.py`](../../visualization/advanced_dashboard.py)
 - [`fleet_dashboard.py`](../../visualization/fleet_dashboard.py)
-- [`maritime_detection_simulator.html`](../../visualization/maritime_detection_simulator.html)
 - [`metrics_stream.py`](../../visualization/metrics_stream.py)
 - [`simulator_3d.py`](../../visualization/simulator_3d.py)
-- [`swarm_3d_simulator.html`](../../visualization/swarm_3d_simulator.html)
 
 [전체 순서 · All](README.md) · [← 이전](01-start.md) · [다음 →](03-software.md)

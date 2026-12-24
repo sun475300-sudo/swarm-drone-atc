@@ -50,7 +50,7 @@ OVERDUE_GRACE_DAYS = 30      # 만기 후 유예(이후 OVERDUE)
 # 리포 루트 기준 상대 경로이며 *모두* 실재해야 하니스 온전(INTACT)으로 본다.
 REHEARSAL_HARNESS: tuple[str, ...] = (
     "scripts/independent_reproduction.sh",
-    "Dockerfile.reproducible",
+    "docker/Dockerfile.reproducible",
     "requirements.lock.txt",
     "docs/REPRODUCIBILITY.md",
 )

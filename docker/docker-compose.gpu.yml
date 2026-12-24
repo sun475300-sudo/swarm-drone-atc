@@ -1,8 +1,8 @@
 services:
   sdacs-gpu:
     build:
-      context: .
-      dockerfile: Dockerfile.gpu
+      context: ..
+      dockerfile: docker/Dockerfile.gpu
     runtime: nvidia
     ports:
       - "8050:8050"

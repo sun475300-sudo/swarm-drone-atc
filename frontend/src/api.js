@@ -73,11 +73,11 @@ export async function listScenarios() {
 
 export async function runScenario(
   scenarioId,
-  { seed = 42, durationS = null, method = "hybrid" } = {},
+  { seed = 42, durationS = null } = {},
 ) {
-  // 백엔드 RunScenarioBody: seed·method(orca|apf|cbs|hybrid)·duration_s(정수, 기본 60).
+  // 백엔드 RunScenarioBody: seed·duration_s(정수, 기본 60).
   // duration_s 는 정수만 허용 → 반올림. null 이면 생략하여 백엔드 기본값 사용.
-  const body = { seed, method };
+  const body = { seed };
   if (durationS != null) body.duration_s = Math.round(durationS);
   const data = await request(`/api/scenarios/${scenarioId}/run`, {
     method: "POST",

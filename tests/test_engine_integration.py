@@ -370,7 +370,7 @@ def test_incremental_and_batch_runs_have_same_counters_and_positions():
     stream.start()
     for tick in range(1, 551):
         stream.env.run(until=tick / 10)
-    assert _build_snapshot(stream, {}) == _build_snapshot(batch, {})
+    assert _build_snapshot(stream) == _build_snapshot(batch)
     assert len(stream.analytics.snapshots) > 0
     with pytest.raises(RuntimeError):
         stream.start()

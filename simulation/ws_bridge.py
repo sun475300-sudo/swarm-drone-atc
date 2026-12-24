@@ -2,7 +2,7 @@
 WebSocket 브리지 — Python 모의 비행 상태를 3D 화면으로 단방향 전송
 
 asyncio WebSocket 서버 (port 8765)로 시뮬레이션 스냅샷을 스트리밍.
-swarm_3d_simulator.html?live=1 에서 ws://127.0.0.1:8765 로 연결한다.
+simulator.html?live=1 에서 ws://127.0.0.1:8765 로 연결한다.
 위치와 속도의 성분 순서는 [동, 북, 고도]이며 t는 시뮬레이션 시간(초)이다.
 
 실행: python simulation/ws_bridge.py [--drones 50] [--port 8765]
@@ -21,7 +21,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 
-def _build_snapshot(sim, backend: dict) -> dict:
+def _build_snapshot(sim) -> dict:
     """Return the same packet used by the live bridge and schema tests."""
     # 이벤트는 analytics가 집계하고 CBS 시도·성공 횟수만 컨트롤러가 관리한다.
     ctrl = sim.controller
@@ -33,7 +33,7 @@ def _build_snapshot(sim, backend: dict) -> dict:
             "cbs_attempts": ctrl._cbs_attempts,
             "cbs_successes": ctrl._cbs_successes,
         },
-        "backend": backend.get("device", "cpu"),
+        "backend": "cpu",
     }
 
     # SwarmSimulator._drones[id] = DroneState (직접 속성, state 래퍼 없음)
@@ -56,15 +56,9 @@ async def _run_simulation(drones: int, seed: int, port: int, host: str = "127.0.
         print("websockets 패키지가 필요합니다: pip install websockets")
         return
 
-    from simulation.apf_engine import get_apf_backend_info
     from simulation.simulator import SwarmSimulator
 
-    backend = get_apf_backend_info()
-    gpu_name = backend.get("gpu", "CPU") or "CPU"
-    print(
-        f"[SDACS] WebSocket 브릿지 시작: {drones}기, host={host} port={port} [{gpu_name}]",
-        flush=True,
-    )
+    print(f"[SDACS] WebSocket 브릿지 시작: {drones}기, host={host} port={port}", flush=True)
 
     clients: set = set()
 
@@ -106,7 +100,7 @@ async def _run_simulation(drones: int, seed: int, port: int, host: str = "127.0.
         # Keep the simulation advancing, but skip the per-drone copy when nobody is listening.
         if clients:
             try:
-                msg = json.dumps(_build_snapshot(sim, backend), ensure_ascii=False, allow_nan=False)
+                msg = json.dumps(_build_snapshot(sim), ensure_ascii=False, allow_nan=False)
             except ValueError as exc:
                 # An invalid tick must not close the bridge or refresh the browser's last good frame.
                 print(f"[SDACS] Skipping invalid snapshot: {exc}", file=sys.stderr)

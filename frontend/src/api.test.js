@@ -85,8 +85,7 @@ describe("runScenario", () => {
     expect(run.run_id).toBe("abc");
     const [, opts] = fetchMock.mock.calls[0];
     expect(opts.headers.Authorization).toBe("Bearer tok123");
-    // method 는 백엔드 RunScenarioBody 패턴(orca|apf|cbs|hybrid) 기본값 hybrid 로 전송.
-    expect(JSON.parse(opts.body)).toEqual({ seed: 7, method: "hybrid" });
+    expect(JSON.parse(opts.body)).toEqual({ seed: 7 });
   });
 });
 

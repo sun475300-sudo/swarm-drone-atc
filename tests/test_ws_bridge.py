@@ -31,7 +31,7 @@ def _run_coro_in_new_loop(coro):
         loop.close()
 
 
-def _make_fake_sim_modules():
+def _make_fake_sim_module():
     """Return fake simulation.apf_engine and simulation.simulator modules."""
 
     class FakeFlightPhase:
@@ -74,11 +74,7 @@ def _make_fake_sim_modules():
         def start(self) -> None:
             self.env.process(self.controller.run())
 
-    fake_sim = types.SimpleNamespace(SwarmSimulator=FakeSwarmSimulator)
-    fake_apf = types.SimpleNamespace(
-        get_apf_backend_info=lambda: {"gpu": "FakeGPU", "device": "cuda:0"}
-    )
-    return fake_sim, fake_apf
+    return types.SimpleNamespace(SwarmSimulator=FakeSwarmSimulator)
 
 
 def _make_fake_websockets():
@@ -184,12 +180,11 @@ async def test_run_simulation_starts_server_and_loops(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """_run_simulation should start a WebSocket server and begin the SimPy tick loop."""
-    fake_sim_mod, fake_apf_mod = _make_fake_sim_modules()
+    fake_sim_mod = _make_fake_sim_module()
     fake_ws, serve_calls = _make_fake_websockets()
 
     monkeypatch.setitem(sys.modules, "websockets", fake_ws)
     monkeypatch.setitem(sys.modules, "simulation.simulator", fake_sim_mod)
-    monkeypatch.setitem(sys.modules, "simulation.apf_engine", fake_apf_mod)
 
     task = asyncio.create_task(_run_simulation(5, 42, 19766))
     await asyncio.sleep(0.15)
@@ -208,17 +203,17 @@ async def test_run_simulation_broadcasts_to_connected_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Snapshots should be sent to connected WebSocket clients."""
-    fake_sim_mod, fake_apf_mod = _make_fake_sim_modules()
+    fake_sim_mod = _make_fake_sim_module()
 
     messages: list[str] = []
     received = asyncio.Event()
     build = ws_bridge._build_snapshot
     calls = 0
 
-    def bad_first_snapshot(sim, backend):
+    def bad_first_snapshot(sim):
         nonlocal calls
         calls += 1
-        packet = build(sim, backend)
+        packet = build(sim)
         if calls == 1:
             packet["drones"][0]["pos"][0] = float("nan")
         return packet
@@ -242,7 +237,6 @@ async def test_run_simulation_broadcasts_to_connected_client(
     fake_ws = types.SimpleNamespace(serve=fake_serve)
     monkeypatch.setitem(sys.modules, "websockets", fake_ws)
     monkeypatch.setitem(sys.modules, "simulation.simulator", fake_sim_mod)
-    monkeypatch.setitem(sys.modules, "simulation.apf_engine", fake_apf_mod)
 
     task = asyncio.create_task(_run_simulation(5, 42, 19767))
     try:

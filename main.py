@@ -50,10 +50,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
     duration = args.duration
     seed = args.seed
     drones = getattr(args, "drones", 100)
-    from simulation.apf_engine import get_apf_backend_info
-    backend = get_apf_backend_info()
-    gpu_tag = f"🟢 GPU: {backend['gpu']}" if backend.get("gpu") else "⚪ CPU"
-    print(f"\n🛸 시뮬레이션 시작: seed={seed}, drones={drones}, duration={duration}s [{gpu_tag}]\n")
+    print(f"\n🛸 시뮬레이션 시작: seed={seed}, drones={drones}, duration={duration}s\n")
 
     t0 = _time.monotonic()
     override = {"drones": {"default_count": drones}}
@@ -295,9 +292,9 @@ def cmd_visualize(args: argparse.Namespace) -> None:
     bg = threading.Thread(target=_sim_loop, args=(SIM,), daemon=True)
     bg.start()
 
-    print(f"\n🛸 3D 실시간 대시보드 시작: http://127.0.0.1:{port}")
+    print(f"\n🛸 3D 실시간 대시보드 시작: http://localhost:{port}")
     print("  ▶ 시작 버튼을 눌러 시뮬레이션을 실행하세요.\n")
-    app.run(debug=False, host=getattr(args, "host", "0.0.0.0"), port=port)
+    app.run(debug=False, host=getattr(args, "host", "127.0.0.1"), port=port)
 
 
 # ── visualize-3d ────────────────────────────────────────────
@@ -360,7 +357,7 @@ def cmd_api(args: argparse.Namespace) -> None:
             "Install with `pip install .[api]` or install fastapi/uvicorn manually."
         ) from exc
 
-    host = getattr(args, "host", "0.0.0.0")
+    host = getattr(args, "host", "127.0.0.1")
     port = int(getattr(args, "port", 8000))
     log_level = str(getattr(args, "log_level", "info")).lower()
     print(f"\nSDACS API 시작: http://{host}:{port}\n")
@@ -410,7 +407,7 @@ def main() -> None:
 
     # ── visualize ───────────────────────────────────────────────
     p_vis = sub.add_parser("visualize", help="3D 대시보드 실행 (Dash/Plotly)")
-    p_vis.add_argument("--host", default="0.0.0.0", help="대시보드 바인드 호스트")
+    p_vis.add_argument("--host", default="127.0.0.1", help="접속을 받을 주소 (다른 기기에서 열려면 0.0.0.0)")
     p_vis.add_argument("--port",     type=int,   default=8050, help="대시보드 포트")
     p_vis.add_argument("--drones",   type=int,   default=30, help="데모 드론 수")
     p_vis.add_argument("--log-level", default="INFO")
@@ -420,7 +417,7 @@ def main() -> None:
 
     # ── api ─────────────────────────────────────────────────────
     p_api = sub.add_parser("api", help="FastAPI 백엔드 실행")
-    p_api.add_argument("--host", default="0.0.0.0", help="API 바인드 호스트")
+    p_api.add_argument("--host", default="127.0.0.1", help="접속을 받을 주소 (다른 기기에서 열려면 0.0.0.0)")
     p_api.add_argument("--port", type=int, default=8000, help="API 포트")
     p_api.add_argument("--log-level", default="INFO")
 

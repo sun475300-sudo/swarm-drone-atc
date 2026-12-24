@@ -71,7 +71,7 @@ def test_ws_bridge_snapshot_matches_schema_keys():
         env=SimpleNamespace(now=EXAMPLE["t"]), _drones={entity["id"]: drone},
         analytics=analytics, controller=SimpleNamespace(_cbs_attempts=5, _cbs_successes=5),
     )
-    packet = json.loads(json.dumps(_build_snapshot(sim, {"device": "cpu"}), allow_nan=False))
+    packet = json.loads(json.dumps(_build_snapshot(sim), allow_nan=False))
     assert set(schema["required"]) <= packet.keys()
     assert set(schema["properties"]["stats"]["required"]) <= packet["stats"].keys()
     required = schema["properties"]["drones"]["items"]["required"]

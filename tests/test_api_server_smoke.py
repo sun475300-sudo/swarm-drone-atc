@@ -1,4 +1,4 @@
-"""Module: tests/test_api_server_smoke.py."""
+"""웹 API: 실시간 위치 입력 처리와 서버 기본 설정."""
 
 from __future__ import annotations
 
@@ -11,38 +11,6 @@ import types
 import pytest
 
 pytest.importorskip("fastapi")
-
-
-@pytest.mark.asyncio
-async def test_legacy_api_simulate_uses_constructor_override(monkeypatch: pytest.MonkeyPatch):
-    api_server = importlib.import_module("api.server")
-
-    captured: dict[str, object] = {}
-
-    class FakeResult:
-        def to_dict(self) -> dict[str, object]:
-            return {"ok": True}
-
-    class FakeSimulator:
-        def __init__(self, config_path: str, scenario_cfg: dict | None = None, seed: int = 42):
-            captured["config_path"] = config_path
-            captured["scenario_cfg"] = scenario_cfg
-            captured["seed"] = seed
-
-        def run(self, duration_s: float) -> FakeResult:
-            captured["duration_s"] = duration_s
-            return FakeResult()
-
-    monkeypatch.setattr(api_server, "SwarmSimulator", FakeSimulator)
-
-    req = api_server.SimulateRequest(drones=12, duration=33.0, seed=7)
-    result = await api_server.simulate(req)
-
-    assert result == {"ok": True}
-    assert captured["config_path"] == "config/default_simulation.yaml"
-    assert captured["scenario_cfg"] == {"drones": {"default_count": 12}}
-    assert captured["seed"] == 7
-    assert captured["duration_s"] == 33.0
 
 
 def test_fastapi_backend_module_imports_when_dependency_available():
@@ -70,79 +38,6 @@ def test_run_dev_server_defaults_to_loopback(monkeypatch: pytest.MonkeyPatch):
         "port": 8000,
         "log_level": "info",
     }
-
-
-@pytest.mark.asyncio
-async def test_compatibility_wrapper_exports_primary_app():
-    wrapper = importlib.import_module("api.server")
-    backend = importlib.import_module("api.fastapi_server")
-
-    assert wrapper.app is backend.app
-
-
-@pytest.mark.asyncio
-async def test_api_run_scenario_accepts_unknown_ids_as_live_airspace(monkeypatch: pytest.MonkeyPatch):
-    backend = importlib.import_module("api.fastapi_server")
-
-    monkeypatch.setattr(
-        backend,
-        "_build_scenario_catalog",
-        lambda: {"known_scenario": {"name": "Known Scenario"}},
-    )
-
-    scheduled: dict[str, object] = {}
-
-    def fake_create_task(coro):
-        scheduled["coro"] = coro
-        coro.close()
-        return object()
-
-    monkeypatch.setattr(backend.asyncio, "create_task", fake_create_task)
-
-    body = backend.RunScenarioBody(seed=11, method="hybrid", duration_s=45)
-    result = await backend.run_scenario("corridor-alpha", body, _token="test-token")
-
-    assert result["success"] is True
-    assert result["data"]["status"] == "queued"
-    assert result["data"]["mode"] == "live_airspace"
-    run_id = result["data"]["run_id"]
-    assert backend.STATE.runs[run_id].scenario_id == "corridor-alpha"
-    assert "coro" in scheduled
-
-
-@pytest.mark.asyncio
-async def test_execute_run_uses_live_airspace_stats_for_unknown_ids(monkeypatch: pytest.MonkeyPatch):
-    backend = importlib.import_module("api.fastapi_server")
-
-    monkeypatch.setattr(backend, "_load_repo_scenarios", lambda: ["known_scenario"])
-    monkeypatch.setattr(
-        backend,
-        "_live_airspace_stats",
-        lambda corridor_label: {
-            "corridor_label": corridor_label,
-            "grid_utilization": 0.25,
-            "active_corridors": 1,
-        },
-    )
-
-    run_id = "live-run"
-    backend.STATE.runs[run_id] = backend.RunRecord(
-        run_id=run_id,
-        scenario_id="corridor-beta",
-        status="queued",
-        started_at_ns=123,
-    )
-
-    await backend._execute_run(
-        run_id,
-        backend.RunScenarioBody(seed=3, method="hybrid", duration_s=30),
-    )
-
-    record = backend.STATE.runs[run_id]
-    assert record.status == "completed"
-    assert record.metrics["corridor_label"] == "corridor-beta"
-    assert record.metrics["grid_utilization"] == 0.25
-    assert record.finished_at_ns is not None
 
 
 def test_process_live_telemetry_generates_conflict_and_advisory(monkeypatch: pytest.MonkeyPatch):
@@ -222,6 +117,8 @@ async def test_ws_telemetry_broadcasts_live_airspace_update(monkeypatch: pytest.
     monkeypatch.setattr(backend, "STATE", state)
 
     class FakeWebSocket:
+        headers: dict[str, str] = {}
+
         def __init__(self, incoming: list[str]) -> None:
             self._incoming = iter(incoming)
             self.outgoing: list[dict] = []

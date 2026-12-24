@@ -1,24 +1,15 @@
-"""FastAPI backend skeleton for the SDACS web dashboard (replacement for Dash).
+"""SDACS 웹 대시보드용 FastAPI 백엔드.
 
-Phase: P711
-Goal: progressive migration path from Dash to React + FastAPI + WebSocket.
-This file ONLY provides the backend. The existing Dash app can keep running
-during migration.
+    GET  /healthz, /health         상태 확인
+    GET  /api/airspace/snapshot    마지막으로 받은 공역 상태
+    GET  /api/scenarios            시나리오 목록
+    POST /api/scenarios/{id}/run   시나리오 실행 (operator 이상, run_id 반환)
+    GET  /api/runs/{run_id}        실행 상태와 결과
+    POST /simulate, /scenarios/{name}/run   끝날 때까지 기다렸다가 결과 반환 (operator 이상)
+    WS   /ws/telemetry             위치 입력과 실시간 상태 전송
+    /auth/*                        로그인과 권한 (api/auth.py)
 
-Endpoints (v0):
-    GET  /healthz                  — liveness probe
-    GET  /api/airspace/snapshot    — last known state (polling fallback)
-    GET  /api/scenarios            — list of Monte Carlo scenarios
-    POST /api/scenarios/{id}/run   — kick off a run (returns run_id)
-    GET  /api/runs/{run_id}        — run status / metrics
-    WS   /ws/telemetry             — 1 kHz server → client stream
-
-Auth (v1 — stub here):
-    JWT Bearer via Authorization header. See P712 for full RBAC.
-
-Quickstart:
-    pip install fastapi uvicorn[standard]
-    uvicorn api.fastapi_server:app --reload --host 127.0.0.1 --port 8080
+실행: python main.py api
 """
 
 from __future__ import annotations
@@ -30,18 +21,19 @@ import math
 import time
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 import numpy as np
 
 try:
-    from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+    from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
     from fastapi.middleware.cors import CORSMiddleware
     from pydantic import BaseModel, Field
 
-    from api.auth import auth_router  # P712 RBAC
+    from api.auth import AuthContext, auth_router, require_operator
 except ImportError as exc:  # pragma: no cover
     raise RuntimeError(
         "FastAPI and pydantic are required. "
@@ -50,6 +42,9 @@ except ImportError as exc:  # pragma: no cover
 
 LOGGER = logging.getLogger("sdacs.fastapi")
 API_VERSION = "1.5.0"
+ALLOWED_ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (3000, 5173)]
+TRACK_TTL_S = 15.0       # 이 시간 동안 소식이 없는 기체는 화면에서 뺀다
+MAX_LIVE_TRACKS = 1000
 
 
 # --- In-memory state (replace with Redis/Postgres in P714) ---
@@ -84,6 +79,7 @@ class AppState:
         self.snapshot = AirspaceSnapshot(timestamp_ns=time.time_ns())
         self.scenarios = _build_scenario_catalog()
         self.runs: dict[str, RunRecord] = {}
+        self.run_tasks: set[asyncio.Task] = set()  # 실행 중인 작업이 가비지 수집되지 않게 붙잡는다
         self.telemetry_subscribers: set[WebSocket] = set()
         self.live_tracks: dict[str, dict[str, Any]] = {}
         self.live_corridors: dict[str, int] = {}
@@ -135,7 +131,7 @@ def _load_backend_info() -> dict[str, Any]:
         from simulation.apf_engine import get_apf_backend_info
     except Exception as exc:  # pragma: no cover - dependency/runtime specific
         LOGGER.warning("backend info unavailable: %s", exc)
-        return {"gpu": False, "backend": "unavailable", "error": str(exc)}
+        return {"gpu": False, "backend": "unavailable"}
     return get_apf_backend_info()
 
 
@@ -149,47 +145,9 @@ def _load_repo_scenarios() -> list[str]:
 
 
 def _build_scenario_catalog() -> dict[str, dict[str, Any]]:
-    discovered = _load_repo_scenarios()
-    if discovered:
-        return {
-            name: {
-                "name": name,
-                "difficulty": "unknown",
-                "source": "config/scenario_params",
-            }
-            for name in discovered
-        }
     return {
-        "empty_sky": {"name": "Empty Sky", "n_drones": 0, "difficulty": "trivial"},
-        "light_traffic_10": {"name": "Light Traffic (10)", "n_drones": 10, "difficulty": "easy"},
-        "dense_traffic_50": {"name": "Dense Traffic (50)", "n_drones": 50, "difficulty": "medium"},
-        "stress_200": {"name": "Stress (200)", "n_drones": 200, "difficulty": "hard"},
-        "crosswind_corridor": {"name": "Crosswind Corridor", "n_drones": 20, "difficulty": "medium"},
-        "geofence_breach": {"name": "Geofence Breach", "n_drones": 15, "difficulty": "hard"},
-        "remote_id_loss": {"name": "Remote ID Loss", "n_drones": 10, "difficulty": "easy"},
-    }
-
-
-def _live_airspace_stats(corridor_label: str) -> dict[str, Any]:
-    """Return current AirspaceGrid statistics for a live (non-scenario) run.
-
-    Wires ``scenario_id`` from a /api/scenarios/{id}/run POST that does not
-    match any repo scenario YAML.  The caller treats this as the corridor label.
-
-    For full live control (P714): accept drone positions via the WebSocket feed,
-    call grid.assign_corridor() / grid.check_conflict(), and emit advisory events.
-    """
-    from src.airspace_manager import AirspaceGrid
-
-    grid = AirspaceGrid()
-    stats = grid.get_statistics()
-    return {
-        "corridor_label": corridor_label,
-        "grid_utilization": stats.get("grid_utilization", 0.0),
-        "active_corridors": stats.get("active_corridors", 0),
-        "total_corridors": stats.get("total_corridors", 0),
-        "occupied_cells": stats.get("occupied_cells", 0),
-        "total_cells": stats.get("total_cells", 0),
+        name: {"name": name, "difficulty": "unknown", "source": "config/scenario_params"}
+        for name in _load_repo_scenarios()
     }
 
 
@@ -256,6 +214,13 @@ def _drop_live_corridor(grid: Any, corridor_id: int | None) -> None:
     corridor = grid.corridors.pop(corridor_id)
     for cell in corridor.cells:
         cell.occupying_corridors.discard(corridor_id)
+
+
+def _drop_silent_tracks(state: AppState, now: float) -> None:
+    for drone_id in [i for i, track in state.live_tracks.items() if now - track["received_at"] > TRACK_TTL_S]:
+        del state.live_tracks[drone_id]
+        state.live_id_map.pop(drone_id, None)
+        _drop_live_corridor(state.live_grid, state.live_corridors.pop(drone_id, None))
 
 
 def _estimate_cpa(
@@ -336,6 +301,10 @@ def _process_live_telemetry(state: AppState, payload: dict[str, Any]) -> dict[st
     normalized = _normalize_live_telemetry(payload)
     grid, advisory_generator = state.ensure_live_components()
     drone_id = normalized["drone_id"]
+    received_at = time.monotonic()
+    _drop_silent_tracks(state, received_at)
+    if drone_id not in state.live_tracks and len(state.live_tracks) >= MAX_LIVE_TRACKS:
+        raise ValueError("too many live aircraft")
     numeric_id = state.numeric_drone_id(drone_id)
     position = normalized["position"]
     velocity = normalized["velocity"]
@@ -344,6 +313,7 @@ def _process_live_telemetry(state: AppState, payload: dict[str, Any]) -> dict[st
     track = {
         **normalized,
         "numeric_id": numeric_id,
+        "received_at": received_at,
     }
     state.live_tracks[drone_id] = track
 
@@ -496,23 +466,12 @@ async def _demo_telemetry_stream() -> None:
         await asyncio.sleep(0.1)
 
 
-# --- Auth dependency (P712 — delegates to api.auth) ---
-
-
-async def require_token(authorization: str = Header(default="")) -> str:
-    """Legacy compatibility shim — new code should use require_operator / require_viewer."""
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(401, detail="missing bearer token")
-    return authorization[len("Bearer "):]
-
-
 # --- Pydantic models ---
 
 
 class RunScenarioBody(BaseModel):
     """``RunScenarioBody`` 관련 기능을 제공한다."""
     seed: int = Field(ge=0, le=2**31 - 1, default=0)
-    method: str = Field(pattern="^(orca|apf|cbs|hybrid)$", default="hybrid")
     duration_s: int = Field(ge=1, le=3600, default=60)
 
 
@@ -520,20 +479,14 @@ class SimulateRequest(BaseModel):
     """``SimulateRequest`` 데이터를 표현한다."""
     drones: int = Field(default=50, ge=1, le=2000)
     duration: float = Field(default=60.0, ge=1, le=3600)
-    seed: int = Field(default=42)
+    seed: int = Field(ge=0, le=2**31 - 1, default=42)
 
 
 class ScenarioRunRequest(BaseModel):
     """``ScenarioRunRequest`` 데이터를 표현한다."""
     n_runs: int = Field(default=1, ge=1, le=100)
-    seed: int = Field(default=42)
+    seed: int = Field(ge=0, le=2**31 - 1, default=42)
     duration: float | None = Field(default=None, ge=1, le=3600)
-
-
-class EnvelopeError(BaseModel):
-    """``EnvelopeError`` 관련 기능을 제공한다."""
-    success: bool = False
-    error: str
 
 
 # --- App ---
@@ -542,21 +495,19 @@ class EnvelopeError(BaseModel):
 app = FastAPI(
     title="SDACS API",
     version=API_VERSION,
-    description="Swarm-Drone Airspace Control System — FastAPI backend (Phase 711).",
+    description="군집드론 공역통제 시뮬레이터 API",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# P712: mount the auth router (/auth/token, /auth/refresh, /auth/me, /auth/audit)
-with suppress(Exception):  # pragma: no cover
-    app.include_router(auth_router)
+app.include_router(auth_router)
 
 
 # --- Health ---
@@ -616,7 +567,7 @@ async def scenarios() -> dict[str, Any]:
 
 
 @app.post("/simulate", tags=["legacy"])
-async def simulate(req: SimulateRequest) -> dict[str, Any]:
+async def simulate(req: SimulateRequest, _user: AuthContext = Depends(require_operator)) -> dict[str, Any]:
     """``simulate`` 동작을 수행한다."""
     try:
         return await asyncio.to_thread(
@@ -627,11 +578,13 @@ async def simulate(req: SimulateRequest) -> dict[str, Any]:
         )
     except Exception as exc:
         LOGGER.exception("legacy simulate failed")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="simulation failed") from exc
 
 
 @app.post("/scenarios/{name}/run", tags=["legacy"])
-async def scenario_run(name: str, req: ScenarioRunRequest | None = None) -> dict[str, Any]:
+async def scenario_run(
+    name: str, req: ScenarioRunRequest | None = None, _user: AuthContext = Depends(require_operator),
+) -> dict[str, Any]:
     """``scenario_run`` 동작을 수행한다."""
     body = req or ScenarioRunRequest()
     STATE.scenarios = _build_scenario_catalog()
@@ -649,19 +602,18 @@ async def scenario_run(name: str, req: ScenarioRunRequest | None = None) -> dict
         return {"scenario": name, "runs": len(results), "results": results}
     except Exception as exc:
         LOGGER.exception("legacy scenario run failed")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="simulation failed") from exc
 
 
 @app.post("/api/scenarios/{scenario_id}/run", tags=["scenarios"])
 async def run_scenario(
     scenario_id: str,
     body: RunScenarioBody,
-    _token: str = Depends(require_token),
+    _user: AuthContext = Depends(require_operator),
 ) -> dict:
-    """``run_scenario`` 동작을 수행한다."""
-    STATE.scenarios = _build_scenario_catalog()
-    scenario_meta = STATE.scenarios.get(scenario_id)
-    request_mode = "scenario" if scenario_meta is not None else "live_airspace"
+    """시나리오 실행을 예약하고 run_id를 돌려준다."""
+    if scenario_id not in _load_repo_scenarios():
+        raise HTTPException(status_code=404, detail="scenario not found")
 
     run_id = uuid.uuid4().hex
     record = RunRecord(
@@ -672,46 +624,29 @@ async def run_scenario(
     )
     STATE.runs[run_id] = record
 
-    # Fire and forget — in production, submit to a worker queue (RQ, Celery, Dramatiq).
-    asyncio.create_task(_execute_run(run_id, body))
+    task = asyncio.create_task(_execute_run(run_id, body))
+    STATE.run_tasks.add(task)
+    task.add_done_callback(STATE.run_tasks.discard)
 
-    return {
-        "success": True,
-        "data": {
-            "run_id": run_id,
-            "status": "queued",
-            "mode": request_mode,
-        },
-    }
+    return {"success": True, "data": {"run_id": run_id, "status": "queued", "mode": "scenario"}}
 
 
 async def _execute_run(run_id: str, body: RunScenarioBody) -> None:
     record = STATE.runs[run_id]
     record.status = "running"
     try:
-        if record.scenario_id in _load_repo_scenarios():
-            results = await asyncio.to_thread(
-                _run_named_scenario_sync,
-                scenario_name=record.scenario_id,
-                n_runs=1,
-                seed=body.seed,
-                duration_override_s=body.duration_s,
-            )
-            record.metrics = results[0] if results else {}
-        else:
-            # Non-scenario ID: treat as a live airspace control request keyed by
-            # scenario_id as a corridor label.  AirspaceGrid manages corridor
-            # assignment and conflict detection; get_statistics() returns metrics
-            # that map to the standard RunRecord schema.
-            #
-            # Next step (P714): accept drone positions via the WebSocket feed,
-            # call grid.assign_corridor() / grid.check_conflict(), and stream
-            # advisory events back to subscribers rather than blocking here.
-            record.metrics = await asyncio.to_thread(_live_airspace_stats, record.scenario_id)
+        results = await asyncio.to_thread(
+            _run_named_scenario_sync,
+            scenario_name=record.scenario_id,
+            n_runs=1,
+            seed=body.seed,
+            duration_override_s=body.duration_s,
+        )
+        record.metrics = results[0] if results else {}
         record.status = "completed"
-    except Exception as exc:
+    except Exception:
         LOGGER.exception("run %s failed", run_id)
-        record.metrics = {"error": str(exc)}
+        record.metrics = {"error": "simulation failed"}
         record.status = "failed"
     finally:
         record.finished_at_ns = time.time_ns()
@@ -741,7 +676,12 @@ async def get_run(run_id: str) -> dict:
 
 @app.websocket("/ws/telemetry")
 async def ws_telemetry(ws: WebSocket) -> None:
-    """``ws_telemetry`` 동작을 수행한다."""
+    """위치를 받아 공역 상태에 반영하고 접속한 모든 화면에 보낸다."""
+    origin = ws.headers.get("origin")  # 브라우저만 보낸다. 다른 사이트의 페이지가 접속하는 것을 막는다
+    same_site = origin is not None and urlsplit(origin).netloc == ws.headers.get("host")
+    if origin is not None and not same_site and origin not in ALLOWED_ORIGINS:
+        await ws.close(code=1008)
+        return
     await ws.accept()
     STATE.telemetry_subscribers.add(ws)
     LOGGER.info("telemetry subscriber connected (total=%d)", len(STATE.telemetry_subscribers))

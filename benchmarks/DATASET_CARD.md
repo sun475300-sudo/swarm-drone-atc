@@ -38,8 +38,7 @@ Each scenario specifies:
 - **Communications:** quality, packet-loss model, blackout windows
 - **Regulatory context:** Remote-ID requirement, LAANC volume class
 - **Success criteria:** thresholds on metrics that define "passed"
-- **Expected baseline performance:** SDACS hybrid current numbers
-  (refreshed by CI; lets you spot regressions instantly)
+- **Expected baseline performance:** values written by hand before any run, not measurements
 
 ---
 
@@ -122,7 +121,7 @@ success_criteria:                    # for the *suite*; SDACS targets
   geofence_violations_max: 0
   RID_CR_min: 0.999
 
-expected_baseline_performance:        # SDACS hybrid current numbers
+expected_baseline_performance:        # written by hand, not measured
   NMR: 0.0
   MSD_m: 10.0
   PE: 0.95
@@ -130,8 +129,7 @@ expected_baseline_performance:        # SDACS hybrid current numbers
   RTF: 12.5
 ```
 
-Field validation lives in `benchmarks/_schema/manifest.schema.json`
-(TODO: generate from this spec).
+The JSON Schema is [`_schema/manifest.schema.json`](_schema/manifest.schema.json).
 
 ---
 
@@ -142,7 +140,7 @@ Field validation lives in `benchmarks/_schema/manifest.schema.json`
 - **Secondary:** ablation studies (turn off SDACS layers to see which
   scenario each layer protects against).
 - **Tertiary:** sim-to-real validation when paired with a Vicon HITL
-  setup (Phase 697-700).
+  setup.
 
 **Out of scope:**
 
@@ -154,13 +152,12 @@ Field validation lives in `benchmarks/_schema/manifest.schema.json`
 
 ## Limitations & known caveats
 
-1. **No real-world flight log calibration.** v1.0 is hand-designed.
-2. **Single SDACS system as ground truth for `expected_results.yaml`.**
-   If SDACS itself has a bug, expected ranges drift with it. Mitigated
-   by requiring at least one external baseline (ORCA) per scenario.
-3. **Determinism only inside Docker.** Running outside the
-   `docker/Dockerfile.reproducible` image may produce metric differences in
-   the 4th decimal due to BLAS thread non-determinism.
+1. **Most conditions are not simulated yet.** The bundled runners apply only the airspace size, drone count,
+   speed limits and duration. Obstacles, weather, communications, regulatory limits and intruders are part of
+   the specification, but no runner reads them.
+2. **No real-world flight log calibration.** v1.0 is hand-designed.
+3. **Determinism.** Fixed seeds give the same metrics to 9 significant digits in the
+   `docker/Dockerfile.reproducible` image. See [REPRODUCIBILITY.md](../docs/REPRODUCIBILITY.md).
 4. **Unit ambiguity for "drone."** All scenarios assume a multirotor
    in the 1-25 kg class (FAA Group 1-2). Heavier or fixed-wing UAVs
    not validated.
@@ -180,31 +177,10 @@ Stress scenario 10 ("Adversarial Swarm") models a *non-cooperative
 intruder* — drones that ignore Remote ID and conflict resolution — to
 test robustness, not to enable counter-swarm hostilities.
 
-We follow the spirit of the AIAA Code of Ethics: "Knowledge derived
-from this work shall not be used to harm others or the environment."
-
----
-
-## How to cite
-
-```bibtex
-@misc{sdacs2026benchmark,
-  author       = {Jang, Sunwoo},
-  title        = {SDACS Benchmark Suite v1.0:
-                  7+3 scenarios for UTM controller evaluation},
-  year         = {2026},
-  howpublished = {\url{https://github.com/sun475300-sudo/swarm-drone-atc/tree/main/benchmarks}},
-  note         = {CC-BY-4.0; commit hash in CITATION.bib}
-}
-```
-
 ---
 
 ## Changelog
 
-- **v1.0.0 (2026-04-26):** Initial release. 10 scenarios, 3 baselines,
-  manifest schema locked.
-
----
-
-*Last updated: 2026-04-26*
+- **2026-12-24:** Marked which conditions are not simulated. Runs without avoidance are labelled
+  `straight_line` instead of ORCA or CBS.
+- **v1.0.0 (2026-04-26):** Initial release with 10 scenarios.

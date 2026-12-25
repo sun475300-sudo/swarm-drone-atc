@@ -103,6 +103,9 @@ def run_single(
         print(f"  [FAIL] {scenario_id}/{method}/seed{seed}: {type(exc).__name__}: {exc}", file=sys.stderr)
         return None
     wall = time.perf_counter() - t0
+    if trace.method != method:
+        print(f"  [SKIP] {scenario_id}/{method}: 회피 계산이 없어 비교에서 제외({trace.method})", file=sys.stderr)
+        return None
 
     metrics = evaluator.evaluate(trace)
     missing = [m for m in HEADLINE_METRICS if m not in metrics]

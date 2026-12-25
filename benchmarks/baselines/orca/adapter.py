@@ -1,13 +1,12 @@
 """ORCA adapter — Reciprocal Velocity Obstacle (van den Berg 2011).
 
-Wraps the `rvo2` Python bindings if available; falls back to a clean-room
-ORCA-lite implementation if not (sufficient for CI smoke tests).
-
-See benchmarks/baselines/orca/README.md for the rationale and known
-limitations against the SDACS suite.
+Wraps the `rvo2` Python bindings (https://github.com/sybrenstuvel/Python-RVO2, not on PyPI).
+shortcut: without them the drones fly straight to their goals and avoid nobody. The trace then
+says method="straight_line"; install rvo2 before quoting any ORCA result.
 """
 from __future__ import annotations
 
+import logging
 import math
 import time
 from typing import Any
@@ -16,6 +15,10 @@ from src.analytics.types import (
     AgentTrajectory,
     SimulationTrace,
 )
+
+
+LOGGER = logging.getLogger("sdacs.benchmark")
+NO_AVOIDANCE = "straight_line"
 
 
 class Adapter:
@@ -96,8 +99,9 @@ class Adapter:
         spawns = self._spawn_positions(rng)
         goals = [self._goal_for(i, s, rng) for i, s in enumerate(spawns)]
 
-        # Try real RVO2; fall back to lite VO step otherwise.
         rvo2 = self._try_import_rvo2()
+        if rvo2 is None:
+            LOGGER.warning("rvo2 is not installed: flying straight lines without avoidance, not ORCA")
 
         agents: list[AgentTrajectory] = [
             AgentTrajectory(
@@ -199,7 +203,7 @@ class Adapter:
 
         return SimulationTrace(
             scenario_id=str(self.manifest.get("id", "unknown")),
-            method=self.name,
+            method=self.name if rvo2 is not None else NO_AVOIDANCE,
             seed=self.seed,
             horizon_seconds=self.horizon,
             dt_s=self.dt,

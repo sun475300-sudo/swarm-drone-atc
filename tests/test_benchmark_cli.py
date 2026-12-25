@@ -7,11 +7,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parent.parent
 _MAIN = _ROOT / "main.py"
 
 
-def test_benchmark_cli_writes_metrics_json(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("method", "reported"), [("vo", "vo"), ("cbs", "straight_line")])
+def test_benchmark_cli_writes_metrics_json(tmp_path: Path, method: str, reported: str) -> None:
     output_path = tmp_path / "benchmark.json"
     result = subprocess.run(
         [
@@ -21,7 +24,7 @@ def test_benchmark_cli_writes_metrics_json(tmp_path: Path) -> None:
             "--scenario",
             "01_corridor_crossing",
             "--method",
-            "orca",
+            method,
             "--seed",
             "0",
             "--output",
@@ -40,7 +43,7 @@ def test_benchmark_cli_writes_metrics_json(tmp_path: Path) -> None:
 
     payload = json.loads(output_path.read_text(encoding="utf-8"))
     assert payload["scenario_id"] == "01_corridor_crossing"
-    assert payload["method"] == "orca"
+    assert payload["method"] == reported
     assert payload["seed"] == 0
     for key in (
         "near_miss_rate",

@@ -248,7 +248,7 @@ def cmd_benchmark(args: argparse.Namespace) -> None:
 
     result = {
         "scenario_id": scenario,
-        "method": method,
+        "method": trace.method,  # 비교 방법이 구현되지 않았으면 straight_line
         "seed": seed,
         "wall_time_s": wall_time_s,
         "agent_count": len(trace.agents),
@@ -395,7 +395,7 @@ def main() -> None:
 
     p_bench = sub.add_parser("benchmark", help="Reproducible benchmark cell runner")
     p_bench.add_argument("--scenario", required=True, help="benchmark scenario id, e.g. 01_corridor_crossing")
-    p_bench.add_argument("--method", default="sdacs_hybrid", help="orca | vo | cbs | sdacs_hybrid")
+    p_bench.add_argument("--method", default="sdacs_hybrid", help="sdacs_hybrid | vo | orca | cbs (구현 상태는 benchmarks/README.md)")
     p_bench.add_argument("--seed", type=int, default=0, help="deterministic seed")
     p_bench.add_argument("--output", default=None, help="output JSON path")
     p_bench.add_argument("--hard-wall-s", type=float, default=120.0, help="per-run wall time ceiling")

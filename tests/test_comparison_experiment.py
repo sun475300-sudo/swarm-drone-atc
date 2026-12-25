@@ -197,6 +197,12 @@ class TestSDACSHybridAdapter:
         assert len(trace.agents) > 0
         assert trace.wall_clock_seconds > 0
 
+    def test_method_without_avoidance_is_left_out_of_the_comparison(self, manifest: dict, capsys) -> None:
+        from scripts.comparison_experiment import run_single
+        from src.analytics.metrics import Evaluator
+        assert run_single("01_corridor_crossing", "cbs", 0, manifest, Evaluator()) is None
+        assert "SKIP" in capsys.readouterr().err
+
     def test_unmodelled_regulatory_values_are_reported_as_missing(self, manifest: dict) -> None:
         from benchmarks.baselines._base import make_adapter
         from src.analytics.metrics import Evaluator

@@ -1,20 +1,20 @@
-"""CBS adapter — Conflict-Based Search (Sharon et al. 2015).
+"""CBS adapter — placeholder for Conflict-Based Search (Sharon et al. 2015).
 
-Thin wrapper around src/airspace_control/planning/cbs.py if present; falls
-back to a planning-stub that just runs straight-line trajectories (so the
-trace pipeline stays exercisable on a fresh checkout).
+shortcut: every drone flies straight to its goal and no conflict is resolved. The trace says
+method="straight_line"; connect simulation/cbs_planner/cbs.py before quoting any CBS result.
 """
 from __future__ import annotations
 
 import math
 import time
 
+from benchmarks.baselines.orca.adapter import LOGGER, NO_AVOIDANCE
 from benchmarks.baselines.orca.adapter import Adapter as OrcaAdapter
 from src.analytics.types import AgentTrajectory, SimulationTrace
 
 
 class Adapter(OrcaAdapter):
-    """CBS-only adapter — global plan, no reactive layer, no regulatory."""
+    """Straight-line flight standing in for CBS."""
 
     name = "cbs"
 
@@ -29,13 +29,7 @@ class Adapter(OrcaAdapter):
         spawns = self._spawn_positions(rng)
         goals = [self._goal_for(i, s, rng) for i, s in enumerate(spawns)]
 
-        # Try the in-repo CBS planner. If unavailable, run straight-line.
-        try:
-            from src.airspace_control.planning import cbs as cbs_mod  # type: ignore
-            getattr(cbs_mod, "CBSPlanner", None)
-        except ImportError:
-            pass
-
+        LOGGER.warning("CBS is not implemented here: flying straight lines without avoidance")
         agents: list[AgentTrajectory] = []
         max_speed = float(self.kin.get("max_speed_m_s", 15.0))
         n_steps = int(round(self.horizon / self.dt))
@@ -94,7 +88,7 @@ class Adapter(OrcaAdapter):
 
         return SimulationTrace(
             scenario_id=str(self.manifest.get("id", "unknown")),
-            method=self.name,
+            method=NO_AVOIDANCE,
             seed=self.seed,
             horizon_seconds=self.horizon,
             dt_s=self.dt,

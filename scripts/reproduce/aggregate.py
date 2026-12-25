@@ -60,7 +60,7 @@ def _collect_flat(root: str, evaluator, TraceCls) -> list[dict[str, Any]]:
         trace = TraceCls.from_dict(data)
         m = _FLAT_RE.match(name)
         if m:
-            scenario, method, seed = m["sc"], m["m"], int(m["s"])
+            scenario, method, seed = m["sc"], trace.method or m["m"], int(m["s"])
         else:
             scenario = trace.scenario_id
             method = trace.method or name[:-5]

@@ -205,7 +205,7 @@ Use Welch's t-test (unequal variance) for significance. Report `p < 0.05` claim 
 
 ## 7. Statistical Protocol
 
-- **Seeds:** 30 fixed seeds (0..29) committed in `config/seeds.yaml`.
+- **Seeds:** 30 fixed seeds (0..29), set in `scripts/reproduce/run_all.sh`.
 - **Scenarios:** 7 Monte Carlo scenarios (existing Phase 1-470 set).
 - **Per (scenario, baseline) cell:** 30 runs.
 - **Total runs per experiment:** 7 × 30 × 2 baselines = 420.

@@ -5,6 +5,8 @@ on a small scenario without raising and produces a populated SimulationTrace.
 """
 from __future__ import annotations
 
+from importlib.util import find_spec
+
 import pytest
 
 from benchmarks.baselines._base import BaselineAdapter, make_adapter
@@ -24,6 +26,10 @@ _TINY_MANIFEST = {
 }
 
 
+# 회피 계산이 없는 방법은 자기 이름으로 결과를 내지 않는다.
+_NOT_IMPLEMENTED = {"cbs"} | (set() if find_spec("rvo2") else {"orca"})
+
+
 @pytest.mark.parametrize("method", ["orca", "vo", "cbs", "sdacs_hybrid"])
 def test_adapter_runs_and_returns_trace(method):
     adapter = make_adapter(method, _TINY_MANIFEST, seed=0)
@@ -32,7 +38,7 @@ def test_adapter_runs_and_returns_trace(method):
 
     trace = adapter.run(hard_wall_time_s=5.0)
     assert isinstance(trace, SimulationTrace)
-    assert trace.method == method or trace.method == method.replace("_hybrid", "_hybrid")
+    assert trace.method == ("straight_line" if method in _NOT_IMPLEMENTED else method)
     assert len(trace.agents) == _TINY_MANIFEST["agents"]["count"]
     # Every agent should have at least one position recorded
     assert all(len(a.positions) >= 1 for a in trace.agents)

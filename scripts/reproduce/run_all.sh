@@ -2,13 +2,13 @@
 # 표준 시나리오 7종 × 방법 2종 × 시드 30개 = 420회 실행 후 results/summary.parquet으로 모은다.
 #
 # 다른 조합은 환경 변수로 지정한다.
-#   METHODS="orca vo cbs sdacs_hybrid" SEEDS="0 1 2" bash scripts/reproduce/run_all.sh
+#   METHODS=sdacs_hybrid SEEDS="0 1 2" bash scripts/reproduce/run_all.sh
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 SCENARIOS=(benchmarks/scenarios/0[1-7]_*/)
-read -r -a METHODS <<< "${METHODS:-orca sdacs_hybrid}"
+read -r -a METHODS <<< "${METHODS:-vo sdacs_hybrid}"
 read -r -a SEEDS <<< "${SEEDS:-$(seq -s ' ' 0 29)}"
 
 TOTAL=$(( ${#SCENARIOS[@]} * ${#METHODS[@]} * ${#SEEDS[@]} ))

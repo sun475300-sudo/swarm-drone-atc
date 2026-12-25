@@ -1,7 +1,7 @@
 # 남은 과제
 
 지금 되는 것은 [README](README.md)와 [실행 점검 보고서](docs/validation/run-report.md)에, 지난 개발 단계(Phase) 기록은
-[pre-cleanup-20261224 태그](https://github.com/sun475300-sudo/swarm-drone-atc/blob/pre-cleanup-20261224/ROADMAP.md)에 있습니다.
+[정리 전 커밋 ea22448](https://github.com/sun475300-sudo/swarm-drone-atc/blob/ea22448cfea4354df365bc119278eb62032c5069/ROADMAP.md)에 있습니다.
 
 ## 모의 비행
 

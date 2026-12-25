@@ -101,7 +101,7 @@ python main.py simulate --duration 60 --drones 50 --seed 42 --output results/run
 | `near_miss_count` | 근접 경고 | 0 | 0 |
 | `collision_count` | 모의 충돌 기록 | 0 | 0 |
 | `completed_legs` | 완료한 비행 구간 | 0 | 0 |
-| `route_efficiency` | 완료 구간의 경로 효율 | `null` | `null` |
+| `route_efficiency_mean` | 완료 구간의 평균 경로 효율 | `null` | `null` |
 
 50대 중 3대는 60초가 끝날 때까지 지상에 있었습니다. 한 상황이 여러 번 기록될 수 있습니다. 완료 구간이 없으면 경로 효율을 계산하지 않습니다.
 
@@ -177,7 +177,7 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 | 웹과 데스크톱 | [소개 사이트](docs/index.html) · [3D 원본](docs/simulator.html) · [앱](desktop/) |
 | 배포와 검증 | [배포 안내](docs/RELEASE_GUIDE.md) · [Docker](docker/README.md) · [점검 보고서](docs/validation/run-report.md) |
 
-[문서 안내](docs/README.md) · [보고서](docs/report/) · [발표 자료](docs/presentation/README.md) · [2026-12-24 정리 전 파일](https://github.com/sun475300-sudo/swarm-drone-atc/tree/pre-cleanup-20261224)
+[문서 안내](docs/README.md) · [보고서](docs/report/) · [발표 자료](docs/presentation/README.md) · [2026-12-24 정리 전 파일](https://github.com/sun475300-sudo/swarm-drone-atc/tree/ea22448cfea4354df365bc119278eb62032c5069)
 
 [Python 엔진](simulation/simulator.py)은 SimPy로 모의 비행을 실행하고 [통계 모듈](simulation/analytics.py)이 결과를 집계합니다. [웹 원본](docs/simulator.html)은 Three.js로 별도 실행됩니다. `docs/`는 소개 사이트로 그대로 공개되므로 웹 파일은 그 자리에서 고칩니다.
 

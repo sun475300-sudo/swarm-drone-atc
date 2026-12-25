@@ -6,7 +6,7 @@
 
 ## 01 · 결과
 
-모의 시간 600초, 시드 5개(42, 7, 13, 1, 2)의 평균입니다. "이전"은 [정리 전 코드](https://github.com/sun475300-sudo/swarm-drone-atc/tree/pre-cleanup-20261224)를
+모의 시간 600초, 시드 5개(42, 7, 13, 1, 2)의 평균입니다. "이전"은 [정리 전 코드](https://github.com/sun475300-sudo/swarm-drone-atc/tree/ea22448cfea4354df365bc119278eb62032c5069)를
 같은 조건으로 다시 실행한 값입니다.
 
 <!-- TABLE600 -->
@@ -71,7 +71,7 @@
 | 비행 제어기가 이동 명령을 읽지 못함 | 정수 좌표를 `COMMAND_LONG`에 담아 보냄 | [MAVLink 시험](../../tests/test_onboard_bridge_mavlink_tx.py) |
 | 비교 실험의 ORCA·CBS가 회피하지 않음 | 라이브러리가 없으면 직선으로 날면서 이름은 그대로 기록 | [비교 방법 시험](../../tests/baselines/test_adapter_contract.py) |
 
-2026-12-16까지 고친 22건은 [이전 보고서](https://github.com/sun475300-sudo/swarm-drone-atc/blob/pre-cleanup-20261224/docs/validation/run-report.md)에 있습니다.
+2026-12-16까지 고친 22건은 [이전 보고서](https://github.com/sun475300-sudo/swarm-drone-atc/blob/ea22448cfea4354df365bc119278eb62032c5069/docs/validation/run-report.md)에 있습니다.
 
 ## 04 · 남은 한계
 

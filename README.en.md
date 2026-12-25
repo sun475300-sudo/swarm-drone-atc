@@ -101,7 +101,7 @@ Compare `results/run20.json` and `results/run50.json`. The [local run report](do
 | `near_miss_count` | Near misses | 0 | 0 |
 | `collision_count` | Simulated collision records | 0 | 0 |
 | `completed_legs` | Completed flight legs | 0 | 0 |
-| `route_efficiency` | Efficiency of completed legs | `null` | `null` |
+| `route_efficiency_mean` | Mean efficiency of completed legs | `null` | `null` |
 
 Three of the 50 drones remained on the ground through the end of the run. A single encounter can generate several records. Without a completed leg, route efficiency is unmeasured.
 
@@ -177,7 +177,7 @@ The default Electron app bundles the browser simulation. For the optional Python
 | Web and desktop | [Website](docs/index.html) · [3D source](docs/simulator.html) · [App](desktop/) |
 | Deployment and validation | [Release guide (KO)](docs/RELEASE_GUIDE.md) · [Docker](docker/README.md) · [Test report (KO)](docs/validation/run-report.md) |
 
-[Documents (KO)](docs/README.md) · [Reports](docs/report/) · [Slides](docs/presentation/README.md) · [Files before the cleanup of 2026-12-24](https://github.com/sun475300-sudo/swarm-drone-atc/tree/pre-cleanup-20261224)
+[Documents (KO)](docs/README.md) · [Reports](docs/report/) · [Slides](docs/presentation/README.md) · [Files before the cleanup of 2026-12-24](https://github.com/sun475300-sudo/swarm-drone-atc/tree/ea22448cfea4354df365bc119278eb62032c5069)
 
 The [Python engine](simulation/simulator.py) runs a SimPy simulation and the [analytics module](simulation/analytics.py) aggregates results. The [browser simulator](docs/simulator.html) runs separately using Three.js. `docs/` is published as the project site, so edit the web files there.
 

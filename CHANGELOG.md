@@ -1,7 +1,7 @@
 # 변경 이력
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따릅니다. 2026년 12월 정리 전의 일자별 개발 기록은
-[pre-cleanup-20261224 태그](https://github.com/sun475300-sudo/swarm-drone-atc/blob/pre-cleanup-20261224/CHANGELOG.md)에 있습니다.
+[정리 전 커밋 ea22448](https://github.com/sun475300-sudo/swarm-drone-atc/blob/ea22448cfea4354df365bc119278eb62032c5069/CHANGELOG.md)에 있습니다.
 
 ## [Unreleased]
 
@@ -28,7 +28,7 @@
 
 ### 지움
 
-- 이 프로젝트와 관계없는 코드와 문서, 실행 경로에 연결되지 않은 모듈, 언어별 예제, 중복 사본. 모두 위 태그에서 다시 꺼낼 수 있습니다.
+- 이 프로젝트와 관계없는 코드와 문서, 실행 경로에 연결되지 않은 모듈, 언어별 예제, 중복 사본. 모두 위 커밋에서 다시 꺼낼 수 있습니다.
 - 브라우저 시뮬레이터의 모형 API 213종. 정해진 값만 돌려주던 함수입니다.
 - 시뮬레이터 v2 화면. 이전 주소는 현재 화면으로 연결됩니다.
 - GPU 전용 대시보드와 이미지. GPU 비교는 `scripts/benchmark_gpu.py`에 남아 있습니다.

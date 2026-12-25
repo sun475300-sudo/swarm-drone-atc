@@ -1,6 +1,6 @@
 {
   "title": "SDACS — Swarm Drone Airspace Control System",
-  "description": "APF (Artificial Potential Field) + WebGPU-based swarm drone airspace control automation system. Achieves 97.8% collision resolution rate with 90-second preemptive prediction, validated across 38,400 Monte Carlo simulations. Capstone design project at Mokpo National University (2026).",
+  "description": "Research and education simulator for low-altitude drone traffic control. A SimPy engine models clearances, conflict prediction, avoidance advisories, wind, failures and lost links; a separate Three.js page visualises swarm traffic in the browser. Capstone design project at Mokpo National University (2026).",
   "creators": [
     {
       "name": "Jang, Sunwoo",
@@ -17,7 +17,6 @@
     "collision avoidance",
     "artificial potential field",
     "APF",
-    "WebGPU",
     "Three.js",
     "UAV",
     "UTM",
@@ -29,8 +28,12 @@
     "multi-agent simulation"
   ],
   "communities": [
-    { "identifier": "zenodo" },
-    { "identifier": "robotics" }
+    {
+      "identifier": "zenodo"
+    },
+    {
+      "identifier": "robotics"
+    }
   ],
   "version": "1.5.0",
   "language": "kor",

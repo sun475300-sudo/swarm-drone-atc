@@ -1,26 +1,15 @@
-# GPU Benchmark Report
+# APF 힘 계산의 CPU·GPU 비교
 
-## Backend Info
+`python scripts/benchmark_gpu.py`로 한 번에 계산하는 드론 수에 따른 시간을 쟀습니다. NVIDIA GeForce RTX 5070 Ti(16 GB),
+PyTorch CUDA, 시드 42, 5회 평균입니다. CPU는 500대까지만 측정했습니다.
 
-- **backend**: torch
-- **device**: cuda:0
-- **gpu**: NVIDIA GeForce RTX 5070 Ti
-- **vram_gb**: 17.1
-- **n_gpus**: 1
-- **cudnn_benchmark**: True
-- **tf32**: True
-- **multi_gpu**: False
+| 드론 | CPU (ms) | GPU (ms) | CPU ÷ GPU |
+|---:|---:|---:|---:|
+| 50 | 9.45 | 10.41 | 0.91 |
+| 100 | 36.05 | 15.28 | 2.36 |
+| 200 | 144.51 | 30.39 | 4.76 |
+| 500 | 1134.20 | 86.68 | 13.08 |
+| 1000 | – | 151.07 | – |
 
-## Results
-
-Each test averaged over 5 runs. CPU limited to 500 drones.
-
-| Drones | CPU (ms) | GPU (ms) | Speedup |
-|-------:|---------:|---------:|--------:|
-| 50 | 9.45 | 10.41 | 0.91x |
-| 100 | 36.05 | 15.28 | 2.36x |
-| 200 | 144.51 | 30.39 | 4.76x |
-| 500 | 1134.20 | 86.68 | 13.08x |
-| 1000 | N/A | 151.07 | - |
-
-*Generated with seed=42*
+이 결과는 힘 계산 함수 하나의 시간입니다. **모의 비행 엔진과 대시보드는 GPU를 쓰지 않으며**, 전체 시뮬레이션이 같은 비율로
+빨라진다는 뜻이 아닙니다. 측정에는 `pip install -e ".[gpu]"`와 CUDA를 지원하는 그래픽카드가 필요합니다.

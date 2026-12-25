@@ -1,132 +1,48 @@
-# 🚀 SDACS Desktop Release Guide
+# 배포
 
-*Last updated: 2026-06-04 — v1.1.0 (Phase 1-9 + 해양 PWA + 데스크탑 빌드 v1.1)*
+## 공개 사이트
 
-본 가이드는 **3-OS 데스크탑 앱**(Win NSIS · macOS DMG · Linux AppImage)을 GitHub Releases에 자동 발행하는 절차입니다.
+GitHub Pages가 `main` 브랜치의 `docs/` 폴더를 그대로 공개합니다. 별도의 빌드 단계는 없습니다.
 
-## 📋 사전 체크리스트
-
-- [ ] `package.json` 의 `version` 이 새 릴리스 버전(예: `1.1.0`)으로 갱신
-- [ ] [버전 기록](VERSION.md)과 [실행 점검 보고서](validation/run-report.md) 갱신
-- [ ] 해당 커밋의 회귀 시험과 브라우저 E2E 통과
-- [ ] `python scripts/build_simulator.py --sync-only --check`로 시뮬레이터와 Pages 파일 일치 확인
-- [ ] 로컬 Linux 빌드 검증: `npm run dist:linux` → `dist-desktop/*.AppImage` 정상
-
-## 🔁 릴리스 흐름 (사용자 수동)
-
-### 1. 버전 태그 생성 + 푸시
-```bash
-git tag -a v1.1.0 -m "SDACS Desktop v1.1.0 — Phase 1-9 + 해양 PWA + 데스크탑 빌드"
-git push origin v1.1.0
+```sh
+python scripts/serve.py --no-browser          # http://127.0.0.1:8123 에서 확인
+python -m pytest tests/test_links.py --no-cov  # 깨진 링크 확인
+git push origin main
 ```
 
-### 2. desktop-build.yml 워크플로우 자동 실행
-- 트리거: `push` to `v*` 태그 (paths 필터 없음)
-- 매트릭스: `ubuntu-latest`, `windows-latest`, `macos-latest`
-- 각 OS에서:
-  - `npm install` (electron 32.x + builder 25.x)
-  - `npm run dist:linux` / `dist:win` / `dist:mac`
-  - `dist-desktop/` artifact 업로드 (30일 보존)
-- 모든 빌드 성공 시 `release` job 실행:
-  - `softprops/action-gh-release@v2` 액션
-  - **공개 Release 자동 발행** (`draft: false`, `prerelease: false`)
-  - 파일: `*.exe` (Win NSIS) · `*.dmg` (Mac) · `*.AppImage` (Linux)
-  - 자동 릴리스 노트 생성
+- 인쇄물 QR 코드에 쓴 주소 `/`, `/go.html`, `/swarm_3d_simulator.html`, `/swarm_3d_simulator_v2.html`,
+  `/report/SDACS_Final_Report_v6.docx`는 지우지 않습니다.
+- 일정 체험 화면은 `python -m examples.sky_signal --html docs/sky-signal.html`로 다시 만듭니다.
+- `docs/`에 넣은 파일은 모두 공개됩니다. 업체 일정표, 관찰 일지, 내부 로그를 넣지 마세요.
 
-### 3. 릴리스 확인
-```bash
-# GitHub CLI (선택)
-gh release view v1.1.0 --repo sun475300-sudo/swarm-drone-atc
+## 데스크톱 앱
 
-# 또는 웹
-https://github.com/sun475300-sudo/swarm-drone-atc/releases/tag/v1.1.0
+Electron 앱은 `docs/`의 두 시뮬레이터를 담습니다. Node.js 22.12 이상이 필요합니다.
+
+```sh
+npm install
+npm start                 # 개발 실행
+npm run dist:win          # Windows 설치형·포터블 (Windows에서)
+npm run dist:mac          # macOS DMG (macOS에서)
+npm run dist:linux        # Linux AppImage (Linux에서)
 ```
 
-## 🛠 GitHub Desktop 사용자
+결과는 `dist-desktop/`에 생깁니다. Windows에서 Python 대시보드까지 넣으려면
+`.\scripts\build_desktop.ps1 -IncludePython`을 실행합니다.
 
-CLI 가 어색하면 GitHub Desktop 으로도 가능:
-1. `Branch` 메뉴 → `Create Tag…`
-2. 태그 이름 `v1.1.0` 입력 → Description `Phase 1-9 + 해양 PWA 완성판`
-3. `Repository` 메뉴 → `Push origin` (태그 포함)
+## 새 버전 발행
 
-## 📦 빌드 결과 검증 방법
+1. `package.json`, `pyproject.toml`, `api/fastapi_server.py`, `CITATION.cff`, `.zenodo.json`의 버전을 맞춥니다.
+2. [CHANGELOG.md](../CHANGELOG.md)에 바뀐 점을 적고 `main`의 CI가 통과했는지 확인합니다.
+3. 태그를 올립니다. [데스크톱 빌드](../.github/workflows/desktop-build.yml)가 세 운영체제에서 빌드하고 **바로 공개 릴리스를 만듭니다.**
 
-### Linux AppImage
-```bash
-chmod +x SDACS-Simulator-1.1.0-x86_64.AppImage
-./SDACS-Simulator-1.1.0-x86_64.AppImage
-# 또는 ASAR 내부 검증:
-./SDACS-Simulator-1.1.0-x86_64.AppImage --appimage-extract
-npx asar list squashfs-root/resources/app.asar | head
+```sh
+git tag -a v1.6.0 -m "SDACS v1.6.0"
+git push origin v1.6.0
 ```
 
-### Windows NSIS
-1. `SDACS-Simulator-1.1.0-Setup.exe` 다운로드
-2. 더블 클릭 → 설치 마법사
-3. 시작 메뉴 → "SDACS Simulator" 실행
+발행 뒤에는 각 운영체제에서 내려받아 설치와 3D 화면 표시를 확인합니다. Windows 빌드는 서명하지 않아 SmartScreen 경고가 나오고,
+macOS는 공증하지 않아 처음 실행할 때 마우스 오른쪽 버튼으로 열어야 합니다. AppImage가 FUSE 오류로 실행되지 않으면
+`--appimage-extract-and-run`을 붙입니다.
 
-### macOS DMG
-1. `SDACS-Simulator-1.1.0-x64.dmg` (Intel) / `*-arm64.dmg` (Apple Silicon) 다운로드
-2. DMG 마운트 → Applications 폴더로 드래그
-3. **첫 실행**: Gatekeeper 차단 시 우클릭 → 열기
-
-## 🔬 ASAR 검증 (전체 패키징 무결성)
-
-본 세션 v1.1.0 AppImage 검증 결과 (2026-06-04, 로컬 Linux 빌드):
-
-| 파일 | ASAR 내 위치 | 상태 |
-|---|---|---|
-| `swarm_3d_simulator.html` | `/swarm_3d_simulator.html` | ✅ |
-| `maritime_detection_simulator.html` | `/maritime_detection_simulator.html` | ✅ |
-| `manifest.webmanifest` | `/manifest.webmanifest` | ✅ |
-| `sdacs-sw.js` | `/sdacs-sw.js` | ✅ |
-| `desktop/main.js` | `/desktop/main.js` | ✅ |
-| `desktop/home.html` | `/desktop/home.html` | ✅ |
-| `desktop/preload.js` | `/desktop/preload.js` | ✅ |
-| `vendor/three/three.module.js` | `/vendor/three/three.module.js` | ✅ |
-| `vendor/three/addons/controls/OrbitControls.js` | `/vendor/three/addons/...` | ✅ |
-| `package.json` | `/package.json` | ✅ |
-
-총 545,978 bytes ASAR (UI는 ELF 105MB 안에 정상 패키징)
-
-## 🚨 트러블슈팅
-
-### "스마트 앱 컨트롤이 차단" (Windows 11)
-- 우클릭 → 속성 → 하단 "차단 해제" 체크 → 확인
-- 또는 PowerShell: `Unblock-File 'SDACS-Simulator-1.1.0-Setup.exe'`
-
-### macOS "확인되지 않은 개발자" (Gatekeeper)
-- 시스템 설정 → 보안 및 개인정보 보호 → "그래도 열기"
-- 또는 터미널: `xattr -cr /Applications/SDACS\ Simulator.app`
-
-### Linux AppImage "Permission denied"
-```bash
-chmod +x SDACS-Simulator-1.1.0-x86_64.AppImage
-```
-
-### AppImage "FUSE not available" (Ubuntu 22.04+)
-```bash
-sudo apt install libfuse2
-# 또는 추출 실행:
-./SDACS-Simulator-1.1.0-x86_64.AppImage --appimage-extract-and-run
-```
-
-## 🔢 버전 정책
-
-- **Patch (`v1.1.1`)**: 버그 픽스, 단일 시뮬레이터 fix
-- **Minor (`v1.2.0`)**: 신규 Phase 추가, 새 시나리오, 새 API
-- **Major (`v2.0.0`)**: 아키텍처 변경, 호환성 깨짐
-
-## 📜 릴리스 히스토리
-
-| 버전 | 날짜 | 핵심 변경 |
-|---|---|---|
-| **v1.1.0** | 2026-06-04 | Phase 1-9 (ATC·TAC·CIN·CAM·MIS·INJ·ANA·AUD·MOB) + 해양 PWA + 데스크탑 빌드 |
-| v1.0.0 | 2026-04-14 | 초기 데스크탑 빌드 (`workflow` 추가 전 push) — 빌드 미실행 |
-
-## 🔗 참고
-
-- 자동화 워크플로우: [`.github/workflows/desktop-build.yml`](../.github/workflows/desktop-build.yml)
-- 마스터 플랜: [`docs/SIMULATOR_MEGA_PLAN.md`](SIMULATOR_MEGA_PLAN.md)
-- 상세 명세: [`docs/SIMULATOR_PHASE_PLANS.md`](SIMULATOR_PHASE_PLANS.md)
-- electron-builder docs: <https://www.electron.build/configuration/configuration>
+문제가 생기면 릴리스를 삭제하고 태그를 지운 뒤 새 버전 번호로 다시 발행합니다. 같은 번호를 다시 쓰지 않습니다.

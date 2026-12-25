@@ -1,13 +1,12 @@
-# SDACS Frontend (P711 React MVP)
+# React 관리 화면
 
-공역 관리자용 React 대시보드. 기존 FastAPI 백엔드(`api/fastapi_server.py`)를
-그대로 소비합니다. 별도 백엔드 변경 없이 동작합니다.
+공역 관리자용 화면입니다. FastAPI 서버(`api/fastapi_server.py`)에 연결해 씁니다.
 
 ## 기능
 
 - **로그인** — `POST /auth/token` (JWT, RBAC 역할 표시). 데모 계정: `admin` / `operator` / `viewer`
-- **헬스 배지** — `GET /health` 버전·상태·백엔드(GPU/CPU)
-- **시나리오 실행** — `GET /api/scenarios` 목록 + `POST /api/scenarios/{id}/run` (Bearer) → `GET /api/runs/{id}` 폴링으로 결과 메트릭 표시
+- **헬스 배지** — `GET /health` 버전·상태
+- **시나리오 실행** (`operator` 이상) — `GET /api/scenarios` 목록 + `POST /api/scenarios/{id}/run` (Bearer) → `GET /api/runs/{id}` 폴링으로 결과 메트릭 표시
 - **공역 스냅샷** — `GET /api/airspace/snapshot` 2초 폴링 (드론 수·충돌 경고)
 - **실시간 텔레메트리** — `WS /ws/telemetry` 이벤트 피드
 
@@ -15,11 +14,12 @@
 
 ```bash
 # 1) 백엔드 (별도 터미널, 8000 포트)
-python -m api.fastapi_server         # 또는 uvicorn api.fastapi_server:app
+python -m pip install -e ".[api]"
+python main.py api
 
 # 2) 프론트엔드
 cd frontend
-npm install
+npm ci
 npm run dev                          # http://localhost:3000
 ```
 

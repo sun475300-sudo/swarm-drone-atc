@@ -73,7 +73,7 @@ jobs:
         run: |
           sdacs/bin/sdacs scenario --list
           sdacs/bin/sdacs simulate --duration 5 --drones 3 --output run.json
-          sdacs/bin/sdacs benchmark --scenario 01_corridor_crossing --method orca --output bench.json
+          sdacs/bin/sdacs benchmark --scenario 01_corridor_crossing --method sdacs_hybrid --output bench.json
 
   # 고정한 패키지로 벤치마크를 다시 실행해 기록해 둔 해시와 비교한다.
   # 환경 변수는 docs/REPRODUCIBILITY.md와 같아야 한다.
@@ -102,6 +102,17 @@ jobs:
           path: results/**
           if-no-files-found: ignore
           retention-days: 14
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t sdacs .
+      - run: docker run --rm sdacs python main.py simulate --duration 5 --drones 3
+      - run: docker build -t sdacs-repro -f docker/Dockerfile.reproducible .
+      - run: docker run --rm sdacs-repro -c "python scripts/reproduce/verify_canonical_hashes.py"
 
   frontend:
     name: Frontend test and build

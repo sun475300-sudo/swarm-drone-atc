@@ -7,7 +7,7 @@
 | 01 | 예약 중복과 촬영 마감의 차이 알기 | [웹 체험](https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html) · [예제 코드](../../examples/sky_signal.py) |
 | 02 | 일정 10건을 45쌍으로 비교하기 | [입력 CSV](sample-schedule.csv) · [예시 기준표](sample-reference.csv) · [비교 코드](../../examples/check_schedule.py) |
 | 03 | 실행 오류와 수정 결과 확인하기 | [실행 점검 보고서](run-report.md) · [자동 시험](../../tests/) |
-| 04 | 독립 검토와 실증 준비하기 | [실증 절차와 중단 기준](field-trial.md) · [기존 외부 실행 체크리스트](../EXTERNAL_EXECUTION_CHECKLIST.md) |
+| 04 | 독립 검토와 실증 준비하기 | [실증 절차와 중단 기준](field-trial.md) |
 | 05 | 버전과 근거를 기록하기 | [빈 시험 일지](trial-log.csv) · [재현성 가이드](../REPRODUCIBILITY.md) |
 
 ## 예시를 재현하는 명령
@@ -24,4 +24,4 @@ python -m examples.check_schedule docs/validation/sample-schedule.csv --referenc
 
 예시 결과는 **45쌍 중 중복 6쌍, 비중복 39쌍**입니다. 제공한 기준표는 규칙 확인용 합성 자료입니다. 현장 정확도 추정에는 독립적인 검토 자료가 필요합니다.
 
-[전체 파일 순서](../repository/README.md) · [프로젝트로 돌아가기](../../README.md)
+[문서 안내](../README.md) · [프로젝트로 돌아가기](../../README.md)

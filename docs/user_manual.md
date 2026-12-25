@@ -1,416 +1,126 @@
 # SDACS 사용자 매뉴얼
 
-**군집드론 공역통제 자동화 시스템 (Swarm Drone Airspace Control System)**
+설치, 명령, 설정을 정리합니다. 시스템이 어떻게 움직이는지는 [구조](architecture.md)를, 시험 결과는
+[실행 점검 보고서](validation/run-report.md)를 참고하세요.
 
-SimPy 기반 이산 이벤트 시뮬레이션 + 3D 시각화 플랫폼
+## 설치
 
----
+Python 3.10 이상이 필요합니다. 그래픽카드는 없어도 됩니다.
 
-## 목차
-
-1. [설치 가이드](#1-설치-가이드)
-2. [빠른 시작](#2-빠른-시작)
-3. [CLI 명령어 참조](#3-cli-명령어-참조)
-4. [시나리오 설명](#4-시나리오-설명)
-5. [GPU 설정](#5-gpu-설정)
-6. [Docker 실행](#6-docker-실행)
-7. [REST API](#7-rest-api)
-8. [문제 해결 (FAQ)](#8-문제-해결-faq)
-
----
-
-## 1. 설치 가이드
-
-### 시스템 요구사항
-
-| 항목 | 최소 | 권장 |
-|------|------|------|
-| Python | 3.10 | 3.11 |
-| RAM | 8 GB | 16 GB |
-| GPU | - | NVIDIA CUDA 12.x 지원 GPU |
-| OS | Windows 10 / Ubuntu 20.04 | Windows 11 / Ubuntu 22.04 |
-
-### Python 환경 설치
-
-```bash
-# 저장소 클론
-git clone <repository-url> swarm-drone-atc
+```sh
+git clone https://github.com/sun475300-sudo/swarm-drone-atc.git
 cd swarm-drone-atc
-
-# 가상환경 생성 및 활성화
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# Linux / macOS
-source .venv/bin/activate
-
-# 의존성 설치
-pip install -r requirements.txt
+source .venv/bin/activate          # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
 
-### GPU 가속 (PyTorch CUDA) 설치
+| 추가 기능 | 설치 |
+|---|---|
+| 웹 API | `pip install -e ".[api]"` |
+| 개발과 시험 | `pip install -e ".[dev]"` |
+| 실기체 연결 | `pip install -e ".[hardware]"` |
+| GPU 성능 비교 | `pip install -e ".[gpu]"` |
 
-GPU 가속을 사용하려면 PyTorch CUDA 버전을 별도로 설치해야 합니다.
+브라우저 시뮬레이터만 쓴다면 Python 패키지를 설치하지 않고 `python scripts/serve.py`를 실행해도 됩니다.
+Windows에서는 [RUN_SIMULATOR.bat](../RUN_SIMULATOR.bat)을 더블클릭하세요.
 
-```bash
-# CUDA 12.x 기준
-pip install torch --index-url https://download.pytorch.org/whl/cu121
+## 명령
+
+모든 명령은 저장소 루트에서 `python main.py <명령>`으로 실행합니다. 세부 옵션은 `--help`로 확인합니다.
+
+| 명령 | 하는 일 | 주요 옵션 (기본값) |
+|---|---|---|
+| `simulate` | 한 번 모의 비행 | `--drones 100` `--duration 600` `--seed 42` `--output 파일.json` |
+| `scenario` | 정해진 상황 실행 | `--list` · `<이름> --runs 1 --seed 42 --duration 초` |
+| `monte-carlo` | 조건을 바꿔 가며 반복 | `--mode quick`(80회) · `full`(38,400회) |
+| `visualize` | 3D 대시보드 | `--drones 30` `--host 127.0.0.1` `--port 8050` |
+| `visualize-3d` | 브라우저 시뮬레이터 | 없음 |
+| `benchmark` | 회피 방법 비교 | `--scenario 01_corridor_crossing` `--method orca\|vo\|cbs\|sdacs_hybrid` |
+| `api` | 웹 API 서버 | `--host 127.0.0.1` `--port 8000` |
+
+`monte-carlo --mode full`은 설계만 되어 있고 전체를 실행한 기록은 없습니다. 100대·600초 한 번에 약 40초가 걸리므로
+먼저 `quick`으로 시간을 가늠하세요.
+
+### 결과 읽기
+
+| 항목 | 뜻 |
+|---|---|
+| `collision_count` | 두 기체가 5 m 안에 들어온 기록. 1초마다 확인하므로 한 사건이 여러 번 셀 수 있음 |
+| `near_miss_count` | 5~10 m |
+| `conflicts_total` | 관제가 예측한 위험과, 50 m·15 m 기준을 실제로 어긴 기록의 합 |
+| `conflict_resolution_rate_pct` | `1 - 충돌 / (위험 + 충돌)`. 위험 기록이 많을수록 높게 나오므로 충돌 수와 함께 볼 것 |
+| `route_efficiency_mean` | 완료한 구간의 실제 거리 ÷ 직선 거리. 1에 가까울수록 좋음 |
+| `null` 또는 `N/A` | 측정할 자료가 없음. 0이나 합격이 아님 |
+
+## 시나리오
+
+`config/scenario_params/`의 YAML 파일입니다. 결과는 [실행 점검 보고서](validation/run-report.md)에 있습니다.
+
+| 이름 | 기체 | 상황 |
+|---|---:|---|
+| `nominal_baseline` | 10 | 비교 기준이 되는 저밀도 운항 |
+| `high_density` | 100 | 분당 20기씩 출발하는 고밀도 교통 |
+| `mass_takeoff` | 100 | 5개 이착륙장에서 한꺼번에 출발 |
+| `multi_city` | 240 | 세 도시 분량을 한 공역에서 운항, 바람 포함 |
+| `route_conflict` | 48 | 정면·직각·합류·추월로 만나는 24쌍 |
+| `swarm_autonomous_no_preplan` | 20 | 경로를 미리 짜지 않고 비행 중에 회피 |
+| `weather_disturbance` | 100 | 평균 7.6 m/s, 최대 12.6 m/s 바람과 돌풍 |
+| `emergency_failure` | 80 | 3~7분 사이에 약 5%가 고장 |
+| `comms_loss` | 50 | 1~10기의 통신이 30~180초 끊김 |
+| `adversarial_intrusion` | 50 | 5분 뒤 미등록 기체 3기가 허가 없이 이륙 |
+
+새 시나리오는 파일을 복사해 고치면 `scenario --list`에 나타납니다. 지원하지 않는 항목을 적으면 실행하지 않고 이름을 알려 줍니다.
+`success_criteria`에 적은 기준은 결과의 `acceptance`에 충족(`true`), 미달(`false`), 판정 불가(`null`)로 표시됩니다.
+
+## 설정
+
+[기본 설정](../config/default_simulation.yaml)에서 자주 바꾸는 항목입니다.
+
+| 항목 | 기본값 | 설명 |
+|---|---:|---|
+| `airspace.bounds_km` | ±5 km | 공역 크기. 이착륙장 위치도 함께 줄어듦 |
+| `separation_standards.lateral_min_m` | 50 | 수평 분리 기준 |
+| `separation_standards.vertical_min_m` | 15 | 수직 분리 기준 |
+| `separation_standards.conflict_lookahead_s` | 90 | 느리게 가까워지는 쌍을 미리 보는 최대 시간 |
+| `drones.launch_spacing_m` | 75 | 이착륙장 안의 대기 간격 |
+| `controller.clearance_timeout_s` | 300 | 허가 요청의 유효 시간 |
+| `controller.plan_routes` | 켜짐 | 끄면 경로를 짜지 않고 목적지만 배정 |
+
+## 대시보드와 웹 API
+
+`visualize`는 명령행과 같은 엔진을 실시간으로 보여 줍니다. 시나리오를 고르고 **시작**을 누르면 그 조건이 적용됩니다.
+
+`api`는 `http://127.0.0.1:8000`에서 열리고 `/docs`에 전체 목록이 있습니다.
+
+| 요청 | 권한 | 내용 |
+|---|---|---|
+| `GET /health` · `/api/scenarios` · `/api/airspace/snapshot` | 없음 | 상태, 시나리오 목록, 현재 공역 |
+| `POST /auth/token` | 없음 | 로그인 |
+| `POST /api/scenarios/{이름}/run` | operator | 실행을 예약하고 `run_id` 반환 |
+| `GET /api/runs/{run_id}` | 없음 | 실행 상태와 결과 |
+| `POST /simulate` · `/scenarios/{이름}/run` | operator | 끝날 때까지 기다렸다가 결과 반환 |
+| `WS /ws/telemetry` | 허용한 웹 주소 | 위치 입력과 실시간 공역 상태 |
+
+```sh
+TOKEN=$(curl -s http://127.0.0.1:8000/auth/token -H 'Content-Type: application/json' \
+  -d '{"username": "operator", "password": "op123"}' | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+curl -s http://127.0.0.1:8000/simulate -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"drones": 20, "duration": 60}'
 ```
 
-설치 확인:
-
-```bash
-python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}, GPU: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"N/A\"}')"
-```
-
----
-
-## 2. 빠른 시작
-
-### 시뮬레이션 실행
-
-```bash
-# 기본 시뮬레이션 (100대 드론, 600초)
-python main.py simulate
-
-# 드론 50대, 120초
-python main.py simulate --drones 50 --duration 120
-```
-
-### 3D 시각화 대시보드
-
-```bash
-# Dash/Plotly 기반 대시보드 (http://127.0.0.1:8050)
-python main.py visualize
-
-# Three.js 브라우저 시뮬레이터
-python main.py visualize-3d
-```
-
-### REST API 서버
-
-```bash
-# FastAPI 서버 시작 (http://127.0.0.1:8000)
-uvicorn api.server:app --host 0.0.0.0 --port 8000
-
-# API 문서 확인
-# http://127.0.0.1:8000/docs (Swagger UI)
-```
-
----
-
-## 3. CLI 명령어 참조
-
-### `simulate` - 단일 시뮬레이션
-
-```bash
-python main.py simulate [옵션]
-```
-
-| 옵션 | 기본값 | 설명 |
-|------|--------|------|
-| `--duration` | 600.0 | 시뮬레이션 시간 (초) |
-| `--seed` | 42 | 랜덤 시드 (재현성 보장) |
-| `--drones` | 100 | 드론 수 |
-| `--log-level` | INFO | 로그 레벨 (DEBUG/INFO/WARNING) |
-
-### `scenario` - 시나리오 실행
-
-```bash
-# 시나리오 목록 확인
-python main.py scenario --list
-
-# 특정 시나리오 실행
-python main.py scenario high_density
-
-# 반복 실행 (통계 집계)
-python main.py scenario weather_disturbance --runs 5 --seed 42
-```
-
-| 옵션 | 기본값 | 설명 |
-|------|--------|------|
-| `name` | - | 시나리오 이름 |
-| `--list`, `-l` | - | 시나리오 목록 표시 |
-| `--runs`, `-n` | 1 | 반복 횟수 |
-| `--seed` | 42 | 기본 시드 |
-
-### `monte-carlo` - Monte Carlo 파라미터 스윕
-
-```bash
-# 빠른 스윕
-python main.py monte-carlo --mode quick
-
-# 전체 스윕
-python main.py monte-carlo --mode full
-```
-
-| 옵션 | 기본값 | 설명 |
-|------|--------|------|
-| `--mode` | quick | 스윕 모드 (`quick` / `full`) |
-
-### `visualize` - 3D 대시보드
-
-```bash
-python main.py visualize [옵션]
-```
-
-| 옵션 | 기본값 | 설명 |
-|------|--------|------|
-| `--port` | 8050 | 대시보드 포트 |
-| `--drones` | 30 | 데모 드론 수 |
-
-### `visualize-3d` - Three.js 시뮬레이터
-
-```bash
-python main.py visualize-3d
-```
-
-브라우저에서 Three.js 기반 3D 시뮬레이터를 자동으로 엽니다.
-
-### `ops-report` - E2E 운영 리포트
-
-```bash
-python main.py ops-report --scenario ops_report --city Seoul --seed 42
-```
-
-| 옵션 | 기본값 | 설명 |
-|------|--------|------|
-| `--scenario` | ops_report | 리포트 시나리오 이름 |
-| `--seed` | 42 | 데이터 생성 시드 |
-| `--city` | Seoul | 기상 샘플 도시 |
-| `--hour` | 18 | 교통 샘플 시간 |
-| `--out-dir` | data/e2e_reports | 리포트 저장 경로 |
-
----
-
-## 4. 시나리오 설명
-
-SDACS는 8개의 사전 정의된 시나리오를 제공합니다.
-
-| 번호 | 시나리오 | 드론 수 | 설명 |
-|------|---------|---------|------|
-| S01 | `high_density` | 100 | 정상 고밀도 교통 -- 처리량 한계 및 기준선 충돌률 검증 |
-| S02 | `emergency_failure` | 80 | 비행 중 드론 장애 -- 비상착륙 우선순위 및 장애 처리 검증 |
-| S03 | `mass_takeoff` | 100 | 대규모 동시 이착륙 -- 출발/도착 시퀀싱 검증 |
-| S04 | `route_conflict` | - | 경로 충돌 해소 -- TCAS-like 알고리즘 정확성 검증 |
-| S05 | `comms_loss` | 50 | 통신 두절 -- Lost-link 프로토콜 검증 |
-| S06 | `weather_disturbance` | 100 | 기상 교란 -- 바람 하 경로 추적 강건성 검증 |
-| S07 | `adversarial_intrusion` | 50 | 적대적 드론 침입 -- 탐지 지연시간 및 오탐율 검증 |
-| S08 | `multi_city` | 다중 | 다중 도시 동시 운영 -- 서울/부산/대구 3개 공역 병렬 시뮬레이션 |
-
-### 시나리오 실행 예시
-
-```bash
-# 고밀도 시나리오 3회 반복
-python main.py scenario high_density --runs 3
-
-# 기상 교란 시나리오
-python main.py scenario weather_disturbance
-
-# 모든 시나리오 목록 확인
-python main.py scenario --list
-```
-
----
-
-## 5. GPU 설정
-
-### APF(Artificial Potential Field) GPU 가속
-
-SDACS는 충돌 회피 연산(APF)에 PyTorch CUDA GPU 가속을 지원합니다.
-
-- 풍속 >10 m/s 시 자동으로 `APF_PARAMS_WINDY` 파라미터로 전환
-- GPU 사용 가능 시 자동 감지하여 GPU 백엔드 활성화
-
-### GPU 상태 확인
-
-```bash
-# API로 확인
-curl http://127.0.0.1:8000/health
-# 응답에 GPU/backend 정보 포함
-
-# Python으로 확인
-python -c "from simulation.apf_engine import get_apf_backend_info; print(get_apf_backend_info())"
-```
-
-### NVIDIA 드라이버 요구사항
-
-| CUDA 버전 | 최소 드라이버 |
-|-----------|-------------|
-| CUDA 12.1 | 530.30+ |
-| CUDA 12.4 | 550.54+ |
-
----
-
-## 6. Docker 실행
-
-### CPU 모드
-
-```bash
-# 빌드
-docker build -t sdacs .
-
-# 시각화 대시보드 (포트 8050)
-docker run -p 8050:8050 sdacs
-
-# 시뮬레이션 실행
-docker run sdacs python main.py simulate --duration 60
-```
-
-### GPU 모드
-
-```bash
-# GPU 이미지 빌드
-docker build -f docker/Dockerfile.gpu -t sdacs-gpu .
-
-# GPU 컨테이너 실행
-docker run --gpus all -p 8050:8050 sdacs-gpu
-
-# docker-compose로 실행
-docker compose -f docker/docker-compose.gpu.yml up
-```
-
-### Docker Compose
-
-```bash
-# 기본 실행
-docker compose up
-
-# GPU 모드
-docker compose -f docker/docker-compose.gpu.yml up
-
-# 백그라운드 실행
-docker compose up -d
-```
-
----
-
-## 7. REST API
-
-FastAPI 기반 REST API를 제공합니다.
-
-### 서버 시작
-
-```bash
-uvicorn api.server:app --host 0.0.0.0 --port 8000
-```
-
-### 주요 엔드포인트
-
-| 메서드 | 경로 | 설명 |
-|--------|------|------|
-| GET | `/health` | 서버 상태 및 GPU 정보 |
-| POST | `/simulate` | 시뮬레이션 실행 |
-| GET | `/scenarios` | 시나리오 목록 |
-| POST | `/scenarios/{name}/run` | 시나리오 실행 |
-
-### API 문서
-
-서버 실행 후 브라우저에서 확인:
-
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
-
----
-
-## 8. 문제 해결 (FAQ)
-
-### Q: `ModuleNotFoundError: No module named 'simpy'`
-
-의존성이 설치되지 않았습니다.
-
-```bash
-pip install -r requirements.txt
-```
-
-### Q: CUDA가 감지되지 않습니다
-
-1. NVIDIA 드라이버가 설치되어 있는지 확인: `nvidia-smi`
-2. PyTorch CUDA 버전 설치 확인:
-   ```bash
-   python -c "import torch; print(torch.cuda.is_available())"
-   ```
-3. CPU 전용 PyTorch가 설치된 경우 재설치:
-   ```bash
-   pip uninstall torch
-   pip install torch --index-url https://download.pytorch.org/whl/cu121
-   ```
-
-### Q: Windows에서 한글이 깨집니다
-
-`main.py`가 자동으로 UTF-8 인코딩을 설정합니다. 그래도 문제가 있으면:
-
-```bash
-set PYTHONIOENCODING=utf-8
-python main.py simulate
-```
-
-### Q: 시각화 대시보드에 접속이 안 됩니다
-
-1. 포트 충돌 확인: `--port 8051` 등 다른 포트 지정
-2. 방화벽 확인: 8050 포트 허용
-3. `0.0.0.0`이 아닌 `127.0.0.1`로 접속
-
-### Q: 시뮬레이션이 느립니다
-
-1. GPU 가속 활성화 확인 (위 GPU 설정 참조)
-2. 드론 수 줄이기: `--drones 50`
-3. 시뮬레이션 시간 줄이기: `--duration 60`
-4. Monte Carlo는 `--mode quick` 사용
-
-### Q: Docker GPU 컨테이너가 실행되지 않습니다
-
-1. NVIDIA Container Toolkit 설치 확인:
-   ```bash
-   # Ubuntu
-   sudo apt install nvidia-container-toolkit
-   sudo systemctl restart docker
-   ```
-2. `--gpus all` 플래그 확인
-3. 호스트에서 `nvidia-smi` 작동 확인
-
-### Q: 테스트 실행 방법
-
-```bash
-# 전체 테스트 (2,722개)
-pytest tests/ -v
-
-# 특정 모듈 테스트
-pytest tests/test_simulator.py -v
-
-# 커버리지 포함
-pytest tests/ --cov=simulation --cov-report=term-missing
-```
-
----
-
-## 설정 파일
-
-| 파일 | 용도 |
-|------|------|
-| `config/default_simulation.yaml` | 기본 시뮬레이션 파라미터 |
-| `config/monte_carlo.yaml` | Monte Carlo 스윕 설정 |
-| `config/scenario_params/*.yaml` | 시나리오별 파라미터 (8개) |
-
-### 주요 설정 항목 (`default_simulation.yaml`)
-
-```yaml
-simulation:
-  seed: 42
-  duration_minutes: 10
-  time_step_hz: 10        # 시뮬레이션 틱 (10Hz)
-  control_hz: 1           # 공역 컨트롤러 틱 (1Hz)
-
-drones:
-  default_count: 100
-  max_speed_ms: 15.0
-  cruise_speed_ms: 8.0
-  max_altitude_m: 120.0
-  min_altitude_m: 30.0
-
-separation_standards:
-  lateral_min_m: 50.0
-  vertical_min_m: 15.0
-```
+위 비밀번호는 내 컴퓨터에서 시험할 때 쓰는 기본값입니다. 다른 기기에서 접속하게 하려면 `SDACS_PROD=1`과
+`SDACS_JWT_SECRET`, `SDACS_ADMIN_PASSWORD`, `SDACS_OPERATOR_PASSWORD`, `SDACS_VIEWER_PASSWORD`를 설정하세요.
+하나라도 빠지면 서버가 시작하지 않습니다. 대시보드에는 로그인이 없으므로 공개된 주소로 열지 마세요.
+
+[Docker로 실행](../docker/README.md) · [React 관리 화면](../frontend/README.md)
+
+## 문제 해결
+
+| 증상 | 확인할 내용 |
+|---|---|
+| 3D 화면이 비어 있음 | HTML 파일을 직접 열지 말고 `python scripts/serve.py`로 여세요 |
+| `ModuleNotFoundError` | 가상환경을 활성화하고 `pip install -e .`을 다시 실행하세요 |
+| 포트가 사용 중 | `--port 8051`처럼 다른 번호를 지정하세요 |
+| 한글이 깨짐 (Windows) | `$env:PYTHONUTF8 = "1"`을 설정한 뒤 실행하세요 |
+| 느림 | `--drones`나 `--duration`을 줄이세요. 100대까지는 보통 실제 시간보다 빠릅니다 |

@@ -1,40 +1,17 @@
-# Security Policy / 보안 정책
+# 보안
 
-## Supported Versions
+`main` 브랜치만 관리합니다. 학교 연구 과제이며 상용 운영을 보증하지 않습니다.
 
-This project is a Mokpo National University capstone design project. The latest
-`main` branch is the only actively supported line.
+취약점을 찾으셨다면 공개 이슈 대신 **sun475300@gmail.com**으로 재현 방법과 영향 범위를 보내 주세요.
+7일 안에 받았다고 알리고, 수정이 `main`에 반영된 뒤 공개합니다.
 
-| Version | Supported |
-|---------|-----------|
-| Phase 660+ (current) | ✅ |
-| Phase 600-659 | ⚠️ Best-effort |
-| Phase < 600 | ❌ Unsupported |
+If you find a vulnerability, please email **sun475300@gmail.com** with steps to reproduce instead of opening a public
+issue. We acknowledge reports within 7 days and disclose after a fix is on `main`.
 
-## Reporting a Vulnerability / 취약점 신고
+## 알려진 한계
 
-학술 프로젝트이지만, 다음의 경우는 책임 있는 신고를 부탁드립니다.
-
-If you believe you have discovered a security vulnerability, please email
-**sun475300@gmail.com** with:
-
-1. A clear description of the vulnerability
-2. Steps to reproduce (or proof-of-concept)
-3. Affected components (Layer 1-4, modules, scenarios)
-4. Suggested mitigation if any
-
-We will acknowledge receipt within 7 days and aim to provide a remediation
-timeline within 14 days.
-
-## Out of Scope
-
-- Issues only reproducible against retired phases (< Phase 600)
-- Performance / DoS findings against simulation runs (intended workload)
-- Known limitations documented in `docs/AUDIT_2026-04-20.md`
-- Vulnerabilities in archived directories (`archive/`)
-
-## Disclosure Practice
-
-We follow coordinated disclosure. Please refrain from public disclosure until a
-fix is in `main` or an explicit advisory is issued. For academic / research
-disclosure, this project welcomes coordinated publication after the fix lands.
+- 대시보드(`main.py visualize`)와 위치 전송 브리지(`simulation/ws_bridge.py`)에는 로그인이 없습니다. 기본값인
+  `127.0.0.1`에서만 쓰세요.
+- 웹 API는 `SDACS_PROD=1`이 아니면 공개된 기본 비밀번호를 씁니다.
+- React 관리 화면은 로그인 토큰을 브라우저 저장소에 보관합니다.
+- 실기체 연결(`src/hardware/`)은 지상 관제와의 연결을 암호화하거나 인증하지 않습니다.

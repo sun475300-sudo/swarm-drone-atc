@@ -4,7 +4,7 @@
 
 SDACS(Swarm Drone Airspace Control System)는 국립목포대학교 드론기계공학과 캡스톤 디자인에서 시작한 연구·교육용 공역 시뮬레이터입니다. 가상 시간표를 조정하고 모의 비행에서 경고가 발생한 조건을 비교할 수 있습니다.
 
-[소개 사이트][home] · [파일 찾기](docs/repository/README.md) · [검증 결과](docs/validation/run-report.md) · [English](README.en.md)
+[소개 사이트][home] · [문서 안내](docs/README.md) · [검증 결과](docs/validation/run-report.md) · [English](README.en.md)
 
 ## 시작하기
 
@@ -92,18 +92,28 @@ python main.py simulate --duration 60 --drones 20 --seed 42 --output results/run
 python main.py simulate --duration 60 --drones 50 --seed 42 --output results/run50.json
 ```
 
-`results/run20.json`과 `results/run50.json`의 [로컬 실행 결과](docs/validation/run-report.md)를 비교했습니다. Python 3.12.10에서 난수 시드 42, 모의 시간 60초로 조건별 1회 실행했습니다.
+`results/run20.json`과 `results/run50.json`의 [로컬 실행 결과](docs/validation/run-report.md)를 비교했습니다. Python 3.12에서 난수 시드 42, 모의 시간 60초로 조건별 1회 실행했습니다.
 
 | [JSON 지표](simulation/analytics.py) | 의미 | 20대 | 50대 |
 |---|---|---:|---:|
-| `departures` | 승인 후 이륙 | 20 | 48 |
-| `conflicts_total` | 잠재 충돌 감지 기록 | 22 | 136 |
-| `near_miss_count` | 근접 경고 | 0 | 1 |
-| `collision_count` | 모의 충돌 기록 | 0 | 2 |
+| `departures` | 승인 후 이륙 | 19 | 47 |
+| `conflicts_total` | 잠재 충돌 감지 기록 | 7 | 46 |
+| `near_miss_count` | 근접 경고 | 0 | 0 |
+| `collision_count` | 모의 충돌 기록 | 0 | 0 |
 | `completed_legs` | 완료한 비행 구간 | 0 | 0 |
 | `route_efficiency` | 완료 구간의 경로 효율 | `null` | `null` |
 
-50대 중 2대는 60초가 끝날 때까지 지상에 있었습니다. 한 상황이 여러 번 기록될 수 있습니다. 완료 구간이 없으면 경로 효율을 계산하지 않습니다. [600초 반복 시험](docs/validation/run-report.md)에서 시드에 따라 결과가 어떻게 달라지는지 확인하세요.
+50대 중 3대는 60초가 끝날 때까지 지상에 있었습니다. 한 상황이 여러 번 기록될 수 있습니다. 완료 구간이 없으면 경로 효율을 계산하지 않습니다.
+
+600초로 늘려 시드 5개를 평균한 결과입니다. 이전은 2026년 12월에 회피 기능을 고치기 전입니다.
+
+| 600초 평균 | 20대 | 50대 | 100대 |
+|---|---:|---:|---:|
+| 모의 충돌 기록 (이전 → 현재) | 2.4 → **0** | 5.8 → **0** | 23.6 → **0** |
+| 근접 경고 (이전 → 현재) | 7.4 → **0** | 55.0 → **0** | 50.8 → **0.2** |
+| 완료 구간 (이전 → 현재) | 11.2 → 11.2 | 28.2 → 26.2 | 54.8 → 52.4 |
+
+모의 조건에서 나온 기록이며 실제 비행의 안전을 뜻하지 않습니다. 200대에서는 아직 충돌이 남습니다. [시나리오별 결과와 남은 한계](docs/validation/run-report.md)도 함께 확인하세요.
 
 <details>
 <summary>시나리오 반복 실행과 벤치마크</summary>
@@ -120,7 +130,7 @@ python main.py benchmark --scenario 01_corridor_crossing --method sdacs_hybrid -
 
 ## 로컬 웹 실행
 
-Windows에서는 [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat)을 더블클릭해도 됩니다. 발표용 대시보드가 필요하면 가상환경을 활성화하고 `.\scripts\launch_demo.ps1 -CheckOnly`로 먼저 확인하세요. 이 명령은 브라우저를 열지 않고 이번에 시작한 대시보드만 종료합니다.
+Windows에서는 [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat)을 더블클릭해도 됩니다.
 
 소스가 있으면 저장소 루트에서 `python scripts/serve.py`를 실행하세요. [로컬 서버](scripts/serve.py)가 브라우저를 열고 주소를 출력합니다. 기본 포트는 `8123`이며 이미 사용 중이면 다음 빈 포트를 찾습니다. 종료는 `Ctrl+C`입니다. [해양 시뮬레이터][sea]는 `python scripts/serve.py --page maritime`로 실행합니다.
 
@@ -135,8 +145,6 @@ Windows에서는 [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat)을 더블클릭해도 �
 b035348e4af60d21392ebb9149e7b71dd4b7a8395d783890b6a07df1e0e3a8d2
 ```
 
-버전 재현이 필요하면 사용할 커밋을 고정하고 `python scripts/build_simulator.py`로 `build/simulator/`를 생성하세요.
-
 </details>
 
 ## 데스크톱 빌드
@@ -148,7 +156,7 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 ./SDACS-Simulator-1.5.0-x86_64.AppImage
 ```
 
-소스에서 빌드하려면 Node.js 22.12 이상으로 저장소 루트에서 `npm install`을 실행하세요. [데스크톱 CI](.github/workflows/desktop-build.yml)는 Node.js 22 계열을 사용합니다. [package.json](package.json)에 Electron 45 계열의 정확한 버전을 지정하며 잠금 파일은 `frontend/`에만 있습니다. [런타임 지원 기준](docs/standards/ELECTRON_LTS_TRACKING_POLICY.md)을 확인한 뒤 대상 운영체제에서 빌드하세요. 이 설정은 기존 v1.5.0 배포 파일을 바꾸지 않습니다.
+소스에서 빌드하려면 Node.js 22.12 이상으로 저장소 루트에서 `npm install`을 실행하세요. [데스크톱 CI](.github/workflows/desktop-build.yml)는 Node.js 22 계열을 사용합니다. [package.json](package.json)에 Electron 45 계열의 정확한 버전을 지정하며 잠금 파일은 `frontend/`에만 있습니다. 대상 운영체제에서 빌드하세요. 이 설정은 기존 v1.5.0 배포 파일을 바꾸지 않습니다.
 
 | 운영체제 | 명령 | `dist-desktop/`에 생성되는 파일 |
 |---|---|---|
@@ -166,12 +174,12 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 |---|---|
 | 실행과 설정 | [명령행](main.py) · [일정 예제](examples/) · [시나리오](config/) |
 | 관제와 집계 | [관제 모듈](src/airspace_control/) · [모의 비행](simulation/) · [테스트](tests/) |
-| 웹과 데스크톱 | [소개 사이트](docs/index.html) · [3D 원본](swarm_3d_simulator.html) · [앱](desktop/) |
-| 배포와 검증 | [배포 가이드](deployment/README.md) · [Docker](docker/README.md) · [점검 보고서](docs/validation/run-report.md) |
+| 웹과 데스크톱 | [소개 사이트](docs/index.html) · [3D 원본](docs/simulator.html) · [앱](desktop/) |
+| 배포와 검증 | [배포 안내](docs/RELEASE_GUIDE.md) · [Docker](docker/README.md) · [점검 보고서](docs/validation/run-report.md) |
 
-[전체 파일 10개 분류](docs/repository/README.md) · [이동·삭제한 파일](docs/repository/moved.md) · [웹 편집](docs/README.md) · [보고서와 발표 자료](docs/repository/07-research.md)
+[문서 안내](docs/README.md) · [보고서](docs/report/) · [발표 자료](docs/presentation/README.md) · [2026-12-24 정리 전 파일](https://github.com/sun475300-sudo/swarm-drone-atc/tree/pre-cleanup-20261224)
 
-[Python 엔진](simulation/simulator.py)은 SimPy로 모의 비행을 실행하고 [통계 모듈](simulation/analytics.py)이 결과를 집계합니다. [웹 원본](swarm_3d_simulator.html)은 Three.js로 별도 실행됩니다. 웹 파일을 수정한 뒤에는 `python scripts/build_simulator.py`로 배포 사본을 갱신합니다.
+[Python 엔진](simulation/simulator.py)은 SimPy로 모의 비행을 실행하고 [통계 모듈](simulation/analytics.py)이 결과를 집계합니다. [웹 원본](docs/simulator.html)은 Three.js로 별도 실행됩니다. `docs/`는 소개 사이트로 그대로 공개되므로 웹 파일은 그 자리에서 고칩니다.
 
 <details>
 <summary>대시보드, API, WebSocket 연동</summary>
@@ -179,13 +187,15 @@ chmod +x SDACS-Simulator-1.5.0-x86_64.AppImage
 | 구성 요소 | 실행 | 기본 포트 |
 |---|---|---:|
 | [Dash 대시보드](visualization/) | `python main.py visualize --drones 30` | 8050 |
-| [FastAPI](api/fastapi_server.py) | `python -m pip install -r requirements.txt` 후 `python main.py api --host 127.0.0.1` | 8000 |
+| [FastAPI](api/fastapi_server.py) | `python -m pip install -e ".[api]"` 후 `python main.py api` | 8000 |
 | [React 관리 화면](frontend/) | `frontend/`에서 `npm ci` 후 `npm run dev` | 3000 |
 | [WebSocket 브리지](simulation/ws_bridge.py) | `python simulation/ws_bridge.py --drones 50` | 8765 |
 
-FastAPI 관리 화면의 `/ws/telemetry`와 3D 화면의 `ws_bridge`는 별개입니다. 관리 화면은 첫 유효 입력까지 데모를 표시하고 이후에는 외부 입력과 서버가 마지막으로 받은 뒤 지난 시간을 표시합니다. `submitted`는 입력의 출처만 구분합니다.
+FastAPI 관리 화면의 `/ws/telemetry`와 3D 화면의 `ws_bridge`는 별개입니다. 관리 화면은 첫 유효 입력까지 데모를 표시하고 이후에는 외부 입력과 서버가 마지막으로 받은 뒤 지난 시간을 표시합니다. `submitted`는 입력의 출처만 구분합니다. 시나리오와 시뮬레이션 실행에는 `operator` 이상의 계정이 필요합니다([계정 설정](docs/user_manual.md)).
 
-Python 모의 비행을 보려면 [로컬 웹 서버](scripts/serve.py)와 브리지를 각각 실행하고, 서버가 출력한 주소에 `?live=1`을 붙입니다. 기본 주소는 `http://127.0.0.1:8123/swarm_3d_simulator.html?live=1`입니다. 이때 화면은 Python의 기체 번호(`DR000` 등)를 그대로 쓰며 브라우저 자체 시뮬레이션은 정지합니다.
+대시보드와 API는 기본으로 이 컴퓨터에서만 열립니다. 로그인이 없는 대시보드를 `--host 0.0.0.0`으로 열면 같은 네트워크의 누구나 조작할 수 있습니다.
+
+Python 모의 비행을 보려면 [로컬 웹 서버](scripts/serve.py)와 브리지를 각각 실행하고, 서버가 출력한 주소에 `?live=1`을 붙입니다. 기본 주소는 `http://127.0.0.1:8123/simulator.html?live=1`입니다. 이때 화면은 Python의 기체 번호(`DR000` 등)를 그대로 쓰며 브라우저 자체 시뮬레이션은 정지합니다.
 
 | 화면 표시 | 의미 |
 |---|---|
@@ -204,13 +214,11 @@ Python 모의 비행을 보려면 [로컬 웹 서버](scripts/serve.py)와 브�
 
 ```sh
 python -m pip install -e ".[dev]"
-python -m pytest -o addopts="-q" tests/test_main_cli.py tests/test_scenario_runner.py tests/test_analytics.py tests/test_ws_bridge.py tests/test_phase76_91.py::TestAirspaceReservation tests/test_reservation_slots.py tests/test_sky_signal.py tests/test_schedule_review.py tests/test_telemetry_schema.py tests/test_repository_navigation.py
-python scripts/build_simulator.py --sync-only --check
-python scripts/repository_index.py --check
-python scripts/prepare_pages.py
+python -m pytest -o addopts="-q" tests/test_flight_safety.py tests/test_scenario_conditions.py   # 회피와 시나리오 (약 1분)
+python -m pytest tests/ --ignore=tests/e2e                                                       # 전체 (약 3분)
 ```
 
-위 명령은 선택한 테스트만 실행합니다. 전체 회귀 검사와 커버리지 기준은 [CI 워크플로](.github/workflows/ci.yml)를 확인하세요. Windows에서 한글이 깨지면 PowerShell에서 `$env:PYTHONUTF8 = "1"`을 설정합니다.
+브라우저 시험과 커버리지 기준은 [CI 워크플로](.github/workflows/ci.yml)를 확인하세요. Windows에서 한글이 깨지면 PowerShell에서 `$env:PYTHONUTF8 = "1"`을 설정합니다.
 
 - 웹은 루트에서 `npm install`과 `npm run pw:install`을 실행한 뒤 `python scripts/serve.py --no-browser --port 8123`을 켭니다. 다른 터미널에서 `npm run smoke`, `npm run smoke:bridge`, `npm run smoke:site`를 실행합니다. 서버 포트가 달라지면 `SIM_URL`을 출력된 주소로 설정하세요.
 - 데스크톱은 `npm run pack` 후 `npm run smoke:desktop:app`으로 확인합니다. Windows 포터블 빌드는 `node tests/e2e/smoke_desktop_app.mjs --portable`로 검사합니다.
@@ -225,8 +233,8 @@ python scripts/prepare_pages.py
 [![v1.5.0](https://img.shields.io/badge/v1.5.0-00796B)][release]
 [![MIT](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
 
-- [문서 색인](docs/INDEX.md) · [아키텍처](docs/architecture.md) · [재현성 가이드](docs/REPRODUCIBILITY.md) · [연구 자료](docs/paper/contribution_outline.md)
-- [산학 협력](docs/track_f/README.md) · [실증 준비 목록](docs/EXTERNAL_EXECUTION_CHECKLIST.md) · [로드맵](ROADMAP.md) · [버전](docs/VERSION.md)
+- [사용자 매뉴얼](docs/user_manual.md) · [구조](docs/architecture.md) · [재현성 가이드](docs/REPRODUCIBILITY.md) · [논문 초안](docs/paper/README.md)
+- [변경 이력](CHANGELOG.md) · [남은 과제](ROADMAP.md)
 - [기여 방법](CONTRIBUTING.md) · [보안 신고](SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=ko

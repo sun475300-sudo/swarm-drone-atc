@@ -1,117 +1,44 @@
-# Reproducibility Guide
+# 결과 재현
 
-**Phase:** P704
-**Audience:** paper reviewers and anyone who wants to verify our numbers.
+같은 코드, 같은 설정, 같은 시드는 같은 결과를 냅니다. 무작위 값은 모두 `numpy.random.default_rng(seed)`에서 나오고
+실제 시각을 계산에 쓰지 않습니다. 실행 시간과 메모리 사용량은 매번 다릅니다.
 
----
+## 모의 비행
 
-## TL;DR (one-liner)
-
-```bash
-git clone https://github.com/jangsunwoo/swarm-drone-atc.git && \
-cd swarm-drone-atc && \
-docker build -t sdacs-repro:0.1.0 -f docker/Dockerfile.reproducible . && \
-docker run --rm -v "$(pwd)/results:/app/results" sdacs-repro:0.1.0 \
-    bash scripts/reproduce/run_all.sh
+```sh
+python main.py simulate --drones 50 --duration 600 --seed 42 --output results/run.json
+python main.py scenario route_conflict --runs 3 --seed 42
 ```
 
-Expected wall time on reference hardware (16 cores / 32 GB): **~25 minutes**.
-Output: `results/summary.parquet` plus 420 per-run JSONs.
+[실행 점검 보고서](validation/run-report.md)의 수치는 이 명령으로 다시 얻을 수 있습니다.
 
----
+## 벤치마크
 
-## What "reproducible" means here
+| 방법 | 명령 |
+|---|---|
+| Docker | `docker compose -f docker/docker-compose.reproducible.yml run --rm sdacs-repro` |
+| 로컬 | Python 3.11 가상환경에서 `pip install -r requirements.lock.txt` 후 `bash scripts/reproduce/run_all.sh` |
 
-Two stronger-than-usual guarantees:
+두 방법 모두 표준 시나리오 7종 × 방법 2종 × 시드 30개, 총 420회를 실행하고 `results/summary.parquet`으로 모읍니다.
+한 항목만 실행하는 방법은 [스크립트 설명](../scripts/reproduce/README.md)에 있습니다.
 
-1. **Bit-level determinism for each run.** The same seed produces identical JSON to the last decimal, because:
-   - `PYTHONHASHSEED=0`
-   - `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` (no parallel float reductions)
-   - All RNGs routed through a single `numpy.random.default_rng(seed)` instance (see `src/utils/rng.py` — **TODO** if not yet centralized)
-   - No wall-clock time used as a randomness source (search `time.time()` usages)
-2. **Build reproducibility.** Pinned base image digest + `requirements.lock.txt` + `setuptools`/`pip` pinned.
+로컬에서 실행할 때는 컨테이너와 같은 환경 변수를 설정합니다.
 
----
-
-## Reference hardware
-
-| Component | Spec |
-|-----------|------|
-| CPU | 16 physical cores, x86_64, AVX2 |
-| RAM | 32 GB |
-| Storage | 50 GB free |
-| Docker | 24.0+ |
-| OS | Ubuntu 22.04 host (any host works as long as Docker runs) |
-
-If you run on 8-core / 16 GB, set `--parallel 4` (halve the concurrent runs).
-
----
-
-## Files involved
-
-| File | Role |
-|------|------|
-| `docker/Dockerfile.reproducible` | Pinned image. Sets `PYTHONHASHSEED=0`, thread limits, non-root user. |
-| `requirements.txt` | Loose top-level deps. |
-| `requirements.lock.txt` | (**TODO**) Fully pinned transitive deps via `pip-compile`. |
-| `scripts/reproduce/run_one.sh` | Single cell: one (scenario, method, seed) |
-| `scripts/reproduce/run_all.sh` | Full sweep: 7 × 2 × 30 = 420 runs |
-| `scripts/reproduce/aggregate.py` | Rolls per-run JSONs up into a parquet table |
-| `config/seeds.yaml` | (**TODO**) The 30 seeds of record (0..29 by default) |
-
----
-
-## Generating `requirements.lock.txt`
-
-```bash
-pip install pip-tools==7.4.1
-pip-compile --generate-hashes --resolver=backtracking \
-    --output-file requirements.lock.txt \
-    requirements.txt
-```
-
-Commit `requirements.lock.txt` alongside any `requirements.txt` bump.
-
----
-
-## Verifying a single run matches the paper
-
-After running `run_one.sh`, compare to the expected hash:
-
-```bash
-sha256sum results/light_traffic_10/hybrid/seed42.json
-# expected (example): TODO — fill in after first canonical run
-```
-
-Any deviation means non-determinism leaked in. Known causes to check:
-- `random.random()` called without `random.seed()` — use `default_rng(seed).random()` instead.
-- `dict` iteration order used in a metric (Python 3.7+ preserves insertion order, but set/frozenset do not).
-- `numpy.random` global state (use a `Generator`, not the legacy API).
-- Threaded BLAS reductions — handled by env vars but verify `np.show_config()` inside the container.
-
----
-
-## What's still TODO for full reproducibility
-
-- [ ] `src/utils/rng.py` — single RNG factory used by every module
-- [ ] `config/seeds.yaml` — committed canonical seeds
-- [ ] `main.py benchmark` subcommand — adapter between `run_one.sh` and existing simulator code
-- [ ] `requirements.lock.txt` — generated via pip-compile
-- [ ] Expected SHA256 table for reference runs (commit after first canonical pass)
-- [ ] CI job that re-runs 3 canonical cells on every PR and fails if hashes change
-- [ ] Archive the Docker image on Zenodo with a DOI for the paper camera-ready
-
----
-
-## Non-Docker path
-
-For local development without Docker:
-
-```bash
-python3.10 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+```sh
 export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-bash scripts/reproduce/run_one.sh light_traffic_10 hybrid 42
 ```
 
-Results are NOT guaranteed to match Docker-produced results exactly — different BLAS versions can differ in the last 1-2 bits. Use Docker for any number that goes into the paper.
+## 결과가 바뀌었는지 확인하기
+
+```sh
+python scripts/reproduce/verify_canonical_hashes.py
+```
+
+[기준 항목 3개](../config/canonical_hashes.yaml)를 다시 실행해 저장된 해시와 비교합니다. 실행 시간 항목을 빼고 유효숫자 9자리까지
+비교하므로 CPU나 라이브러리 버전에 따른 마지막 자리 차이는 무시합니다. CI가 변경마다 같은 검사를 합니다.
+
+결과가 달라지는 수정을 의도했다면 해당 항목의 `status`를 `pending`으로 바꾸고 `--capture`를 붙여 새 해시를 기록합니다.
+
+## 패키지 갱신
+
+`requirements.txt`를 고친 뒤 `bash scripts/reproduce/make_lock.sh`로 `requirements.lock.txt`를 다시 만들고 함께 커밋합니다.

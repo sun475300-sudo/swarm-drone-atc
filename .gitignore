@@ -93,13 +93,5 @@ output/package-check-*/
 output/package-check-venv-*/
 output/playwright/
 .playwright-cli/
-results/full_sweep/
-results/mini_sweep/
-results/comparison/
-results/stress_sweep/
+results/
 
-# Local Sites worktrees/build outputs. These directories can contain nested
-# Git repositories plus generated node_modules/.next/.wrangler content; keep
-# deployable archives such as archive/site-packages/sdacs-deploy.tgz tracked instead.
-sites/sdacs/
-sites/sdacs-wsl-build/

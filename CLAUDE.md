@@ -71,22 +71,25 @@ SimPy 기반 이산 이벤트 시뮬레이션 + Dash 3D 시각화
 
 ## 6. Quick Commands
 ```bash
-pytest tests/ -v                              # 전체 테스트 (9,591+ collected)
+pytest tests/ --ignore=tests/e2e              # 전체 테스트 (브라우저 시험 제외, 약 3분)
 python main.py simulate --duration 60         # 기본 시뮬레이션
 python main.py scenario high_density          # 시나리오 실행
 python main.py monte-carlo --mode quick       # Monte Carlo 스윕
 python main.py visualize                      # 3D 대시보드 (localhost:8050)
+python scripts/serve.py                       # 브라우저 시뮬레이터 (docs/simulator.html)
 ```
 
 ## 7. Architecture
 - **Layer 1** (드론): `simulation/drone_agent.py` — `DroneAgent` 10Hz SimPy 프로세스 (simulator.py가 `_DroneAgent` 별칭으로 임포트)
 - **Layer 2** (제어): `src/airspace_control/controller/` — `AirspaceController` 1Hz
 - **Layer 3** (시뮬): `simulation/` — `SwarmSimulator`, `WindModel`, Monte Carlo
-- **Layer 4** (UI): `main.py` CLI, `visualization/simulator_3d.py` Dash
+- **Layer 4** (UI): `main.py` CLI, `visualization/simulator_3d.py` Dash (같은 `SwarmSimulator`를 실시간으로 실행)
+- **웹**: `docs/`가 GitHub Pages로 그대로 공개됨. `docs/simulator.html`은 Python 엔진과 별개인 Three.js 시뮬레이터
+- 회피 흐름과 연결되지 않은 모듈 목록은 `docs/architecture.md` 참고
 
 ## 8. Key Conventions
 - 시뮬레이터 엔진: `SwarmSimulator` (canonical), engine_legacy 삭제됨
-- 테스트: `tests/test_*.py`, pytest, 모든 PR 전 9,591+ 수집/검증 권장
+- 테스트: `tests/test_*.py`, pytest. 시험 안에 규칙을 다시 적지 말고 실제 엔진을 실행할 것
 - 드론 수 설정 키: `drones.default_count` (SwarmSimulator가 읽는 키)
 - 충돌 해결률 공식: `1 - collisions/(conflicts + collisions)`
 - APF 강풍 모드: 풍속 >10 m/s → `APF_PARAMS_WINDY` 자동 전환
@@ -94,7 +97,7 @@ python main.py visualize                      # 3D 대시보드 (localhost:8050)
 ## 9. Config Files
 - `config/default_simulation.yaml` — 기본 시뮬레이션 파라미터
 - `config/monte_carlo.yaml` — MC 스윕 설정
-- `config/scenario_params/*.yaml` — 13개 시나리오 정의 (기본 10 + UAM 3)
+- `config/scenario_params/*.yaml` — 10개 시나리오 정의. 지원하지 않는 항목은 오류로 처리됨 (`scenario_runner._SETTINGS`)
 
 ## 10. 프로젝트 컨텍스트 (선우 전용)
 

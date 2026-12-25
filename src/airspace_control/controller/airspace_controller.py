@@ -386,7 +386,7 @@ class AirspaceController:
         cbs_waypoints = self._eligible_batch_paths(eligible, t)
 
         for req, reason, voronoi_conflict in decisions:
-            waypoints = []
+            waypoints: list[np.ndarray] = []
             if not reason:
                 waypoints = cbs_waypoints.get(req.drone_id, []) if self._plan_routes else [req.destination.copy()]
                 if not waypoints:

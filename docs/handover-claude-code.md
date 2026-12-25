@@ -16,7 +16,7 @@ python -m pytest tests/ --ignore=tests/e2e             # 약 3분, 1,042개 통�
 
 ## 끝난 일
 
-- 브랜치 19개의 내용을 `main`에 합쳤습니다. 이 과제와 관계없는 파일, 엔진과 연결되지 않은 모듈, 중복 사본을 지웠습니다.
+- 브랜치 22개의 내용을 `main`에 합쳤습니다. 이름만 남은 브랜치가 있습니다(아래 1번). 이 과제와 관계없는 파일, 엔진과 연결되지 않은 모듈, 중복 사본을 지웠습니다.
 - 회피 엔진, 시나리오, 대시보드, 웹 API, MAVLink 연결, 벤치마크의 결함을 고쳤습니다. 증상과 원인은 [실행 점검 보고서](validation/run-report.md) 03절에 있습니다.
 - 정리 전 상태는 커밋 `ea22448cfea4354df365bc119278eb62032c5069`입니다. 파일 하나를 되살리려면 이렇게 합니다.
 
@@ -28,8 +28,10 @@ git show ea22448:경로/파일이름 > 경로/파일이름
 
 순서대로 하면 됩니다. 각 항목은 따로 끝낼 수 있습니다.
 
-1. **정리 전 상태에 태그 달기.** 이전 세션은 태그를 올릴 권한이 없었습니다.
+1. **합친 브랜치를 지우고, 정리 전 상태에 태그를 단다.** 이전 세션은 브랜치를 지우거나 태그를 올릴 수 없는 환경이었습니다. 첫 명령은 `main`에 모두 들어 있는 브랜치만 골라 지웁니다.
    ```sh
+   git fetch --prune origin
+   git branch -r --merged origin/main --format='%(refname:lstrip=3)' | grep -vx -e main -e HEAD | xargs -r git push origin --delete
    git tag -a pre-cleanup-20261224 ea22448cfea4354df365bc119278eb62032c5069 -m "정리 전 상태"
    git push origin pre-cleanup-20261224
    ```

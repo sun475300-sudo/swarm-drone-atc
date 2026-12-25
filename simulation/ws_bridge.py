@@ -73,7 +73,7 @@ async def _run_simulation(drones: int, seed: int, port: int, host: str = "127.0.
     # SDACS_WS_HOST 환경변수로 옵트인. 인증 없는 텔레메트리 스트림이 같은 LAN 의
     # 임의 클라이언트에게 노출되는 것을 차단.
     await websockets.serve(handler, host, port)
-    if host in ("0.0.0.0", "::"):
+    if host in ("0.0.0.0", "::"):  # nosec B104 - 여기서 주소를 여는 것이 아니라 경고할지 정하는 비교
         print(
             f"[WARNING] ws://{host}:{port} 모든 인터페이스 노출: LAN 내 임의 청취 가능",
             flush=True,

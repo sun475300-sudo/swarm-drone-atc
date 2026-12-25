@@ -101,7 +101,7 @@ Compare `results/run20.json` and `results/run50.json`. The [local run report](do
 | `near_miss_count` | Near misses | 0 | 1 |
 | `collision_count` | Simulated collision records | 0 | 2 |
 | `completed_legs` | Completed flight legs | 0 | 0 |
-| `route_efficiency` | Efficiency of completed legs | `null` | `null` |
+| `route_efficiency_mean` | Mean efficiency of completed legs | `null` | `null` |
 
 Two of the 50 drones remained on the ground through the end of the run. A single encounter can generate several records. Without a completed leg, route efficiency is unmeasured. Compare the [600-second runs with three seeds](docs/validation/run-report.md) to see how results vary.
 

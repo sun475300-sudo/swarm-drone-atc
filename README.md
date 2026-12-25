@@ -101,7 +101,7 @@ python main.py simulate --duration 60 --drones 50 --seed 42 --output results/run
 | `near_miss_count` | 근접 경고 | 0 | 1 |
 | `collision_count` | 모의 충돌 기록 | 0 | 2 |
 | `completed_legs` | 완료한 비행 구간 | 0 | 0 |
-| `route_efficiency` | 완료 구간의 경로 효율 | `null` | `null` |
+| `route_efficiency_mean` | 완료 구간의 평균 경로 효율 | `null` | `null` |
 
 50대 중 2대는 60초가 끝날 때까지 지상에 있었습니다. 한 상황이 여러 번 기록될 수 있습니다. 완료 구간이 없으면 경로 효율을 계산하지 않습니다. [600초 반복 시험](docs/validation/run-report.md)에서 시드에 따라 결과가 어떻게 달라지는지 확인하세요.
 

@@ -3,7 +3,7 @@ annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
     # via pydantic
-anyio==4.14.2
+anyio==4.16.0
     # via
     #   httpx
     #   starlette
@@ -17,17 +17,17 @@ certifi==2026.11.20
     #   requests
 charset-normalizer==3.5.3
     # via requests
-click==8.1.8
+click==8.5.1
     # via
     #   flask
     #   uvicorn
 coverage==7.18.0
     # via pytest-cov
-dash==4.4.0
+dash==4.5.2
     # via -r requirements.txt
 execnet==2.1.2
     # via pytest-xdist
-fastapi==0.139.0
+fastapi==0.162.5
     # via -r requirements.txt
 flask==3.1.3
     # via dash
@@ -39,16 +39,16 @@ httpcore==1.0.9
     # via httpx
 httptools==0.9.0
     # via uvicorn
-httpx==0.28.1
+httpx==0.29.0
     # via -r requirements.txt
 hypothesis==6.177.5
     # via -r requirements.txt
-idna==3.18
+idna==3.22
     # via
     #   anyio
     #   httpx
     #   requests
-importlib-metadata==9.0.0
+importlib-metadata==9.0.1
     # via dash
 iniconfig==2.3.1
     # via pytest
@@ -58,14 +58,14 @@ janus==2.1.1
     # via dash
 jinja2==3.1.6
     # via flask
-joblib==1.5.3
+joblib==1.6.0
     # via -r requirements.txt
-markupsafe==3.0.3
+markupsafe==3.0.4
     # via
     #   flask
     #   jinja2
     #   werkzeug
-narwhals==2.24.0
+narwhals==2.30.0
     # via plotly
 nest-asyncio==1.6.0
     # via dash
@@ -74,7 +74,7 @@ numpy==2.2.6
     #   -r requirements.txt
     #   pandas
     #   scipy
-packaging==26.3
+packaging==26.4
     # via
     #   plotly
     #   pytest
@@ -97,29 +97,29 @@ pydantic-core==2.50.5
     # via pydantic
 pygments==2.21.1
     # via pytest
-pytest==9.1.1
+pytest==9.2.0
     # via
     #   -r requirements.txt
     #   pytest-asyncio
     #   pytest-cov
     #   pytest-xdist
-pytest-asyncio==1.4.0
+pytest-asyncio==1.5.0
     # via -r requirements.txt
 pytest-cov==7.1.0
     # via -r requirements.txt
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
     # via -r requirements.txt
-python-dateutil==2.9.0.post0
+python-dateutil==3.0.0
     # via pandas
 python-dotenv==1.2.4
     # via uvicorn
-pytz==2026.3.post1
+pytz==2026.6
     # via pandas
-pyyaml==6.0.3
+pyyaml==6.0.5
     # via
     #   -r requirements.txt
     #   uvicorn
-requests==2.33.1
+requests==2.34.2
     # via dash
 retrying==1.4.2
     # via dash
@@ -133,11 +133,11 @@ six==1.17.0
     # via python-dateutil
 sortedcontainers==2.4.0
     # via hypothesis
-starlette==1.3.1
+starlette==1.7.0
     # via
     #   -r requirements.txt
     #   fastapi
-tqdm==4.69.1
+tqdm==4.70.2
     # via -r requirements.txt
 typing-extensions==4.16.0
     # via
@@ -171,5 +171,5 @@ werkzeug==3.1.9
     # via
     #   dash
     #   flask
-zipp==3.23.0
+zipp==4.1.2
     # via importlib-metadata

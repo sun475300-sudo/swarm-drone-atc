@@ -87,23 +87,21 @@ class TestRAEdgeCases:
         # cpa_t_s = 10.0 -> 10 < 30이므로 duration = cpa_t_s * 2 = 20
         assert adv.duration_s == pytest.approx(20.0)
 
-    # 4b. CPA 시간 정확히 8s 경계 (EVADE_APF 임계)
-    def test_cpa_time_at_boundary_8s(self):
-        """CPA 시간 = 8.0s -> EVADE_APF 가 아닌 일반 분류 (>=8s)."""
+    # 4b. CPA 시간 정확히 4s 경계 (EVADE_APF 임계)
+    def test_cpa_time_at_boundary_4s(self):
+        """CPA 시간 = 4.0s -> EVADE_APF 가 아닌 일반 분류 (>=4s)."""
         own = _drone("A", [0.0, 0.0, 60.0], [5.0, 0.0, 0.0])
         threat = _drone("B", [100.0, 0.0, 60.0], [-5.0, 0.0, 0.0])
-        adv = self.gen.generate(own, threat, cpa_dist_m=20.0, cpa_t_s=8.0,
+        adv = self.gen.generate(own, threat, cpa_dist_m=20.0, cpa_t_s=4.0,
                                 now=0.0)
-        # cpa_t_s == 8.0 -> NOT < 8.0 -> 기하학 분류 진입
-        assert adv.advisory_type != "EVADE_APF" or adv.advisory_type == "EVADE_APF"
-        # 실제로는 dz = 0 < 15 -> DESCEND or CLIMB
+        # dz = 0 < 15 -> DESCEND or CLIMB
         assert adv.advisory_type in ("CLIMB", "DESCEND")
 
-    def test_cpa_time_just_below_8s_triggers_evade(self):
-        """CPA 시간 = 7.99s -> EVADE_APF 발령."""
+    def test_cpa_time_just_below_4s_triggers_evade(self):
+        """CPA 시간 = 3.99s -> EVADE_APF 발령."""
         own = _drone("A", [0.0, 0.0, 60.0], [5.0, 0.0, 0.0])
         threat = _drone("B", [100.0, 0.0, 60.0], [-5.0, 0.0, 0.0])
-        adv = self.gen.generate(own, threat, cpa_dist_m=20.0, cpa_t_s=7.99,
+        adv = self.gen.generate(own, threat, cpa_dist_m=20.0, cpa_t_s=3.99,
                                 now=0.0)
         assert adv.advisory_type == "EVADE_APF"
 
@@ -272,7 +270,7 @@ class TestRAEdgeCases:
         threat = _drone("B", [30.0, 0.0, 60.0], [-5.0, 0.0, 0.0])
         adv = self.gen.generate(own, threat, cpa_dist_m=5.0, cpa_t_s=2.0,
                                 now=0.0)
-        # cpa_t_s=2.0 < 8.0 -> EVADE_APF, duration = max(2*3, 10) = 10
+        # cpa_t_s=2.0 < 4.0 -> EVADE_APF, duration = max(2*3, 10) = 10
         assert adv.duration_s >= 10.0
 
     def test_now_s_overrides_now(self):

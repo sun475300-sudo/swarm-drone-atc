@@ -36,7 +36,7 @@ class TestAdvisoryGenerator:
         assert adv.target_drone_id == "A"
 
     def test_urgent_cpa_triggers_evade_apf(self):
-        """CPA 시간 < 10s 이면 EVADE_APF 어드바이저리가 발령되어야 한다."""
+        """CPA 시간 < 4s 이면 EVADE_APF 어드바이저리가 발령되어야 한다."""
         own    = _drone("A", [0.0, 0.0, 60.0])
         threat = _drone("B", [20.0, 0.0, 60.0], [-8.0, 0.0, 0.0])
         adv = self.gen.generate(own, threat, cpa_dist_m=5.0, cpa_t_s=3.0, now=0.0)
@@ -77,7 +77,7 @@ class TestAdvisoryGenerator:
         assert "CLIMB" in types
 
     def test_stationary_drone_triggers_evade_apf(self):
-        """정지 드론(velocity=0)도 CPA < 10s이면 EVADE_APF 발령"""
+        """정지 드론(velocity=0)도 CPA < 4s이면 EVADE_APF 발령"""
         own = _drone("A", [0.0, 0.0, 60.0], [0.0, 0.0, 0.0])
         threat = _drone("B", [20.0, 0.0, 60.0], [-8.0, 0.0, 0.0])
         adv = self.gen.generate(own, threat, cpa_dist_m=5.0, cpa_t_s=3.0, now=0.0)

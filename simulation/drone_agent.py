@@ -179,11 +179,13 @@ class DroneAgent:
         """권고 종류와 크기를 기체의 목표 고도와 방향으로 바꾼다."""
         drone = self.drone
         kind, magnitude = advisory.advisory_type, float(advisory.magnitude)
+        climb = {AdvisoryGenerator.CLIMB: magnitude, AdvisoryGenerator.DESCEND: -magnitude}.get(kind, 0.0)
+        # 다른 기체 때문에 선회하더라도 진행 중이던 고도 변경은 마친다
+        if climb or drone.flight_phase != FlightPhase.EVADING:
+            self._evade_alt = float(np.clip(drone.position[2] + climb, self._min_alt, self._max_alt))
         drone.flight_phase = FlightPhase.EVADING
         drone.evade_end_s = max(drone.evade_end_s or 0.0, advisory.timestamp_s + advisory.duration_s)
         self._maneuver = kind
-        climb = {AdvisoryGenerator.CLIMB: magnitude, AdvisoryGenerator.DESCEND: -magnitude}.get(kind, 0.0)
-        self._evade_alt = float(np.clip(drone.position[2] + climb, self._min_alt, self._max_alt))
         # 방위각은 x축에서 y축 쪽으로 커진다 (x 북, y 동 기준 시계 방향 = 우선회)
         turn = {AdvisoryGenerator.TURN_RIGHT: magnitude, AdvisoryGenerator.TURN_LEFT: -magnitude}.get(kind, 0.0)
         self._turn_rad = float(np.radians(turn))

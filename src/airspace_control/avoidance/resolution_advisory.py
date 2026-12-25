@@ -38,6 +38,12 @@ class AdvisoryGenerator:
     # 회피 기동 어드바이저리 집합 (HOLD/RTL 제외)
     EVASION_TYPES: frozenset[str] = frozenset([CLIMB, DESCEND, TURN_LEFT, TURN_RIGHT, EVADE_APF])
 
+    # 고도를 바꿀 수 없을 때, 이보다 급하면 선회 대신 척력에 맡긴다. 척력은 주변 기체를 모두 고려한다.
+    URGENT_CPA_S = 8.0
+    # 상승률 3.5 m/s로 수직 분리 15 m를 벌리는 데 걸리는 시간. 이때까지는 고도 변경이 먼저다.
+    # 척력은 정면으로 마주친 기체를 옆으로 밀지 못한다.
+    VERTICAL_MIN_CPA_S = 4.0
+
     DEFAULT_CLIMB_M    = 20.0
     DEFAULT_TURN_DEG   = 30.0
     DEFAULT_DURATION_S = 30.0
@@ -166,8 +172,8 @@ class AdvisoryGenerator:
 
         분류 계층:
         1. FAILED 위협 → HOLD
-        2. CPA < 8s  → EVADE_APF (긴박)
-        3. 수직 분리 부족 + 수평 접근 → 복합 기동 (수직 우선)
+        2. 수직 분리 부족, 비어 있는 고도가 있고 시간이 됨 → 고도 변경
+        3. CPA < URGENT_CPA_S → EVADE_APF (긴박)
         4. 상대 방위·접근 각도 기반 정밀 수평 기동
         """
         from src.airspace_control.agents.drone_state import FlightPhase
@@ -175,10 +181,6 @@ class AdvisoryGenerator:
         # 위협 드론이 FAILED 상태이면 HOLD
         if hasattr(threat, 'flight_phase') and threat.flight_phase == FlightPhase.FAILED:
             return self.HOLD, 0.0
-
-        # 매우 긴박한 CPA (< 8s) → APF 위임 (기존 10s → 8s, APF가 더 잘 처리)
-        if cpa_t_s < 8.0:
-            return self.EVADE_APF, 0.0
 
         rel_pos = threat.position - target.position
         dz = float(rel_pos[2])
@@ -190,7 +192,7 @@ class AdvisoryGenerator:
         closing_speed = -float(np.dot(rel_vel, rel_pos / max(np.linalg.norm(rel_pos), 1e-3)))
 
         # ── 수직 분리 부족: 수직 기동 ──
-        if abs(dz) < self.sep_vert:
+        if abs(dz) < self.sep_vert and cpa_t_s >= self.VERTICAL_MIN_CPA_S:
             # 고도 기동량: 분리 기준의 1.5배 (안전 여유)
             climb_mag = self.sep_vert * 1.5
 
@@ -202,6 +204,9 @@ class AdvisoryGenerator:
             for kind, level in options:
                 if level_free is None or level_free(level):
                     return kind, climb_mag
+
+        if cpa_t_s < self.URGENT_CPA_S:
+            return self.EVADE_APF, 0.0
 
         # ── 수평 기동: 360° 정밀 방위 분류 ──
         target_speed = float(np.linalg.norm(target.velocity[:2]))

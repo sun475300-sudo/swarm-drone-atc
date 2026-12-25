@@ -8,6 +8,7 @@ from simulation.simulator import SwarmSimulator
 from src.airspace_control.agents.drone_profiles import DRONE_PROFILES
 from src.airspace_control.agents.drone_state import CommsStatus, DroneState, FailureType, FlightPhase
 from src.airspace_control.avoidance.resolution_advisory import AdvisoryGenerator
+from src.airspace_control.comms.message_types import ResolutionAdvisory
 
 AIRBORNE = {FlightPhase.TAKEOFF, FlightPhase.ENROUTE, FlightPhase.EVADING, FlightPhase.HOLDING, FlightPhase.RTL}
 
@@ -59,6 +60,16 @@ def test_crossing_aircraft_stay_separated(angle_deg: float, offset_m: float) -> 
     sim, a, b = _encounter(angle_deg, offset_m)
     closest = min(float(np.linalg.norm(a.position - b.position)) for _ in _step(sim, 160))
     assert closest >= 15.0  # separation_standards.vertical_min_m
+
+
+@pytest.mark.parametrize("seconds_left", [5, 6, 7, 8])
+def test_head_on_traffic_first_seen_late_is_still_avoided(seconds_left: int) -> None:
+    """이륙을 마친 기체가 마주 오는 기체 쪽으로 출발하면 몇 초 전에야 충돌이 예측된다."""
+    sim, a, b = _encounter(180, gap_m=10.0 * seconds_left)
+    for drone in (a, b):
+        drone.goal = drone.goal + drone.velocity * 100
+    closest = min(float(np.linalg.norm(a.position - b.position)) for _ in _step(sim, 20))
+    assert closest >= 10.0
 
 
 def test_warning_is_issued_long_before_closest_approach() -> None:
@@ -131,6 +142,18 @@ def test_evasion_avoids_levels_used_by_other_aircraft(occupied_m: tuple, expecte
     first = next(e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED")
     assert first["target"] == b.drone_id and first["advisory_type"].startswith(expected)
     assert closest >= 15.0
+
+
+def test_turning_away_from_a_third_aircraft_does_not_cancel_the_descent() -> None:
+    sim = _sim(1)
+    drone, = sim._drones.values()
+    _fly(drone, MEETING, MEETING + [1500.0, 0, 0])
+    for t, kind, size in ((1.0, AdvisoryGenerator.DESCEND, 22.5), (3.0, AdvisoryGenerator.TURN_RIGHT, 30.0)):
+        sim.env.run(until=t)
+        sim.controller._send_advisory(ResolutionAdvisory(kind, drone.drone_id, kind, size, 30.0, t, None))
+    sim.env.run(until=20)
+    assert drone.position[2] == pytest.approx(37.5, abs=1.0)
+    assert drone.velocity[1] > 3.0  # 북쪽으로 가던 기체가 동쪽으로 틀어 난다
 
 
 def test_default_fleet_rarely_collides() -> None:

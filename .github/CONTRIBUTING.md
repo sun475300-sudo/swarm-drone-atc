@@ -18,7 +18,7 @@ pytest tests/ --ignore=tests/e2e
 ```
 
 브라우저 화면(`docs/*.html`)을 고쳤다면 `npm install`, `npm run pw:install` 뒤에 `npm run test-server`를 켜고
-다른 터미널에서 `npm run smoke`를 실행하세요. [전체 검사 목록](.github/workflows/)도 참고하세요.
+다른 터미널에서 `npm run smoke`를 실행하세요. [전체 검사 목록](workflows/)도 참고하세요.
 
 ## 약속
 
@@ -28,4 +28,4 @@ pytest tests/ --ignore=tests/e2e
 - 비밀번호, API 키, `.env` 파일을 커밋하지 않습니다. 보안 문제는 [SECURITY.md](SECURITY.md)를 따릅니다.
 - `main`에 바로 합칠 수 있는 작은 단위로 작업하고, 합친 브랜치는 지웁니다.
 
-기여한 내용은 [MIT 라이선스](LICENSE)로 공개됩니다.
+기여한 내용은 [MIT 라이선스](../LICENSE)로 공개됩니다.

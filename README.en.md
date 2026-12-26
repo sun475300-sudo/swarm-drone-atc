@@ -6,6 +6,14 @@ SDACS (Swarm Drone Airspace Control System) is a research and teaching simulator
 
 [Project site][home] · [Documents (KO)](docs/README.md) · [Test report (KO)](docs/validation/run-report.md) · [한국어](README.md)
 
+## How does it work?
+
+![How the controller guides drones](docs/images/how-it-works-en.svg)
+
+Like an airport control tower, this program guides many virtual drones. A **simulator** imitates flights on a computer instead of using real drones.
+
+If you are new here, try steps 1 and 2 below. They open in your browser with nothing to install. From step 3 you need [Python](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads).
+
 ## Get started
 
 | Step | Open | What to look for |
@@ -130,7 +138,7 @@ The [scenario runner](simulation/scenario_runner.py) reads [YAML settings](confi
 
 ## Local web demo
 
-On Windows, double-click [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat).
+On Windows, double-click [scripts/RUN_SIMULATOR.bat](scripts/RUN_SIMULATOR.bat).
 
 From the repository root, run `python scripts/serve.py`. The [local server](scripts/serve.py) opens the browser and prints the URL. It starts at port `8123` and looks for a free port if needed. Press `Ctrl+C` to stop it. Run `python scripts/serve.py --page maritime` for the [maritime simulator][sea].
 
@@ -235,7 +243,8 @@ See the [CI workflow](.github/workflows/ci.yml) for the browser tests and covera
 
 - [User manual (KO)](docs/user_manual.md) · [Architecture (KO)](docs/architecture.md) · [Reproducibility (KO)](docs/REPRODUCIBILITY.md) · [Paper draft](docs/paper/README.md)
 - [Changelog (KO)](CHANGELOG.md) · [Open work (KO)](ROADMAP.md)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Citation](CITATION.cff) · [MIT code license](LICENSE) · [CC BY 4.0 benchmark license](benchmarks/LICENSE)
+- [Handover notes (KO)](docs/handover-claude-code.md)
+- [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [Citation](CITATION.cff) · [MIT code license](LICENSE) · [CC BY 4.0 benchmark license](benchmarks/LICENSE)
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=en
 [signal]: https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html?lang=en

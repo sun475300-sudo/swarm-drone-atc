@@ -6,6 +6,14 @@ SDACS(Swarm Drone Airspace Control System)는 국립목포대학교 드론기계
 
 [소개 사이트][home] · [문서 안내](docs/README.md) · [검증 결과](docs/validation/run-report.md) · [English](README.en.md)
 
+## 어떻게 안내하나요?
+
+![관제가 드론을 안내하는 순서](docs/images/how-it-works-ko.svg)
+
+비행기를 관제탑이 안내하듯, 여기서는 프로그램이 가상 드론 여러 대를 안내합니다. **시뮬레이터**는 실제 드론 대신 컴퓨터 안에서 비행을 흉내 내는 프로그램입니다.
+
+처음이라면 아래 1번과 2번을 눌러 보세요. 설치하지 않아도 브라우저에서 바로 열립니다. 3번부터는 [Python](https://www.python.org/downloads/)과 [Git](https://git-scm.com/downloads)이 필요합니다.
+
 ## 시작하기
 
 | 순서 | 실행 | 확인할 내용 |
@@ -130,7 +138,7 @@ python main.py benchmark --scenario 01_corridor_crossing --method sdacs_hybrid -
 
 ## 로컬 웹 실행
 
-Windows에서는 [RUN_SIMULATOR.bat](RUN_SIMULATOR.bat)을 더블클릭해도 됩니다.
+Windows에서는 [scripts/RUN_SIMULATOR.bat](scripts/RUN_SIMULATOR.bat)을 더블클릭해도 됩니다.
 
 소스가 있으면 저장소 루트에서 `python scripts/serve.py`를 실행하세요. [로컬 서버](scripts/serve.py)가 브라우저를 열고 주소를 출력합니다. 기본 포트는 `8123`이며 이미 사용 중이면 다음 빈 포트를 찾습니다. 종료는 `Ctrl+C`입니다. [해양 시뮬레이터][sea]는 `python scripts/serve.py --page maritime`로 실행합니다.
 
@@ -235,8 +243,8 @@ python -m pytest tests/ --ignore=tests/e2e                                      
 
 - [사용자 매뉴얼](docs/user_manual.md) · [구조](docs/architecture.md) · [재현성 가이드](docs/REPRODUCIBILITY.md) · [논문 초안](docs/paper/README.md)
 - [변경 이력](CHANGELOG.md) · [남은 과제](ROADMAP.md)
-- [기여 방법](CONTRIBUTING.md) · [보안 신고](SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
-- [작업 인수인계](docs/handover-claude-code.md): 당시 작업 기록과 12/26 원격 확인입니다. 최신 브랜치, PR과 체크는 다시 확인하세요.
+- [기여 방법](.github/CONTRIBUTING.md) · [보안 신고](.github/SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
+- [작업 인수인계](docs/handover-claude-code.md)
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=ko
 [signal]: https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html?lang=ko

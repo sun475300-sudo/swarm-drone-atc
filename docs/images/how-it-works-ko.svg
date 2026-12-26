@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 290" role="img" aria-label="관제가 드론을 안내하는 순서" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+<rect width="900" height="290" fill="#fff"/>
+<rect x="20" y="30" width="192" height="130" rx="14" fill="#f1f3f5" stroke="#868e96" stroke-width="2"/>
+<text x="116" y="68" text-anchor="middle" font-size="20" font-weight="700" fill="#212529">1. 이륙 요청</text>
+<text x="116" y="102" text-anchor="middle" font-size="15" fill="#212529">드론이 목적지를</text>
+<text x="116" y="126" text-anchor="middle" font-size="15" fill="#212529">알립니다</text>
+<path d="M214 95h16" stroke="#495057" stroke-width="3"/><path d="M228 87l12 8-12 8z" fill="#495057"/>
+<rect x="242" y="30" width="192" height="130" rx="14" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="338" y="68" text-anchor="middle" font-size="20" font-weight="700" fill="#212529">2. 길 배정</text>
+<text x="338" y="102" text-anchor="middle" font-size="15" fill="#212529">금지구역을 피한 길을</text>
+<text x="338" y="126" text-anchor="middle" font-size="15" fill="#212529">정해 허가합니다</text>
+<path d="M436 95h16" stroke="#495057" stroke-width="3"/><path d="M450 87l12 8-12 8z" fill="#495057"/>
+<rect x="464" y="30" width="192" height="130" rx="14" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="2"/>
+<text x="560" y="68" text-anchor="middle" font-size="20" font-weight="700" fill="#212529">3. 살피기</text>
+<text x="560" y="102" text-anchor="middle" font-size="15" fill="#212529">1초마다 드론 사이의</text>
+<text x="560" y="126" text-anchor="middle" font-size="15" fill="#212529">거리를 예측합니다</text>
+<path d="M658 95h16" stroke="#495057" stroke-width="3"/><path d="M672 87l12 8-12 8z" fill="#495057"/>
+<rect x="686" y="30" width="192" height="130" rx="14" fill="#fff3bf" stroke="#f08c00" stroke-width="2"/>
+<text x="782" y="68" text-anchor="middle" font-size="20" font-weight="700" fill="#212529">4. 비켜 가기</text>
+<text x="782" y="102" text-anchor="middle" font-size="15" fill="#212529">너무 가까워지기 전에</text>
+<text x="782" y="126" text-anchor="middle" font-size="15" fill="#212529">높이나 방향을 바꿉니다</text>
+<path d="M782 162v58H560v-42" fill="none" stroke="#495057" stroke-width="3"/><path d="M552 180l8-14 8 14z" fill="#495057"/>
+<text x="671" y="210" text-anchor="middle" font-size="15" fill="#212529">원래 길로 돌아가기</text><text x="450" y="262" text-anchor="middle" font-size="15" fill="#495057">이 그림은 컴퓨터 안의 가상 비행을 설명합니다. 실제 비행의 안전을 보증하지 않습니다.</text></svg>

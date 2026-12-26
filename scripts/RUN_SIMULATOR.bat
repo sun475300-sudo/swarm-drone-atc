@@ -9,7 +9,7 @@ REM ============================================================
 chcp 65001 >nul
 setlocal
 title SDACS Simulator Launcher
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 REM Python 3 탐지 (py 런처 우선, 없으면 python)
 where py >nul 2>nul && (set "PY=py -3") || (set "PY=python")

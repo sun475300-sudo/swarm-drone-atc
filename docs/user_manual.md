@@ -23,7 +23,7 @@ python -m pip install -e .
 | GPU 성능 비교 | `pip install -e ".[gpu]"` |
 
 브라우저 시뮬레이터만 쓴다면 Python 패키지를 설치하지 않고 `python scripts/serve.py`를 실행해도 됩니다.
-Windows에서는 [RUN_SIMULATOR.bat](../RUN_SIMULATOR.bat)을 더블클릭하세요.
+Windows에서는 [scripts/RUN_SIMULATOR.bat](../scripts/RUN_SIMULATOR.bat)을 더블클릭하세요.
 
 ## 명령
 

@@ -236,6 +236,7 @@ python -m pytest tests/ --ignore=tests/e2e                                      
 - [사용자 매뉴얼](docs/user_manual.md) · [구조](docs/architecture.md) · [재현성 가이드](docs/REPRODUCIBILITY.md) · [논문 초안](docs/paper/README.md)
 - [변경 이력](CHANGELOG.md) · [남은 과제](ROADMAP.md)
 - [기여 방법](CONTRIBUTING.md) · [보안 신고](SECURITY.md) · [인용](CITATION.cff) · [코드 라이선스 MIT](LICENSE) · [벤치마크 라이선스 CC BY 4.0](benchmarks/LICENSE)
+- [작업 인수인계](docs/handover-claude-code.md): 당시 작업 기록과 12/26 원격 확인입니다. 최신 브랜치, PR과 체크는 다시 확인하세요.
 
 [home]: https://sun475300-sudo.github.io/swarm-drone-atc/?lang=ko
 [signal]: https://sun475300-sudo.github.io/swarm-drone-atc/sky-signal.html?lang=ko

@@ -17,15 +17,17 @@ git push origin main
 
 ## 데스크톱 앱
 
-Electron 앱은 `docs/`의 두 시뮬레이터를 담습니다. Node.js 22.12 이상이 필요합니다.
+Electron 앱은 `docs/`의 두 시뮬레이터를 담습니다. Node.js 22.12 이상과 pnpm을 준비하세요. 저장소 루트에서 대상 운영체제에 맞는 명령을 실행합니다.
 
 ```sh
-npm install
-npm start                 # 개발 실행
-npm run dist:win          # Windows 설치형·포터블 (Windows에서)
-npm run dist:mac          # macOS DMG (macOS에서)
-npm run dist:linux        # Linux AppImage (Linux에서)
+pnpm install
+pnpm start                 # 개발 실행
+pnpm run dist:win          # Windows 설치형·포터블 (Windows에서)
+pnpm run dist:mac          # macOS DMG (macOS에서)
+pnpm run dist:linux        # Linux AppImage (Linux에서)
 ```
+
+pnpm에서 `ERR_PNPM_IGNORED_BUILDS`가 나오면 설치가 멈춘 패키지를 확인하세요. `pnpm approve-builds`에서 검토한 패키지만 선택하고 `pnpm install`을 다시 실행하세요. 브라우저 검사만 할 때는 [별도 절차](validation/run-report.md#브라우저-검사)를 이용하세요.
 
 결과는 `dist-desktop/`에 생깁니다. Windows에서 Python 대시보드까지 넣으려면
 `.\scripts\build_desktop.ps1 -IncludePython`을 실행합니다.

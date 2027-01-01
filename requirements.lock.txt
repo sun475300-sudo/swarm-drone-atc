@@ -111,7 +111,7 @@ pytest-xdist==3.9.0
     # via -r requirements.txt
 python-dateutil==3.0.0
     # via pandas
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via uvicorn
 pytz==2026.6
     # via pandas

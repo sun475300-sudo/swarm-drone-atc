@@ -35,7 +35,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from benchmarks.baselines._base import make_adapter
 from src.analytics.metrics import Evaluator
 
-ALL_METHODS = ("orca", "vo", "cbs", "sdacs_hybrid")
+ALL_METHODS = ("orca", "vo", "cbs", "sdacs_hybrid", "sdacs")
 
 HEADLINE_METRICS = ("NMR", "MSD", "PE", "MS_s", "FT_drone_s", "AU", "RTF")
 
@@ -359,6 +359,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seeds", type=int, default=5, help="Number of seeds. Default: 5")
     p.add_argument("--seed-start", type=int, default=42, help="First seed. Default: 42")
     p.add_argument("--hard-wall-s", type=float, default=120.0)
+    p.add_argument("--altitude", type=float, default=None,
+                   help="Put every drone at this altitude (the SDACS engine cruises at 60 m)")
+    p.add_argument("--max-speed", type=float, default=None,
+                   help="Override the speed limit (the SDACS engine cruises at 10 m/s)")
     p.add_argument("--out-dir", default="results/comparison")
     p.add_argument("--save-traces", action="store_true", help="Save trace JSONs")
     args = p.parse_args(argv)
@@ -390,6 +394,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[SKIP] scenario {scenario}: manifest not found")
             continue
 
+        if args.altitude is not None:
+            manifest["airspace"]["bounds_m"]["z"] = [args.altitude, args.altitude]
+        if args.max_speed is not None:
+            manifest["agents"]["kinematics"]["max_speed_m_s"] = args.max_speed
+
         for method in methods:
             for seed in seeds:
                 done += 1
@@ -416,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n[P706] {len(runs)}/{total} runs succeeded")
 
     agg = aggregate_results(runs)
-    sig = significance_tests(runs)
+    sig = significance_tests(runs, "sdacs" if "sdacs" in methods else "sdacs_hybrid")
 
     json_path = out_dir / "comparison_report.json"
     with open(json_path, "w", encoding="utf-8") as f:

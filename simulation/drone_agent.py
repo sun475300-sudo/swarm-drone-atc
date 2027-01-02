@@ -145,6 +145,7 @@ class DroneAgent:
         self._maneuver = AdvisoryGenerator.EVADE_APF
         self._evade_alt = self.CRUISE_ALT
         self._turn_rad = 0.0
+        self._home: np.ndarray | None = None  # 귀환할 착륙 자리
 
         sim.comm_bus.subscribe(drone.drone_id, self._on_message)
 
@@ -395,6 +396,12 @@ class DroneAgent:
             float(np.clip((altitude - drone.position[2]) * 0.4, -climb, climb)),
         ])
 
+    def _approach_velocity(self, drone, profile) -> np.ndarray:
+        """거리에 맞춰 속도를 줄이고 바람만큼 맞받아, 지나치거나 밀려나지 않고 자리 위에 선다."""
+        to_goal = (drone.goal - drone.position)[:2]
+        ground = to_goal * min(self.APPROACH_GAIN, profile.cruise_speed_ms / float(np.linalg.norm(to_goal)))
+        return _clamp_speed(ground - self._wind[:2], profile.max_speed_ms)
+
     def _evasive_velocity(self, drone, profile, force: np.ndarray, dt: float) -> np.ndarray:
         """EVADE_APF는 척력으로 가속하고, 나머지 권고는 경로를 따라가며 고도나 방향을 바꾼다."""
         target = self._next_target(drone)
@@ -411,6 +418,7 @@ class DroneAgent:
         phase = drone.flight_phase
 
         if phase == FlightPhase.GROUNDED:
+            self._home = None
             if self._pending_since is not None:
                 if t < self._pending_since + self._clearance_timeout:
                     return
@@ -460,10 +468,7 @@ class DroneAgent:
                 return
             drone.velocity = self._cruise_velocity(drone, profile, target, self.CRUISE_ALT)
             if dist_goal_xy < self.WAYPOINT_TOL:
-                # 접근: 거리에 맞춰 속도를 줄이고 바람만큼 맞받아, 지나치거나 밀려나지 않고 자리 위에 선다
-                to_goal = (drone.goal - drone.position)[:2]
-                ground = to_goal * min(self.APPROACH_GAIN, profile.cruise_speed_ms / dist_goal_xy)
-                drone.velocity[:2] = _clamp_speed(ground - self._wind[:2], profile.max_speed_ms)
+                drone.velocity[:2] = self._approach_velocity(drone, profile)
 
         elif phase == FlightPhase.EVADING:
             if drone.evade_end_s is None or t >= drone.evade_end_s:
@@ -507,17 +512,24 @@ class DroneAgent:
                 drone.flight_phase = FlightPhase.GROUNDED
 
         elif phase == FlightPhase.RTL:
-            pads = list(sim.landing_pads.values())
-            pads = [p for p in pads if not sim.planner.in_no_fly_zone(p)] or pads
-            home = min(pads, key=lambda p: float(np.linalg.norm(p[:2] - drone.position[:2])))
-            drone.goal = np.array([home[0], home[1], self._rtl_alt])
+            if self._home is None:
+                # 통신이 끊긴 기체도 내릴 자리는 안다고 가정한다 (이륙 전에 비상 착륙 자리를 정해 두는 절차)
+                pads = list(sim.landing_pads.values())
+                pads = [p for p in pads if not sim.planner.in_no_fly_zone(p)] or pads
+                pad = min(pads, key=lambda p: float(np.linalg.norm(p[:2] - drone.position[:2])))
+                self._home = sim._free_slot(pad, drone)
+                self._home[2] = self._rtl_alt
+            drone.goal = self._home.copy()
             drone.waypoints = []
+            dist_home_xy = float(np.linalg.norm((self._home - drone.position)[:2]))
             if drone.position[2] < self._rtl_alt - 2.0:
                 drone.velocity = np.array([0.0, 0.0, self.TAKEOFF_RATE])
-            elif float(np.linalg.norm((home - drone.position)[:2])) < 100.0:
+            elif dist_home_xy < self.LANDING_TOL:
                 drone.flight_phase = FlightPhase.LANDING
             else:
-                drone.velocity = self._cruise_velocity(drone, profile, home, self._rtl_alt)
+                drone.velocity = self._cruise_velocity(drone, profile, self._home, self._rtl_alt)
+                if dist_home_xy < self.WAYPOINT_TOL:
+                    drone.velocity[:2] = self._approach_velocity(drone, profile)
                 drone.velocity[:2] += force[:2] * dt
 
     def _handle_comms(self, drone, t, profile):

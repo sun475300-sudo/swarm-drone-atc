@@ -31,12 +31,14 @@ Scenario 08 (200 drones in 1 km²), seeds 42–44:
 
 | Method | Near misses in 3 runs | Drones that reached their goal |
 |---|--:|--:|
-| `sdacs` | 3 (2 of them already at the start) | 91 / 600 |
+| `sdacs` | 4 (2 of them already at the start) | 234 / 600 |
 | `orca` | 1,197 | 600 / 600 |
 | `cbs` | no plan | – |
 
 - **SDACS keeps drones farther apart than ORCA but flies longer paths, and it does not scale to 200 drones in 1 km²:** most
-  drones are sent back to land or are still evading after 300 s. One such run also takes about 3 minutes to compute.
+  drones are sent back to land or are still evading after 300 s. One such run also takes several minutes to compute.
+  The controller used to widen the separation from 50 m to 75 m above 150 drones even when there was no room for it; with that
+  rule only 67 of 600 arrived (3 near misses).
 - 1 against 5 runs out of 210 is too small a difference to call SDACS safer than ORCA.
 - Scenarios 05 and 07 have the same airspace and drone count, so their runs are identical. Scenario 01 has fixed starts.
 - `sdacs` starts in the air; take-off clearance and path planning are not exercised.

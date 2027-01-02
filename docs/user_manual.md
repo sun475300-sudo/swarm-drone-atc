@@ -104,7 +104,7 @@ python main.py scenario route_conflict --runs 3 --seed 42
 | `separation_standards.lateral_min_m` | 50 m | 수평 분리 기준 |
 | `separation_standards.vertical_min_m` | 15 m | 수직 분리 기준 |
 | `separation_standards.conflict_lookahead_s` | 90초 | 느리게 가까워지는 쌍을 미리 보는 최대 시간 |
-| `drones.launch_spacing_m` | 75 m | 이착륙장 안의 대기 간격 |
+| `drones.launch_spacing_m` | 75 m | 이착륙장 안의 대기 간격과 착륙 자리 간격 |
 | `controller.clearance_timeout_s` | 300초 | 허가 요청의 유효 시간 |
 | `controller.plan_routes` | `true` | 설정 파일에서 생략하면 관제 코드가 경로를 계획함. `false`로 지정하면 목적지만 배정 |
 

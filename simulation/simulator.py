@@ -156,6 +156,7 @@ class SwarmSimulator:
             separation_vertical_m=float(self.cfg.get("separation_standards", {}).get("vertical_min_m", 15.0)),
             min_altitude_m=float(self.cfg.get("drones", {}).get("min_altitude_m", 30.0)),
         )
+        self._slot_spacing_m = float(comms_cfg.get("launch_spacing_m", 75.0))
         self._sep_lateral = float(
             self.cfg.get("separation_standards", {}).get("lateral_min_m", 50.0))
         self._sep_vertical = float(
@@ -376,6 +377,28 @@ class SwarmSimulator:
         self._n_drones -= 1
         return True
 
+    def _free_slot(self, pad: np.ndarray, drone: DroneState) -> np.ndarray:
+        """착륙장 둘레의 자리 중 서 있는 기체나 먼저 배정받은 기체와 겹치지 않는 가장 가까운 자리."""
+        others = [d for d in self._drones.values() if d is not drone]
+        taken = [d.goal for d in others if d.goal is not None] + [d.position for d in others if not d.is_airborne]
+        if not taken:
+            return pad.copy()
+        taken_xy = np.array(taken)[:, :2]
+        rings = int(np.ceil(np.sqrt(len(taken)))) + 1
+        steps = np.arange(-rings, rings + 1) * self._slot_spacing_m
+        offsets = np.array([(x, y) for x in steps for y in steps])
+        for offset in offsets[np.argsort(np.hypot(*offsets.T), kind="stable")]:
+            slot = pad.copy()
+            slot[:2] += offset
+            if (
+                np.abs(slot[:2]).max() <= self.bounds_m - 300.0
+                and not self.planner.in_no_fly_zone(slot)
+                and np.hypot(*(taken_xy - slot[:2]).T).min() >= self._sep_lateral
+            ):
+                return slot
+        logger.warning("No free landing slot near %s for %s", pad[:2], drone.drone_id)
+        return pad.copy()
+
     def _assign_goal(self, drone: DroneState) -> None:
         pad_list = list(self.landing_pads.values())
         goal = pad_list[self.rng.integers(len(pad_list))].copy()
@@ -387,6 +410,7 @@ class SwarmSimulator:
         # 금지구역 안의 착륙장(기본 설정의 중앙 착륙장)은 구역 밖 지점으로 바꾼다
         if self.planner.in_no_fly_zone(goal):
             goal[0] += float(self.rng.choice([-900.0, 900.0]))
+        goal = self._free_slot(goal, drone)
         # 범위 클램핑
         goal[0] = float(np.clip(goal[0], -self.bounds_m + 200, self.bounds_m - 200))
         goal[1] = float(np.clip(goal[1], -self.bounds_m + 200, self.bounds_m - 200))

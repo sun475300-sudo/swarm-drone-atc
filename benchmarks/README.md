@@ -3,12 +3,12 @@
 Ten written scenarios and a common trace format for comparing multi-drone collision-avoidance methods.
 Licensed under [CC-BY-4.0](LICENSE). Maintainer: 장선우 (sun475300@gmail.com).
 
-> **Early stage: do not quote results from this suite as SDACS, ORCA or CBS performance.**
+> **Early stage: read these limits before quoting any result.**
 >
 > - The bundled runners use only the airspace size, the number of drones, their speed limits and the duration.
 >   Start positions are random except in scenario 01. No-fly zones, storms, wind, radio loss, crewed aircraft,
 >   failures and intruders are written in the scenario files but **not simulated yet**.
-> - `sdacs_hybrid` is a simplified stand-in (staggered departures + APF), not the controller in `src/airspace_control/`.
+> - `sdacs` runs the real engine. `sdacs_hybrid` is a simplified stand-in (staggered departures + APF).
 > - `orca` needs `pip install pyrvo`; without it the drones fly straight lines. Measured results and limits of each
 >   method: [`baselines/README.md`](baselines/README.md).
 >

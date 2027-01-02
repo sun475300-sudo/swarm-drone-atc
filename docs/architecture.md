@@ -88,7 +88,7 @@ flowchart TB
 | 폴더 | 내용 |
 |---|---|
 | `src/airspace_control/` | 관제, 회피 권고, 경로 계획, 통신, 기체 상태 |
-| `src/analytics/`, `benchmarks/` | 벤치마크 지표와 비교 방법(ORCA·VO·CBS·SDACS 근사 모델) |
+| `src/analytics/`, `benchmarks/` | 벤치마크 지표와 비교 방법(ORCA·VO·CBS·SDACS 엔진·SDACS 근사 모델) |
 | `src/hardware/` | 비행 제어기 연결 |
 | `simulation/` | 모의 비행 엔진, 알고리즘, 시나리오 실행 |
 | `config/` | 기본 설정, 시나리오 10종, Monte Carlo 조건 |

@@ -176,7 +176,7 @@ class AirspaceController:
           - 5~10 m/s: 선형 증가 (최대 1.4배)
           - 10~15 m/s: 선형 증가 (최대 1.6배)
           - >15 m/s: 1.6배 고정
-        - 고밀도: 드론 수에 비례하여 분리간격 확대
+        - 고밀도: 드론 수에 비례하여 분리간격 확대. 공역이 좁아 넓힐 자리가 없으면 그대로 둔다
         """
         # 풍속 기반 분리간격
         ws = self._wind_speed
@@ -198,6 +198,11 @@ class AirspaceController:
         elif active_count > 50:
             density_factor = 1.1  # 50-100 드론 시 1.1배
         else:
+            density_factor = 1.0
+
+        # 넓힌 간격의 네 배(_scan_conflicts가 살피는 거리)보다 촘촘하면 넓힐 자리가 없다. 모두 계속 피하기만 한다
+        spacing = 2.0 * self._half_side_m() / max(active_count, 1) ** 0.5
+        if spacing < 4.0 * density_factor * self._lat_min_base:
             density_factor = 1.0
 
         # 최대값 사용

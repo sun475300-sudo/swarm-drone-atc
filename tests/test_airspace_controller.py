@@ -223,6 +223,20 @@ class TestDynamicSeparation:
         controller._update_dynamic_separation()
         assert controller._lat_min >= controller._lat_min_base * 1.3
 
+    @pytest.mark.parametrize("half_km, widened", [(5.0, True), (0.6, False)])
+    def test_density_widening_needs_room(self, env, comm_bus, controller, half_km, widened):
+        """1 km²에 200대가 몰리면 넓힌 간격을 아무도 지킬 수 없어 모두 계속 피하기만 하던 문제."""
+        from src.airspace_control.agents.drone_state import DroneState, FlightPhase
+        controller.config = {**controller.config, "airspace": {"bounds_km": {"x": [-half_km, half_km]}}}
+        for i in range(200):
+            controller._active_drones[f"D{i}"] = DroneState(
+                drone_id=f"D{i}", position=np.array([i * 5.0, 0.0, 60.0]), velocity=np.zeros(3),
+                flight_phase=FlightPhase.ENROUTE,
+            )
+        controller._wind_speed = 0.0
+        controller._update_dynamic_separation()
+        assert controller._lat_min == controller._lat_min_base * (1.5 if widened else 1.0)
+
     def test_wind_update_method(self, controller):
         controller.update_wind_speed(8.5)
         assert controller._wind_speed == 8.5

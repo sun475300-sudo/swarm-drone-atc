@@ -9,7 +9,8 @@ Licensed under [CC-BY-4.0](LICENSE). Maintainer: 장선우 (sun475300@gmail.com)
 >   Start positions are random except in scenario 01. No-fly zones, storms, wind, radio loss, crewed aircraft,
 >   failures and intruders are written in the scenario files but **not simulated yet**.
 > - `sdacs_hybrid` is a simplified stand-in (staggered departures + APF), not the controller in `src/airspace_control/`.
-> - `cbs`, and `orca` without the `rvo2` library, fly straight lines. See [`baselines/README.md`](baselines/README.md).
+> - `orca` needs `pip install pyrvo`; without it the drones fly straight lines. Measured results and limits of each
+>   method: [`baselines/README.md`](baselines/README.md).
 >
 > For the behaviour of the real SDACS engine, use the [scenario runner](../README.md) and the
 > [run report](../docs/validation/run-report.md).

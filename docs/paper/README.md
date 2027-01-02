@@ -14,8 +14,9 @@
 ## 투고 전에 해결할 문제
 
 1. **ORCA와 CBS의 결과는 회피 없는 직선 비행입니다.** `rvo2`가 설치되지 않은 환경에서 ORCA는 목적지로 곧장 날았고, CBS는 구현된 적이
-   없습니다. 원자료 450회 모두 경로 효율이 정확히 1.0입니다. "SDACS가 ORCA·CBS보다 안전하다"는 결론은 이 자료로 낼 수 없습니다.
-   [비교 방법의 구현 상태](../../benchmarks/baselines/README.md)
+   없었습니다. 원자료 450회 모두 경로 효율이 정확히 1.0입니다. "SDACS가 ORCA·CBS보다 안전하다"는 결론은 이 자료로 낼 수 없습니다.
+   2027-01-02에 두 방법을 실제로 연결했고, 새 결과는 [비교 방법 안내](../../benchmarks/baselines/README.md)에 있습니다.
+   원자료 CSV와 초안의 표는 아직 예전 값입니다.
 2. **"SDACS"도 전체 시스템이 아닙니다.** [SDACS 어댑터](../../benchmarks/baselines/sdacs/adapter.py)는 시차 출발과 APF만 씁니다.
    CBS 경로 계획, 관제 권고, Remote ID, LAANC는 들어 있지 않습니다. `SwarmSimulator`를 어댑터 규약에 연결해 900회를 다시 실행해야
    "SDACS와 ORCA·CBS의 비교"라고 쓸 수 있습니다.

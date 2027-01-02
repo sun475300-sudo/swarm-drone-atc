@@ -16,5 +16,5 @@ bash scripts/reproduce/run_one.sh 02_dense_intersection sdacs_hybrid 42
 METHODS=sdacs_hybrid SEEDS="0 1 2" bash scripts/reproduce/run_all.sh
 ```
 
-`orca`는 `rvo2`를 따로 설치해야 하고 `cbs`는 아직 구현되지 않았습니다.
-[비교 방법의 구현 상태](../../benchmarks/baselines/README.md)를 참고하세요.
+`orca`는 `pip install pyrvo`를 먼저 실행해야 합니다.
+[비교 방법의 구현 상태와 측정 결과](../../benchmarks/baselines/README.md)를 참고하세요.

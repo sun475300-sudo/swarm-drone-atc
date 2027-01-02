@@ -181,6 +181,7 @@ test robustness, not to enable counter-swarm hostilities.
 
 ## Changelog
 
+- **2027-01-02:** `orca` and `cbs` now run the real algorithms. Scenario files are unchanged.
 - **2026-12-24:** Marked which conditions are not simulated. Runs without avoidance are labelled
   `straight_line` instead of ORCA or CBS.
 - **v1.0.0 (2026-04-26):** Initial release with 10 scenarios.

@@ -114,7 +114,7 @@
 | 대시보드가 관제 없는 별도 계산을 보여 줌 | 엔진을 쓰지 않고 화면용 계산을 따로 실행 | [대시보드 시험](../../tests/test_dashboard_engine.py) |
 | 아무 토큰이나 시뮬레이션 실행을 요청할 수 있음 | API가 역할을 확인하지 않음 | [API 권한 시험](../../tests/test_api_access.py) |
 | 비행 제어기가 이동 명령을 읽지 못함 | 정수 좌표를 `COMMAND_LONG`에 담아 보냄 | [MAVLink 시험](../../tests/test_onboard_bridge_mavlink_tx.py) |
-| 비교 실험의 ORCA·CBS가 회피하지 않음 | 라이브러리가 없으면 직선으로 날면서 이름은 그대로 기록 | [비교 방법 시험](../../tests/baselines/test_adapter_contract.py) |
+| 비교 실험의 ORCA·CBS가 회피하지 않음 | 라이브러리가 없으면 직선으로 날면서 이름은 그대로 기록. 2027-01-02에 두 방법을 실제로 연결 | [비교 방법 시험](../../tests/baselines/test_adapter_contract.py) |
 
 2026-12-16까지 고친 22건은 [이전 보고서](https://github.com/sun475300-sudo/swarm-drone-atc/blob/ea22448cfea4354df365bc119278eb62032c5069/docs/validation/run-report.md)에 있습니다.
 

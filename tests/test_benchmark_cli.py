@@ -13,7 +13,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 _MAIN = _ROOT / "main.py"
 
 
-@pytest.mark.parametrize(("method", "reported"), [("vo", "vo"), ("cbs", "straight_line")])
+@pytest.mark.parametrize(("method", "reported"), [("vo", "vo"), ("cbs", "cbs")])
 def test_benchmark_cli_writes_metrics_json(tmp_path: Path, method: str, reported: str) -> None:
     output_path = tmp_path / "benchmark.json"
     result = subprocess.run(

@@ -12,6 +12,8 @@ CBS (Conflict-Based Search) 다중 에이전트 경로 계획
 from __future__ import annotations
 
 import heapq
+import math
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import count
@@ -213,6 +215,7 @@ def cbs_plan(
     max_iterations: int = 10000,
     passable: Callable[[GridNode, GridNode], bool] | None = None,
     stay_at_goal: bool = True,
+    time_limit_s: float | None = None,
 ) -> dict[str, list[GridNode]]:
     """
     CBS 메인 알고리즘
@@ -226,11 +229,13 @@ def cbs_plan(
         max_astars: A* 호출 최대 횟수 (시간 제한)
         max_time, max_iterations, passable: low_level_astar 참고
         stay_at_goal: detect_conflict 참고
+        time_limit_s: 실제 계산 시간 제한 (초). None이면 제한 없음
 
     Returns:
         {drone_id: [GridNode, ...]} 충돌 없는 경로. 예산을 넘기면 그때까지의 미완성 경로를
         돌려주므로, 호출자는 목표 도달과 detect_conflict를 확인한 뒤 써야 한다.
     """
+    deadline = time.perf_counter() + (math.inf if time_limit_s is None else time_limit_s)
     drone_ids = list(starts.keys())
     limits = {"max_time": max_time, "max_iterations": max_iterations, "passable": passable}
 
@@ -260,7 +265,7 @@ def cbs_plan(
     explored = 0
 
     while open_list and explored < max_ct_nodes:
-        if astar_calls > max_astars:
+        if astar_calls > max_astars or time.perf_counter() > deadline:
             break
         _, _, current_ct = heapq.heappop(open_list)
         explored += 1

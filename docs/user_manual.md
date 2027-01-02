@@ -51,7 +51,8 @@ Windows에서는 [scripts/RUN_SIMULATOR.bat](../scripts/RUN_SIMULATOR.bat)을 �
 먼저 `quick`으로 시간을 가늠하세요.
 
 벤치마크의 `sdacs_hybrid`는 시차 출발과 APF 회피를 조합해 비교하는 간소화 모델입니다. `vo`는 속도 장애물 규칙을 사용합니다.
-`cbs`는 벤치마크에 연결되지 않았고 `orca`는 `rvo2`가 필요합니다. 두 경우에 회피 없이 직진했다면 결과의 `method`는 `straight_line`입니다. [비교 방법별 구현 범위](../benchmarks/baselines/README.md)를 먼저 확인하세요.
+`orca`는 `pip install pyrvo`가 필요합니다. 설치하지 않으면 회피 없이 직진하고 결과의 `method`에 `straight_line`이 적힙니다. `cbs`가 충돌 없는
+계획을 찾지 못하면 `no_plan`이 적힙니다. [비교 방법별 구현 범위](../benchmarks/baselines/README.md)를 먼저 확인하세요.
 
 ### 결과 읽기
 

@@ -1,20 +1,27 @@
-"""CBS adapter — placeholder for Conflict-Based Search (Sharon et al. 2015).
+"""CBS adapter — Conflict-Based Search (Sharon et al. 2015) before departure, then flown without replanning.
 
-shortcut: every drone flies straight to its goal and no conflict is resolved. The trace says
-method="straight_line"; connect simulation/cbs_planner/cbs.py before quoting any CBS result.
+Uses the planner in simulation/cbs_planner/cbs.py. One grid cell is the distance flown in one time
+step, so every planned move takes one step. Moves follow the grid axes, which makes paths longer
+than a straight line even without traffic.
+
+If no conflict-free plan is found in time, the trace says method="no_plan": nobody may depart.
 """
 from __future__ import annotations
 
 import math
 import time
 
-from benchmarks.baselines.orca.adapter import LOGGER, NO_AVOIDANCE
+from benchmarks.baselines.orca.adapter import LOGGER
 from benchmarks.baselines.orca.adapter import Adapter as OrcaAdapter
-from src.analytics.types import AgentTrajectory, SimulationTrace
+from simulation.cbs_planner.cbs import GridNode, cbs_plan, detect_conflict
+from src.analytics.types import SimulationTrace
+
+NO_PLAN = "no_plan"
+MAX_CT_NODES = 1000
 
 
 class Adapter(OrcaAdapter):
-    """Straight-line flight standing in for CBS."""
+    """Centralised CBS plan on a grid."""
 
     name = "cbs"
 
@@ -28,71 +35,49 @@ class Adapter(OrcaAdapter):
 
         spawns = self._spawn_positions(rng)
         goals = [self._goal_for(i, s, rng) for i, s in enumerate(spawns)]
+        cell_m = float(self.kin.get("max_speed_m_s", 15.0)) * self.dt
+        origin = [self.bounds.get(axis, default)[0] for axis, default in (("x", [0]), ("y", [0]), ("z", [50]))]
 
-        LOGGER.warning("CBS is not implemented here: flying straight lines without avoidance")
-        agents: list[AgentTrajectory] = []
-        max_speed = float(self.kin.get("max_speed_m_s", 15.0))
+        def to_cell(p) -> GridNode:
+            return GridNode(*(round((v - o) / cell_m) for v, o in zip(p, origin, strict=True)))
+
+        def to_point(c: GridNode) -> tuple[float, float, float]:
+            return tuple(o + v * cell_m for v, o in zip((c.x, c.y, c.z), origin, strict=True))
+
+        ids = [f"drone_{i:02d}" for i in range(self.n_agents)]
+        starts = {d: to_cell(p) for d, p in zip(ids, spawns, strict=True)}
+        ends = {d: to_cell(p) for d, p in zip(ids, goals, strict=True)}
+        grid = {
+            axis: [0, math.ceil((high - low) / cell_m)]
+            for axis, (low, high) in (
+                ("x", self.bounds.get("x", [0, 1000])),
+                ("y", self.bounds.get("y", [0, 1000])),
+                ("z", self.bounds.get("z", [50, 250])),
+            )
+        }
         n_steps = int(round(self.horizon / self.dt))
-        tick_latencies_ms = []
 
-        # CBS pre-plan stage (single solve, expensive)
-        plan_start = time.perf_counter()
-        plans: list[list[tuple[float, float, float]]] = []
-        for start, goal in zip(spawns, goals, strict=False):
-            # Straight-line interpolation as a placeholder for the actual
-            # CBS-routed trajectory. Real CBS would produce time-staggered
-            # paths to resolve conflicts.
-            dx = goal[0] - start[0]
-            dy = goal[1] - start[1]
-            dist = math.hypot(dx, dy)
-            n_pts = max(2, int(round(dist / max(1e-3, max_speed * self.dt))))
-            traj = []
-            for k in range(n_pts + 1):
-                t = k / n_pts
-                traj.append((start[0] + dx * t, start[1] + dy * t, start[2]))
-            plans.append(traj)
-        tick_latencies_ms.append((time.perf_counter() - plan_start) * 1000.0)
-
-        # Execution stage — follow the pre-computed plan, no replan
-        for step in range(n_steps):
-            if time.perf_counter() - wall_start > hard_wall_time_s:
-                break
-            tick_start = time.perf_counter()
-
-            if step == 0:
-                # Initialize agents with first plan point
-                for i in range(self.n_agents):
-                    agents.append(
-                        AgentTrajectory(
-                            agent_id=f"drone_{i:02d}",
-                            positions=[plans[i][0]],
-                            goal_reached_at_s=None,
-                            spawn_time_s=0.0,
-                        )
-                    )
-
-            for i, agent in enumerate(agents):
-                if agent.goal_reached_at_s is not None:
-                    continue
-                pidx = min(step + 1, len(plans[i]) - 1)
-                new_pos = plans[i][pidx]
-                done = pidx == len(plans[i]) - 1
-                agents[i] = AgentTrajectory(
-                    agent_id=agent.agent_id,
-                    positions=agent.positions + [new_pos],
-                    goal_reached_at_s=(step * self.dt) if done else None,
-                    spawn_time_s=agent.spawn_time_s,
-                )
-
-            tick_latencies_ms.append((time.perf_counter() - tick_start) * 1000.0)
-
-        return SimulationTrace(
-            scenario_id=str(self.manifest.get("id", "unknown")),
-            method=NO_AVOIDANCE,
-            seed=self.seed,
-            horizon_seconds=self.horizon,
-            dt_s=self.dt,
-            wall_clock_seconds=time.perf_counter() - wall_start,
-            agents=agents,
-            tick_latencies_ms=tick_latencies_ms,
+        paths = {}
+        if len(set(starts.values())) == self.n_agents:
+            paths = cbs_plan(
+                starts, ends, grid, max_ct_nodes=MAX_CT_NODES, max_astars=self.n_agents + 2 * MAX_CT_NODES,
+                max_time=2 * n_steps, stay_at_goal=False, time_limit_s=hard_wall_time_s,
+            )
+        solved = (
+            len(paths) == self.n_agents
+            and all(paths[d][-1] == ends[d] for d in ids)
+            and detect_conflict(paths, stay_at_goal=False) is None
         )
+        plan_ms = (time.perf_counter() - wall_start) * 1000.0
+        if not solved:
+            LOGGER.warning("CBS found no conflict-free plan for %d drones", self.n_agents)
+            return self._trace(NO_PLAN, [[s] for s in spawns], [None] * self.n_agents, [plan_ms], wall_start)
+
+        # The first and last steps join the real start and goal to their cell centres.
+        tracks = [
+            [spawn, *(to_point(c) for c in paths[d]), goal]
+            for d, spawn, goal in zip(ids, spawns, goals, strict=True)
+        ]
+        times = [(len(t) - 1) * self.dt for t in tracks]
+        arrived = [t if t <= self.horizon else None for t in times]
+        return self._trace(self.name, [t[:n_steps + 1] for t in tracks], arrived, [plan_ms], wall_start)

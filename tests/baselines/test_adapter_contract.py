@@ -27,7 +27,7 @@ _TINY_MANIFEST = {
 
 
 # 회피 계산이 없는 방법은 자기 이름으로 결과를 내지 않는다.
-_NOT_IMPLEMENTED = {"cbs"} | (set() if find_spec("rvo2") else {"orca"})
+_NOT_IMPLEMENTED = set() if find_spec("pyrvo") else {"orca"}
 
 
 @pytest.mark.parametrize("method", ["orca", "vo", "cbs", "sdacs_hybrid"])
@@ -54,3 +54,33 @@ def test_evaluator_consumes_trace(method):
     # MSD should be a real number (or +inf if the adapter never put two
     # agents in proximity)
     assert isinstance(result["MSD"], float)
+
+
+# 두 줄이 같은 고도에서 정면으로 마주 본다. 피하지 않으면 정확히 부딪힌다.
+_HEAD_ON = {
+    **_TINY_MANIFEST,
+    "duration_seconds": 180.0,
+    "airspace": {"bounds_m": {"x": [0, 1000], "y": [0, 1000], "z": [50, 200]}},
+    "agents": {**_TINY_MANIFEST["agents"], "kinematics": {"max_speed_m_s": 15.0}},
+}
+
+
+@pytest.mark.parametrize("method", ["orca", "cbs"])
+def test_head_on_drones_avoid_each_other_and_arrive(method):
+    if method in _NOT_IMPLEMENTED:
+        pytest.skip("pyrvo is not installed")
+
+    trace = make_adapter(method, _HEAD_ON, seed=0).run()
+
+    assert all(a.goal_reached_at_s is not None for a in trace.agents)
+    assert Evaluator().evaluate(trace)["MSD"] >= 5.0
+
+
+def test_cbs_without_a_plan_is_not_reported_as_cbs():
+    # 한 칸(10 m)보다 좁은 공역에서는 네 대가 같은 칸에서 출발한다.
+    crowded = {**_TINY_MANIFEST, "airspace": {"bounds_m": {"x": [0, 4], "y": [0, 4], "z": [50, 54]}}}
+
+    trace = make_adapter("cbs", crowded, seed=0).run()
+
+    assert trace.method == "no_plan"
+    assert all(a.goal_reached_at_s is None for a in trace.agents)

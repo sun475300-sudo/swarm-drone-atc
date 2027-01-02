@@ -248,7 +248,7 @@ def cmd_benchmark(args: argparse.Namespace) -> None:
 
     result = {
         "scenario_id": scenario,
-        "method": trace.method,  # 비교 방법이 구현되지 않았으면 straight_line
+        "method": trace.method,  # ORCA 라이브러리가 없으면 straight_line, CBS가 계획을 못 찾으면 no_plan
         "seed": seed,
         "wall_time_s": wall_time_s,
         "agent_count": len(trace.agents),

@@ -28,7 +28,8 @@ def _place(drone, phase: FlightPhase, altitude: float = 60.0, goal=(1000.0, -300
 
 @pytest.mark.parametrize(("phase", "altitude", "goal", "expected"), [
     (FlightPhase.TAKEOFF, 59.0, (1000.0, -3000.0, 60.0), FlightPhase.ENROUTE),
-    (FlightPhase.ENROUTE, 60.0, (1000.0, 1950.0, 60.0), FlightPhase.LANDING),   # 목적지 80m 안
+    (FlightPhase.ENROUTE, 60.0, (1000.0, 1999.0, 60.0), FlightPhase.LANDING),   # 배정받은 자리 위
+    (FlightPhase.ENROUTE, 60.0, (1000.0, 1950.0, 60.0), FlightPhase.ENROUTE),   # 50m 앞에서는 내리지 않는다
     (FlightPhase.ENROUTE, 60.0, None, FlightPhase.LANDING),
     (FlightPhase.EVADING, 60.0, None, FlightPhase.LANDING),
     (FlightPhase.EVADING, 60.0, (1000.0, -3000.0, 60.0), FlightPhase.ENROUTE),  # 회피 시한이 없으면 바로 복귀

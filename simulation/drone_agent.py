@@ -107,6 +107,8 @@ class DroneAgent:
     LAND_RATE = 2.5
     FAIL_RATE = 1.5
     WAYPOINT_TOL = 80.0
+    LANDING_TOL = 3.0  # 배정받은 자리 위에서 하강을 시작하는 거리
+    APPROACH_GAIN = 0.4  # 접근 속도(m/s) = 남은 거리(m) × 이 값, 순항 속도까지
     BATTERY_TICK_INTERVAL = 5
     BATTERY_CRITICAL_PCT = 5.0
     TELEMETRY_INTERVAL = 5
@@ -138,6 +140,7 @@ class DroneAgent:
         self._loiter_s = float(lost_link.get("phase1_loiter_s", 30.0))
         self._rtl_alt = float(lost_link.get("phase2_rtl_altitude_m", 80.0))
 
+        self._wind = np.zeros(3)
         self._air_velocity = drone.velocity.copy()  # 바람을 뺀 속도
         self._maneuver = AdvisoryGenerator.EVADE_APF
         self._evade_alt = self.CRUISE_ALT
@@ -300,6 +303,7 @@ class DroneAgent:
             # 5. 비행 단계 상태 머신 — 공기에 대한 속도를 정한다
             prev_position = drone.position.copy()
             phase_before = drone.flight_phase
+            self._wind = wind
             self._state_machine(drone, dt, profile, force, t, sim)
             self._air_velocity = drone.velocity.copy()
 
@@ -445,7 +449,7 @@ class DroneAgent:
             # leg 완료 판정은 '목표(goal) 도달' 기준으로만 한다.
             # (중간/동일좌표 waypoint 도달을 leg 완료로 오인하지 않도록)
             dist_goal_xy = float(np.linalg.norm((drone.goal - drone.position)[:2]))
-            if dist_goal_xy < self.WAYPOINT_TOL:
+            if dist_goal_xy < self.LANDING_TOL:
                 # 구간(leg) 완료 — 실제/계획 거리 기록 (경로 효율 산정용)
                 if sim.analytics is not None:
                     leg_actual = drone.distance_flown_m - drone.leg_start_distance_m
@@ -455,6 +459,11 @@ class DroneAgent:
                 drone.flight_phase = FlightPhase.LANDING
                 return
             drone.velocity = self._cruise_velocity(drone, profile, target, self.CRUISE_ALT)
+            if dist_goal_xy < self.WAYPOINT_TOL:
+                # 접근: 거리에 맞춰 속도를 줄이고 바람만큼 맞받아, 지나치거나 밀려나지 않고 자리 위에 선다
+                to_goal = (drone.goal - drone.position)[:2]
+                ground = to_goal * min(self.APPROACH_GAIN, profile.cruise_speed_ms / dist_goal_xy)
+                drone.velocity[:2] = _clamp_speed(ground - self._wind[:2], profile.max_speed_ms)
 
         elif phase == FlightPhase.EVADING:
             if drone.evade_end_s is None or t >= drone.evade_end_s:

@@ -101,14 +101,14 @@ Compare `results/run20.json` and `results/run50.json`. The [local run report](do
 
 | [JSON field](simulation/analytics.py) | Meaning | 20 drones | 50 drones |
 |---|---|---:|---:|
-| `departures` | Takeoffs after approval | 19 | 48 |
-| `conflicts_total` | Predicted conflicts and separation violations | 1 | 68 |
+| `departures` | Takeoffs after approval | 19 | 47 |
+| `conflicts_total` | Predicted conflicts and separation violations | 1 | 62 |
 | `near_miss_count` | Near misses | 0 | 0 |
 | `collision_count` | Simulated collision records | 0 | 0 |
 | `completed_legs` | Completed flight legs | 0 | 0 |
 | `route_efficiency_mean` | Mean efficiency of completed legs | `null` | `null` |
 
-Two of the 50 drones remained on the ground through the end of the run. A single encounter can generate several records. Both runs report `null` for route efficiency because no leg finished. See [metric definitions (KO)](docs/user_manual.md#결과-읽기).
+Three of the 50 drones remained on the ground through the end of the run. A single encounter can generate several records. Both runs report `null` for route efficiency because no leg finished. See [metric definitions (KO)](docs/user_manual.md#결과-읽기).
 
 <details>
 <summary>Compare avoidance performance over 600 seconds</summary>
@@ -123,7 +123,7 @@ Each value averages five seeds (42, 7, 13, 1, 2) before and after the December 2
 
 With 100 drones, mean simulated collision records fell from 23.6 to 0. Mean completed legs also fell from 54.8 to 52.4 over the same duration.
 
-In January 2027 each drone started to receive its own landing slot. With the same five seeds, mean simulated collision records fell from 2.0 to 0.4 at 200 drones and from 2.4 to 0 at 240 drones. At 100 drones, 25 seeds recorded no collision before the change and two after it. See the [scenario results and open limits (KO)](docs/validation/run-report.md).
+In January 2027 each drone started to receive its own landing slot, and the avoidance rules were corrected for several drones meeting at one point. With the same five seeds, mean simulated collision records fell from 2.0 to 0 at 200 drones and from 2.4 to 0 at 240 drones. Collisions are not fully eliminated: with more seeds, two occurred in 25 runs at 100 drones and one in 15 runs at 200 drones. See the [scenario results and open limits (KO)](docs/validation/run-report.md).
 
 </details>
 

@@ -590,12 +590,16 @@ class AirspaceController:
             (cpa_dist < self._lat_min) & (np.abs(gap[:, 2]) < self._vert_min) & (cpa_t < lookahead)
         )
 
+        # 뒤에 온 권고가 다른 기동을 시켰다면 앞선 권고는 더 이상 지켜지지 않으므로 그 쌍을 다시 살핀다
+        current = {adv.target_drone_id: adv.advisory_type for adv in self._advisories.values()}
         covered = {
             frozenset((adv.target_drone_id, adv.conflict_pair))
             for adv in self._advisories.values()
             if adv.conflict_pair and t - adv.timestamp_s < self.ADVISORY_SETTLE_S
+            and adv.advisory_type == current[adv.target_drone_id]
         }
         ordered: set[str] = set()  # 이번 주기에 이미 권고를 받은 드론
+        room = np.full(len(drones), np.inf)  # 이번 주기 권고대로 바꿀 고도 폭. 그만큼 움직이면 수평을 잡는다
         for k in risky[np.argsort(cpa_t[risky], kind="stable")]:
             i, j = pairs[k]
             da, db = drones[i], drones[j]
@@ -606,6 +610,11 @@ class AirspaceController:
                     "CONFLICT", t, drone_a=da.drone_id, drone_b=db.drone_id,
                     cpa_dist_m=float(cpa_dist[k]), cpa_t_s=float(cpa_t[k]),
                 )
+            # 이번 주기에 상대가 고도를 바꾸기로 해서 이미 벌어지는 쌍은 그대로 둔다
+            if {da.drone_id, db.drone_id} & ordered and (
+                abs(np.diff(self._altitudes_at(pos[[i, j]], vel[[i, j]], room[[i, j]], cpa_t[k]))[0]) >= self._vert_min
+            ):
+                continue
             # 권고를 따를 수 있는 드론(순항·회피·대기 중이고 통신이 살아 있는 등록 기체) 중 우선순위가 낮은 쪽이 피한다
             able = [
                 d for d, stale in ((da, lag[i]), (db, lag[j]))
@@ -618,9 +627,14 @@ class AirspaceController:
             threat = db if target is da else da
             adv = self.advisory_gen.generate(
                 target, threat, float(cpa_dist[k]), float(cpa_t[k]), t,
-                level_free=partial(self._level_is_free, (i, j) if target is da else (j, i), pos, vel),
+                level_free=partial(self._level_is_free, (i, j) if target is da else (j, i), pos, vel, room),
             )
             ordered.add(target.drone_id)
+            if adv.advisory_type in (AdvisoryGenerator.CLIMB, AdvisoryGenerator.DESCEND):
+                climb = DRONE_PROFILES.get(target.profile_name, DRONE_PROFILES["COMMERCIAL_DELIVERY"]).climb_rate_ms
+                idx = i if target is da else j
+                vel[idx, 2] = climb if adv.advisory_type == AdvisoryGenerator.CLIMB else -climb
+                room[idx] = adv.magnitude
             self._send_advisory(adv)
             if self.analytics:
                 self.analytics.record_event(
@@ -628,7 +642,13 @@ class AirspaceController:
                     advisory_type=adv.advisory_type,
                 )
 
-    def _level_is_free(self, pair: tuple[int, int], pos: np.ndarray, vel: np.ndarray, altitude: float) -> bool:
+    @staticmethod
+    def _altitudes_at(pos: np.ndarray, vel: np.ndarray, room: np.ndarray, seconds: float | np.ndarray) -> np.ndarray:
+        return pos[:, 2] + np.clip(vel[:, 2] * seconds, -room, room)
+
+    def _level_is_free(
+        self, pair: tuple[int, int], pos: np.ndarray, vel: np.ndarray, room: np.ndarray, altitude: float
+    ) -> bool:
         """pair[0]이 altitude로 옮겨도 상대(pair[1]) 말고 다른 기체와 가까워지지 않는지 확인한다."""
         rel_pos, rel_vel = pos[:, :2] - pos[pair[0], :2], vel[:, :2] - vel[pair[0], :2]
         s = np.clip(
@@ -636,7 +656,7 @@ class AirspaceController:
         )
         close = np.linalg.norm(rel_pos + rel_vel * s[:, None], axis=1) < self._lat_min
         close[list(pair)] = False
-        return not bool((close & (np.abs(pos[:, 2] + vel[:, 2] * s - altitude) < self._vert_min)).any())
+        return not bool((close & (np.abs(self._altitudes_at(pos, vel, room, s) - altitude) < self._vert_min)).any())
 
     def _send_advisory(self, adv: ResolutionAdvisory) -> None:
         self._advisories[adv.advisory_id] = adv

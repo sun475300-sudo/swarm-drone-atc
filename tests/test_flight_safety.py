@@ -1,6 +1,8 @@
 """회피·바람·비행금지구역·통신 두절이 실제 비행에서 약속대로 동작하는지 확인한다."""
 from __future__ import annotations
 
+from itertools import combinations
+
 import numpy as np
 import pytest
 
@@ -142,6 +144,47 @@ def test_evasion_avoids_levels_used_by_other_aircraft(occupied_m: tuple, expecte
     first = next(e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED")
     assert first["target"] == b.drone_id and first["advisory_type"].startswith(expected)
     assert closest >= 15.0
+
+
+@pytest.mark.parametrize("headings", [(0, 120, 240), (0, 90, 180), (0, 90, 180, 270)])
+def test_aircraft_meeting_at_one_point_are_sent_to_different_levels(headings: tuple) -> None:
+    """같은 순간에 권고를 받은 기체끼리 같은 쪽으로 피하면 그 고도에서 다시 만난다."""
+    sim = _sim(len(headings))
+    fleet = list(sim._drones.values())
+    for drone, heading in zip(fleet, np.radians(headings), strict=True):
+        course = np.array([np.cos(heading), np.sin(heading), 0.0])
+        _fly(drone, MEETING - course * 200, MEETING + course * 1500)
+    sim.controller._active_drones.update({d.drone_id: d for d in fleet})
+    closest = min(
+        float(np.linalg.norm(p.position - q.position)) for _ in _step(sim, 40) for p, q in combinations(fleet, 2)
+    )
+    issued = [e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED"]
+    first = [e["advisory_type"] for e in issued if e["t"] == issued[0]["t"]]
+    assert len(first) == len(set(first)) == len(headings) - 1
+    assert closest >= 15.0
+
+
+@pytest.mark.parametrize("gap_m", [60.0, 75.0, 90.0])
+def test_returning_to_cruise_altitude_waits_for_traffic_already_there(gap_m: float) -> None:
+    """회피로 올라갔던 기체가 순항 고도로 돌아가기 시작할 때 그 고도로 마주 오는 기체가 있는 경우."""
+    sim, a, b = _encounter(180, gap_m=gap_m)
+    b.position[2], b.goal = 82.5, MEETING - [1500.0, 0, 0]
+    closest = min(float(np.linalg.norm(a.position - b.position)) for _ in _step(sim, 60))
+    assert closest >= 15.0
+    assert b.position[2] == pytest.approx(60.0, abs=1.0)
+
+
+def test_pair_is_checked_again_when_its_advisory_is_replaced() -> None:
+    """하강하던 기체가 다른 이유로 상승하면 처음 상대와의 위험을 곧바로 다시 살핀다."""
+    sim, a, b = _encounter(180, gap_m=150.0)
+    sim.env.run(until=1.5)
+    issued = [e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED"]
+    assert [(e["target"], e["advisory_type"]) for e in issued] == [(b.drone_id, "DESCEND")]
+    sim.controller._send_advisory(ResolutionAdvisory("other", b.drone_id, "HOLD", 0.0, 30.0, 1.5, None))
+    b.position[2], b.velocity[2] = a.position[2], 0.0
+    sim.env.run(until=3.5)
+    again = [e for e in sim.analytics._events if e["type"] == "ADVISORY_ISSUED" and e["t"] > 1.5]
+    assert again
 
 
 def test_turning_away_from_a_third_aircraft_does_not_cancel_the_descent() -> None:

@@ -172,9 +172,10 @@ class AdvisoryGenerator:
 
         분류 계층:
         1. FAILED 위협 → HOLD
-        2. 수직 분리 부족, 비어 있는 고도가 있고 시간이 됨 → 고도 변경
-        3. CPA < URGENT_CPA_S → EVADE_APF (긴박)
-        4. 상대 방위·접근 각도 기반 정밀 수평 기동
+        2. 수직으로 벌어져 있는데 내가 상대 고도로 다가가는 중 → 벌어진 쪽에 머묾
+        3. 수직 분리 부족, 비어 있는 고도가 있고 시간이 됨 → 고도 변경
+        4. CPA < URGENT_CPA_S → EVADE_APF (긴박)
+        5. 상대 방위·접근 각도 기반 정밀 수평 기동
         """
         from src.airspace_control.agents.drone_state import FlightPhase
 
@@ -191,11 +192,17 @@ class AdvisoryGenerator:
         rel_vel = threat.velocity - target.velocity
         closing_speed = -float(np.dot(rel_vel, rel_pos / max(np.linalg.norm(rel_pos), 1e-3)))
 
+        # 고도 기동량: 분리 기준의 1.5배 (안전 여유)
+        climb_mag = self.sep_vert * 1.5
+
+        # ── 회피를 마치고 순항 고도로 돌아가다 그 고도의 기체와 만나는 경우: 돌아가기를 멈춘다 ──
+        if abs(dz) >= self.sep_vert and target.velocity[2] * dz > 0.0 and threat.velocity[2] * dz >= 0.0:
+            away = max(climb_mag - abs(dz), 1.0)
+            if level_free is None or level_free(float(target.position[2]) - math.copysign(away, dz)):
+                return (self.DESCEND if dz > 0.0 else self.CLIMB), away
+
         # ── 수직 분리 부족: 수직 기동 ──
         if abs(dz) < self.sep_vert and cpa_t_s >= self.VERTICAL_MIN_CPA_S:
-            # 고도 기동량: 분리 기준의 1.5배 (안전 여유)
-            climb_mag = self.sep_vert * 1.5
-
             # 위협이 위 → 하강부터 (내려갈 공간이 있을 때), 아래 → 상승부터. 다른 기체가 쓰는 고도는 피한다
             altitude = float(target.position[2])
             options = [(self.CLIMB, altitude + climb_mag)]

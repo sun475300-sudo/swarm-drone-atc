@@ -9,7 +9,7 @@
 git fetch origin && git switch main && git pull --ff-only
 python -m venv .venv && source .venv/bin/activate      # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev,api,hardware]"
-python -m pytest tests/ --ignore=tests/e2e             # 약 3분, 1,052개 통과가 기준
+python -m pytest tests/ --ignore=tests/e2e             # 약 3분, 1,059개 통과가 기준
 ```
 
 - 의존성 점검과 README 점검을 하는 예약 세션이 매일 새 브랜치를 만들거나 `main`에 직접 올립니다. 올리기 직전에 `git fetch`로 확인하고, 강제 푸시는 하지 마세요.
@@ -37,7 +37,7 @@ git show ea22448:경로/파일이름 > 경로/파일이름
    git push origin pre-cleanup-20261224
    ```
 2. **귀환 기체의 자리 배정.** 정상 착륙은 `SwarmSimulator._free_slot`이 기체마다 자리를 정합니다. 통신 두절이나 지오펜스로 귀환하는 기체(`RTL`)는 아직 착륙장 가운데에 내립니다.
-3. **이착륙장 둘레의 충돌.** 200대 시험 5회에서 2건, 100대 시험 25회에서 2건이 남습니다. 세 건은 시작 후 40초 안에 착륙장 둘레에서, 한 건은 착륙 중인 기체 옆을 지나던 기체에서 나왔습니다. `AirspaceController`는 이착륙 중인 기체에 권고를 보내지 않고, 한 쌍씩 권고를 만듭니다. 아래 "시도했지만 넣지 않은 방법"을 먼저 읽으세요.
+3. **이착륙장 둘레의 충돌.** 600초 시험에서 100대는 25회에 2건, 200대는 15회에 1건, 240대는 5회에 0건이 남습니다. 이륙을 막 마친 기체가 옆 기체 쪽으로 출발할 때, 착륙 중인 기체 아래로 회피할 때, 회피를 마치고 경로로 돌아올 때 나왔습니다. `AirspaceController`는 이착륙 중인 기체에 권고를 보내지 않고, 이륙 중인 기체가 어느 쪽으로 출발할지 예측하지 않습니다. 아래 "시도했지만 넣지 않은 방법"을 먼저 읽으세요.
 4. **비교 실험 다시 하기.** ORCA(`rvo2`)와 CBS가 연결되지 않아 논문의 결론을 쓸 수 없습니다. [논문 안내](paper/README.md)에 해결할 순서가 있습니다.
 5. 나머지는 [ROADMAP.md](../ROADMAP.md)에 있습니다.
 

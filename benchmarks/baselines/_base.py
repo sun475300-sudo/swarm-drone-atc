@@ -58,7 +58,7 @@ def make_adapter(method: str, manifest: dict[str, Any], seed: int) -> BaselineAd
     import importlib
 
     module_name = {
-        "sdacs": "sdacs",
+        "sdacs": "sdacs_engine",
         "sdacs_hybrid": "sdacs",
         "orca": "orca",
         "vo": "vo",

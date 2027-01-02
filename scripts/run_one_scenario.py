@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     """``main`` 동작을 수행한다."""
     p = argparse.ArgumentParser(prog="run_one_scenario")
     p.add_argument("scenario", help="e.g. 01_corridor_crossing")
-    p.add_argument("method", help="orca | vo | cbs | sdacs_hybrid")
+    p.add_argument("method", help="orca | vo | cbs | sdacs | sdacs_hybrid")
     p.add_argument("seed", type=int)
     p.add_argument("--out", default=None,
                    help="Output path. Default: results/<sc>__<m>__<seed>.json")

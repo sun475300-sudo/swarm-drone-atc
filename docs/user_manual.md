@@ -50,7 +50,7 @@ Windows에서는 [scripts/RUN_SIMULATOR.bat](../scripts/RUN_SIMULATOR.bat)을 �
 `monte-carlo --mode full`은 설계만 되어 있고 전체를 실행한 기록은 없습니다. 100대·600초 한 번에 약 40초가 걸리므로
 먼저 `quick`으로 시간을 가늠하세요.
 
-벤치마크의 `sdacs_hybrid`는 시차 출발과 APF 회피를 조합해 비교하는 간소화 모델입니다. `vo`는 속도 장애물 규칙을 사용합니다.
+벤치마크의 `sdacs`는 실제 관제 엔진을, `sdacs_hybrid`는 시차 출발과 APF 회피를 조합해 비교하는 간소화 모델을 실행합니다. `vo`는 속도 장애물 규칙을 사용합니다.
 `orca`는 `pip install pyrvo`가 필요합니다. 설치하지 않으면 회피 없이 직진하고 결과의 `method`에 `straight_line`이 적힙니다. `cbs`가 충돌 없는
 계획을 찾지 못하면 `no_plan`이 적힙니다. [비교 방법별 구현 범위](../benchmarks/baselines/README.md)를 먼저 확인하세요.
 

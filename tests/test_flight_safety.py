@@ -409,6 +409,25 @@ def test_aircraft_return_to_a_pad_outside_no_fly_zones() -> None:
     assert drone.flight_phase == FlightPhase.LANDING
 
 
+def test_returning_aircraft_land_apart_from_parked_and_each_other() -> None:
+    """귀환하는 기체들이 착륙장 100 m 앞에서 내려, 같은 쪽에서 오면 한 지점에 겹치던 문제."""
+    sim = _sim(3)
+    parked, a, b = sim._drones.values()
+    pad = sim.landing_pads["PAD_NE"]
+    parked.position = pad.copy()
+    _fly(a, pad + [-500, 0, 60], [-3000, 3000, 60])
+    _fly(b, pad + [-700, 0, 60], [-3000, 3000, 60])
+    a.flight_phase = b.flight_phase = FlightPhase.RTL
+    down = {}
+    for _ in _step(sim, 200, hz=2):
+        for d in (a, b):
+            if d.flight_phase == FlightPhase.LANDING:
+                down[d.drone_id] = d.position[:2].copy()
+    spots = [pad[:2], *down.values()]
+    assert len(spots) == 3
+    assert min(np.linalg.norm(p - q) for i, p in enumerate(spots) for q in spots[:i]) >= 45.0
+
+
 # ── 기록 ──────────────────────────────────────────────────────
 
 def test_a_near_miss_is_counted_once() -> None:
